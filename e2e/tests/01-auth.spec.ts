@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test';
+import { login, PASSWORD, USERS } from './helpers';
+
+test.describe('Auth, menu and route guard (UC-01, UC-05)', () => {
+  test('requester logs in and lands on S-02 with the requester menu', async ({ page }) => {
+    await login(page, USERS.requester1);
+    await expect(page.getByTestId('user-name')).toContainText('สมชาย');
+    await expect(page.getByTestId('nav-new-requisition')).toBeVisible();
+    await expect(page.getByTestId('nav-officer-stock')).toHaveCount(0);
+  });
+
+  test('officer logs in and lands on the officer requisition list', async ({ page }) => {
+    await login(page, USERS.officer);
+    await expect(page.getByTestId('nav-officer-report')).toBeVisible();
+    await expect(page.getByTestId('nav-new-requisition')).toHaveCount(0);
+  });
+
+  test('requester2 can log in too', async ({ page }) => {
+    await login(page, USERS.requester2);
+    await expect(page.getByTestId('user-name')).toContainText('สมหญิง');
+  });
+
+  test('wrong password shows the Thai error message', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByTestId('login-email').fill(USERS.requester1);
+    await page.getByTestId('login-password').fill(PASSWORD + 'x');
+    await page.getByTestId('login-submit').click();
+    await expect(page.getByTestId('login-error')).toContainText('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+  });
+
+  test('requester typing an officer URL is redirected away', async ({ page }) => {
+    await login(page, USERS.requester1);
+    await page.goto('/officer/reports/monthly');
+    await expect(page).toHaveURL(/\/requisitions\/new/);
+  });
+
+  test('removing the token and refreshing returns to login; logout works', async ({ page }) => {
+    await login(page, USERS.requester1);
+    await page.evaluate(() => localStorage.removeItem('csit_token'));
+    await page.reload();
+    await expect(page).toHaveURL(/\/login/);
+    await login(page, USERS.officer);
+    await page.getByTestId('logout').click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+});

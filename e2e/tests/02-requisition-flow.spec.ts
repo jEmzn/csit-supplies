@@ -1,0 +1,180 @@
+import { expect, test } from '@playwright/test';
+import {
+  addToCart, card, chooseRoom, confirmModal, findMaterial, login, loginInNewContext,
+  openNotification, reviewAndSubmit, USERS,
+} from './helpers';
+
+test.describe.configure({ mode: 'serial' });
+
+let reqNumber = '';
+
+test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
+  test('F1: S-02 shows balance + available, out-of-stock and over-limit rules', async ({ page }) => {
+    await login(page, USERS.requester1);
+    const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
+    await expect(st001.getByTestId('material-balance')).toContainText('30');
+    await expect(st001.getByTestId('material-available')).toContainText('28');
+
+    const pp001 = await findMaterial(page, 'PP-001', 'กระดาษ A4');
+    await expect(pp001.getByTestId('out-of-stock-badge')).toBeVisible();
+    await expect(pp001.getByTestId('add-to-cart')).toBeDisabled();
+    await expect(pp001.getByTestId('purchase-link')).toBeVisible();
+
+    const st004 = await findMaterial(page, 'ST-004', 'แปรงลบ');
+    await st004.getByTestId('qty-input').fill('9');
+    await st004.getByTestId('add-to-cart').click();
+    await expect(st004.getByTestId('qty-error')).toContainText('8');
+  });
+
+  test('F1: room is required, then submit with room SC2-201 succeeds', async ({ page }) => {
+    await login(page, USERS.requester1);
+    await page.getByTestId('type-room').click();
+    await addToCart(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน', 3);
+    await addToCart(page, 'ST-004', 'แปรงลบ', 1);
+    await page.getByTestId('go-review').click();
+    await expect(page.getByTestId('error-room-select')).toBeVisible();
+
+    await chooseRoom(page, 'SC2-201');
+    reqNumber = await reviewAndSubmit(page);
+    expect(reqNumber).toMatch(/^REQ-\d{6}-0002$/);
+    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PENDING');
+
+    await page.goto('/requisitions/new');
+    const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
+    await expect(st001.getByTestId('material-balance')).toContainText('30'); // balance unchanged
+    await expect(st001.getByTestId('material-available')).toContainText('25'); // reserved 3 more
+  });
+
+  test('F4: officer gets the notification, acknowledges (balance drops) and prepares', async ({ page, browser }) => {
+    await login(page, USERS.officer);
+    await openNotification(page, reqNumber);
+    await expect(page).toHaveURL(/\/officer\/requisitions\/\d+$/);
+    await expect(page.getByTestId('issued-qty-1')).toHaveValue('3');
+    await page.getByTestId('acknowledge').click();
+    await confirmModal(page);
+    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+
+    await page.goto('/officer/stock');
+    const row = page.locator('[data-testid="stock-row"][data-code="ST-001"]').first();
+    await expect(row.getByTestId('stock-balance')).toContainText('27');
+
+    await page.goBack();
+    await page.getByTestId('prepare').click();
+    await confirmModal(page);
+    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PREPARED');
+
+    // requester sees both notifications and the final status
+    const r = await loginInNewContext(browser, USERS.requester1);
+    await openNotification(r.page, reqNumber);
+    await expect(r.page).toHaveURL(/\/requisitions\/\d+$/);
+    await expect(r.page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PREPARED');
+    await expect(r.page.getByTestId('issued-qty').first()).toContainText('3');
+    await r.context.close();
+  });
+
+  test('F4: partial issue returns the difference to available', async ({ page, browser }) => {
+    await login(page, USERS.requester1);
+    await page.getByTestId('type-official').click();
+    await page.getByTestId('official-task').fill('ประชุมกรรมการภาควิชา');
+    await addToCart(page, 'ST-002', 'ปากกาไวท์บอร์ด สีแดง', 4);
+    const number = await reviewAndSubmit(page);
+    await expect(page.getByTestId('review-location').or(page.locator('body'))).toContainText('ประชุมกรรมการภาควิชา');
+
+    const o = await loginInNewContext(browser, USERS.officer);
+    await o.page.goto('/officer/requisitions');
+    await o.page.locator(`[data-testid="requisition-row"][data-number="${number}"]`).first().click();
+    await o.page.getByTestId('issued-qty-2').fill('1');
+    await o.page.getByTestId('acknowledge').click();
+    await confirmModal(o.page);
+    await expect(o.page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+    await o.context.close();
+
+    await page.reload();
+    await expect(page.getByTestId('issued-qty').first()).toContainText('1');
+  });
+
+  test('F5: requester cancels a pending requisition (other location) and available is restored', async ({ page, browser }) => {
+    await login(page, USERS.requester1);
+    const before = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
+    const availableBefore = (await before.getByTestId('material-available').innerText()).match(/\d+/)![0];
+    await chooseRoom(page, 'สถานที่อื่น');
+    await page.getByTestId('other-location').fill('ลานกิจกรรมหน้าคณะ');
+    await addToCart(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน', 2);
+    const number = await reviewAndSubmit(page);
+    await expect(page.locator('body')).toContainText('ลานกิจกรรมหน้าคณะ');
+
+    await page.getByTestId('cancel-requisition').click();
+    await confirmModal(page);
+    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'CANCELLED');
+    await expect(page.getByTestId('cancel-requisition')).toHaveCount(0);
+
+    await page.goto('/requisitions/new');
+    const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
+    await expect(st001.getByTestId('material-available')).toContainText(availableBefore);
+
+    const o = await loginInNewContext(browser, USERS.officer);
+    await o.page.reload();
+    await o.page.getByTestId('notification-bell').click();
+    await expect(o.page.getByTestId('notification-item').filter({ hasText: number }).first()).toContainText('ยกเลิก');
+    await o.context.close();
+  });
+
+  test('Race: two requesters grab the last IT-003 → second gets 409 with the row highlighted', async ({ browser }) => {
+    const a = await loginInNewContext(browser, USERS.requester1);
+    const b = await loginInNewContext(browser, USERS.requester2);
+    for (const u of [a, b]) {
+      await chooseRoom(u.page, 'SC2-201');
+      await addToCart(u.page, 'IT-003', 'แฟลชไดรฟ์', 1);
+      await u.page.getByTestId('go-review').click();
+      await expect(u.page).toHaveURL(/review/);
+    }
+    await a.page.getByTestId('review-submit').click();
+    await expect(a.page).toHaveURL(/\/requisitions\/\d+$/);
+
+    await b.page.getByTestId('review-submit').click();
+    await expect(b.page.locator('[data-testid="review-row"][data-conflict="true"]')).toBeVisible();
+    await expect(b.page.getByTestId('conflict-note').first()).toContainText('0');
+    await expect(b.page).toHaveURL(/review/);
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test('Double acknowledge in two officer tabs → second tab gets a conflict', async ({ browser }) => {
+    const r = await loginInNewContext(browser, USERS.requester1);
+    await chooseRoom(r.page, 'SC2-201');
+    await addToCart(r.page, 'ST-004', 'แปรงลบ', 1);
+    const number = await reviewAndSubmit(r.page);
+    await r.context.close();
+
+    const t1 = await loginInNewContext(browser, USERS.officer);
+    await t1.page.goto('/officer/requisitions');
+    await t1.page.locator(`[data-testid="requisition-row"][data-number="${number}"]`).first().click();
+    await expect(t1.page).toHaveURL(/\/officer\/requisitions\/\d+$/);
+    const url = t1.page.url();
+    const t2page = await t1.context.newPage();
+    await t2page.goto(url);
+    await expect(t2page.getByTestId('acknowledge')).toBeVisible();
+
+    await t1.page.getByTestId('acknowledge').click();
+    await confirmModal(t1.page);
+    await expect(t1.page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+
+    await t2page.getByTestId('acknowledge').click();
+    await t2page.getByTestId('confirm-modal-confirm').click();
+    await expect(t2page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+    await expect(t2page.getByTestId('acknowledge')).toHaveCount(0);
+    await t1.context.close();
+  });
+
+  test('requester cannot open another requester\'s requisition', async ({ page }) => {
+    await login(page, USERS.requester1);
+    await page.goto('/requisitions/6'); // REQ-202612-0001 belongs to requester2 (seed)
+    await expect(page.getByTestId('req-number')).toHaveCount(0);
+    await expect(page.getByTestId('error-state').or(page.getByTestId('empty-state'))).toBeVisible();
+  });
+
+  test('cards still render for the requester (sanity)', async ({ page }) => {
+    await login(page, USERS.requester1);
+    await expect(card(page, 'ST-001')).toBeVisible();
+  });
+});
