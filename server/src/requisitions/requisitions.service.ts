@@ -1,0 +1,297 @@
+import { Injectable } from '@nestjs/common';
+import { AppException, FieldError, InsufficientItem } from '../common/errors/app.exception';
+import { paginate, Page } from '../common/http/pagination';
+import { bangkokMonthRange } from '../common/time/bangkok';
+import type { AuthUser } from '../auth/auth.types';
+import { NotificationMessages } from '../notifications/notification-messages';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
+import { StockService } from '../stock/stock.service';
+import { nextRequisitionNumber, requisitionPrefix } from './requisition-number';
+import { assertTransition, REQUISITION_TRANSITIONS, RequisitionAction } from './requisition-status';
+import {
+  RequisitionDto,
+  requisitionInclude,
+  requisitionSummaryInclude,
+  RequisitionSummaryDto,
+  toRequisitionDto,
+  toRequisitionSummaryDto,
+} from './requisition.mapper';
+import { displayLocation, resolveLocation, validateAcknowledgeItems } from './requisition.rules';
+import type {
+  AcknowledgeInput,
+  CreateRequisitionInput,
+  ListRequisitionsQuery,
+} from './requisition.schemas';
+
+@Injectable()
+export class RequisitionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly stock: StockService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  // ---------------------------------------------------------------- create (F1)
+
+  /**
+   * POST /requisitions. Validation order per 03-api-contract:
+   * 1. shape (zod pipe) + materials/room exist -> 400
+   * 2. BR-3 location rules -> 400
+   * 3. inside one transaction: re-check `available` (BR-6) -> 409 listing every short item
+   * 4. number REQ-YYYYMM-NNNN (BR-7), status PENDING (BR-8), notify all officers, commit
+   */
+  async create(user: AuthUser, input: CreateRequisitionInput): Promise<RequisitionDto> {
+    const materialIds = input.items.map((i) => i.materialId);
+    const materials = await this.prisma.material.findMany({ where: { id: { in: materialIds } } });
+    const materialById = new Map(materials.map((m) => [m.id, m]));
+
+    const details: FieldError[] = [];
+    input.items.forEach((item, index) => {
+      if (!materialById.has(item.materialId)) {
+        details.push({ field: `items[${index}].materialId`, message: 'ไม่พบวัสดุนี้ในระบบ' });
+      }
+    });
+    if (input.type === 'ROOM_ACTIVITY' && input.roomId !== undefined && input.roomId !== null) {
+      const room = await this.prisma.room.findUnique({ where: { id: input.roomId } });
+      if (!room) details.push({ field: 'roomId', message: 'ไม่พบห้องที่เลือก' });
+    }
+    if (details.length > 0) throw AppException.validation(details);
+
+    const location = resolveLocation(input);
+
+    const id = await this.stock.runExclusive(() =>
+      this.prisma.$transaction(async (tx) => {
+        const stock = await this.stock.getStockSummary(materialIds, tx);
+        const insufficient: InsufficientItem[] = input.items
+          .filter((item) => item.requestedQty > stock.get(item.materialId)!.available)
+          .map((item) => ({
+            materialId: item.materialId,
+            materialName: materialById.get(item.materialId)!.name,
+            requestedQty: item.requestedQty,
+            available: Math.max(0, stock.get(item.materialId)!.available),
+          }));
+        if (insufficient.length > 0) throw AppException.insufficientAvailable(insufficient);
+
+        const requestedAt = new Date();
+        const last = await tx.requisition.findFirst({
+          where: { number: { startsWith: requisitionPrefix(requestedAt) } },
+          orderBy: { number: 'desc' },
+          select: { number: true },
+        });
+        const number = nextRequisitionNumber(requestedAt, last?.number ?? null);
+
+        const created = await tx.requisition.create({
+          data: {
+            number,
+            requesterId: user.id,
+            type: input.type,
+            ...location,
+            purpose: input.purpose,
+            status: 'PENDING',
+            requestedAt,
+            items: {
+              create: input.items.map((i) => ({
+                materialId: i.materialId,
+                requestedQty: i.requestedQty,
+              })),
+            },
+          },
+          select: { id: true },
+        });
+
+        await this.notifications.notifyOfficers(tx, {
+          type: 'NEW_REQUISITION',
+          refType: 'REQUISITION',
+          refId: created.id,
+          message: NotificationMessages.newRequisition(
+            number,
+            user.name,
+            input.items.map((i) => {
+              const m = materialById.get(i.materialId)!;
+              return { materialName: m.name, quantity: i.requestedQty, unit: m.unit };
+            }),
+          ),
+        });
+        return created.id;
+      }),
+    );
+    return this.getById(id);
+  }
+
+  // ---------------------------------------------------------------- queries
+
+  /** GET /requisitions/mine — newest first. */
+  async listMine(
+    userId: number,
+    page: number,
+    pageSize: number,
+  ): Promise<Page<RequisitionSummaryDto>> {
+    const where = { requesterId: userId };
+    const [rows, total] = await Promise.all([
+      this.prisma.requisition.findMany({
+        where,
+        include: requisitionSummaryInclude,
+        orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.requisition.count({ where }),
+    ]);
+    return { items: rows.map(toRequisitionSummaryDto), total, page, pageSize };
+  }
+
+  /** GET /requisitions (officer) — filters AND-ed; PENDING first, then requestedAt newest first. */
+  async listAll(query: ListRequisitionsQuery): Promise<Page<RequisitionSummaryDto>> {
+    let requestedAt: { gte: Date; lt: Date } | undefined;
+    if (query.month) {
+      const [y, m] = query.month.split('-').map(Number);
+      const range = bangkokMonthRange(y, m);
+      requestedAt = { gte: range.start, lt: range.end };
+    }
+    const rows = await this.prisma.requisition.findMany({
+      where: {
+        ...(requestedAt ? { requestedAt } : {}),
+        ...(query.status ? { status: query.status } : {}),
+      },
+      include: requisitionSummaryInclude,
+    });
+
+    const contains = (haystack: string, needle?: string) =>
+      !needle || haystack.toLocaleLowerCase().includes(needle.toLocaleLowerCase());
+    const filtered = rows.filter(
+      (r) =>
+        contains(r.requester.name, query.requester) &&
+        contains(displayLocation(r), query.location) &&
+        contains(r.number, query.number),
+    );
+    filtered.sort((a, b) => {
+      const pa = a.status === 'PENDING' ? 0 : 1;
+      const pb = b.status === 'PENDING' ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return b.requestedAt.getTime() - a.requestedAt.getTime() || b.id - a.id;
+    });
+    const page = paginate(filtered, query.page, query.pageSize);
+    return { ...page, items: page.items.map(toRequisitionSummaryDto) };
+  }
+
+  /** GET /requisitions/{id} — officer: any; requester: own only, otherwise 404 (BR-9). */
+  async getForUser(user: AuthUser, id: number): Promise<RequisitionDto> {
+    const r = await this.prisma.requisition.findUnique({
+      where: { id },
+      include: requisitionInclude,
+    });
+    if (!r || (user.role === 'REQUESTER' && r.requesterId !== user.id))
+      throw AppException.notFound();
+    return toRequisitionDto(r);
+  }
+
+  private async getById(id: number): Promise<RequisitionDto> {
+    const r = await this.prisma.requisition.findUniqueOrThrow({
+      where: { id },
+      include: requisitionInclude,
+    });
+    return toRequisitionDto(r);
+  }
+
+  // ---------------------------------------------------------------- status changes
+
+  /**
+   * Conditional status update (`WHERE id AND status = from`) so two simultaneous clicks
+   * cannot both succeed; the loser gets 409 based on the status that won.
+   */
+  private async transition(
+    tx: Tx,
+    id: number,
+    action: RequisitionAction,
+    data: object,
+  ): Promise<void> {
+    const { from, to } = REQUISITION_TRANSITIONS[action];
+    const res = await tx.requisition.updateMany({
+      where: { id, status: from },
+      data: { ...data, status: to },
+    });
+    if (res.count === 0) {
+      const current = await tx.requisition.findUnique({ where: { id }, select: { status: true } });
+      if (!current) throw AppException.notFound();
+      assertTransition(current.status, action);
+      throw AppException.invalidTransition('สถานะของใบเบิกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลใหม่');
+    }
+  }
+
+  /** POST /requisitions/{id}/cancel — owner only (others 404), PENDING only (BR-12). */
+  async cancel(user: AuthUser, id: number): Promise<RequisitionDto> {
+    const r = await this.prisma.requisition.findUnique({ where: { id } });
+    if (!r || r.requesterId !== user.id) throw AppException.notFound();
+    assertTransition(r.status, 'cancel');
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.transition(tx, id, 'cancel', { cancelledAt: new Date() });
+      await this.notifications.notifyOfficers(tx, {
+        type: 'REQUISITION_CANCELLED',
+        refType: 'REQUISITION',
+        refId: id,
+        message: NotificationMessages.requisitionCancelled(user.name, r.number),
+      });
+    });
+    return this.getById(id);
+  }
+
+  /** POST /requisitions/{id}/acknowledge — officer, PENDING only; records issuedQty (BR-11). */
+  async acknowledge(user: AuthUser, id: number, input: AcknowledgeInput): Promise<RequisitionDto> {
+    const r = await this.prisma.requisition.findUnique({
+      where: { id },
+      include: { items: { include: { material: { select: { name: true } } } } },
+    });
+    if (!r) throw AppException.notFound();
+    assertTransition(r.status, 'acknowledge');
+
+    const errors = validateAcknowledgeItems(
+      r.items.map((i) => ({
+        materialId: i.materialId,
+        requestedQty: i.requestedQty,
+        materialName: i.material.name,
+      })),
+      input.items,
+    );
+    if (errors.length > 0) throw AppException.validation(errors);
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.transition(tx, id, 'acknowledge', {
+        acknowledgedAt: new Date(),
+        acknowledgedById: user.id,
+      });
+      for (const item of input.items) {
+        await tx.requisitionItem.update({
+          where: { requisitionId_materialId: { requisitionId: id, materialId: item.materialId } },
+          data: { issuedQty: item.issuedQty },
+        });
+      }
+      await this.notifications.notifyUser(tx, r.requesterId, {
+        type: 'REQUISITION_ACKNOWLEDGED',
+        refType: 'REQUISITION',
+        refId: id,
+        message: NotificationMessages.requisitionAcknowledged(r.number),
+      });
+    });
+    return this.getById(id);
+  }
+
+  /** POST /requisitions/{id}/prepare — officer, ACKNOWLEDGED only, stock untouched (BR-13). */
+  async prepare(user: AuthUser, id: number): Promise<RequisitionDto> {
+    const r = await this.prisma.requisition.findUnique({ where: { id } });
+    if (!r) throw AppException.notFound();
+    assertTransition(r.status, 'prepare');
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.transition(tx, id, 'prepare', { preparedAt: new Date(), preparedById: user.id });
+      await this.notifications.notifyUser(tx, r.requesterId, {
+        type: 'REQUISITION_PREPARED',
+        refType: 'REQUISITION',
+        refId: id,
+        message: NotificationMessages.requisitionPrepared(r.number),
+      });
+    });
+    return this.getById(id);
+  }
+}

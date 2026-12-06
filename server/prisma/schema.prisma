@@ -1,0 +1,192 @@
+// CSIT Supplies Management System - data model (see docs/04-data-model.md)
+// balance / available are NEVER stored: they are computed by StockService.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  REQUESTER
+  OFFICER
+}
+
+enum RequisitionType {
+  ROOM_ACTIVITY
+  OFFICIAL
+}
+
+enum RequisitionStatus {
+  PENDING
+  ACKNOWLEDGED
+  PREPARED
+  CANCELLED
+}
+
+enum PurchaseRequestStatus {
+  PENDING
+  DONE
+}
+
+enum NotificationType {
+  NEW_REQUISITION
+  REQUISITION_CANCELLED
+  REQUISITION_ACKNOWLEDGED
+  REQUISITION_PREPARED
+  NEW_PURCHASE_REQUEST
+  PURCHASE_REQUEST_DONE
+}
+
+enum NotificationRefType {
+  REQUISITION
+  PURCHASE_REQUEST
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  position     String?
+  createdAt    DateTime @default(now())
+
+  requisitions             Requisition[]     @relation("RequisitionRequester")
+  acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
+  preparedRequisitions     Requisition[]     @relation("RequisitionPreparedBy")
+  purchaseRequests         PurchaseRequest[] @relation("PurchaseRequestRequester")
+  completedPurchaseReqs    PurchaseRequest[] @relation("PurchaseRequestCompletedBy")
+  stockReceipts            StockReceipt[]
+  openingStocks            OpeningStock[]
+  notifications            Notification[]
+}
+
+model Category {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  materials Material[]
+}
+
+model Room {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  requisitions Requisition[]
+}
+
+model Material {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique
+  name       String
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id])
+  imageUrl   String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
+  model      String?
+  unit       String
+
+  openingStock     OpeningStock?
+  stockReceipts    StockReceipt[]
+  requisitionItems RequisitionItem[]
+  purchaseRequests PurchaseRequest[]
+}
+
+model OpeningStock {
+  id           Int      @id @default(autoincrement())
+  materialId   Int      @unique
+  material     Material @relation(fields: [materialId], references: [id])
+  quantity     Int
+  recordedAt   DateTime
+  recordedById Int
+  recordedBy   User     @relation(fields: [recordedById], references: [id])
+}
+
+model StockReceipt {
+  id           Int      @id @default(autoincrement())
+  materialId   Int
+  material     Material @relation(fields: [materialId], references: [id])
+  quantity     Int
+  receivedAt   DateTime
+  note         String?
+  recordedById Int
+  recordedBy   User     @relation(fields: [recordedById], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([materialId])
+}
+
+model Requisition {
+  id               Int               @id @default(autoincrement())
+  number           String            @unique
+  requesterId      Int
+  requester        User              @relation("RequisitionRequester", fields: [requesterId], references: [id])
+  type             RequisitionType
+  roomId           Int?
+  room             Room?             @relation(fields: [roomId], references: [id])
+  otherLocation    String?
+  officialTask     String?
+  purpose          String?
+  status           RequisitionStatus @default(PENDING)
+  requestedAt      DateTime          @default(now())
+  acknowledgedAt   DateTime? // = date of actual issue (used by the monthly report)
+  acknowledgedById Int?
+  acknowledgedBy   User?             @relation("RequisitionAcknowledgedBy", fields: [acknowledgedById], references: [id])
+  preparedAt       DateTime?
+  preparedById     Int?
+  preparedBy       User?             @relation("RequisitionPreparedBy", fields: [preparedById], references: [id])
+  cancelledAt      DateTime?
+
+  items RequisitionItem[]
+
+  @@index([requesterId])
+  @@index([status])
+}
+
+model RequisitionItem {
+  id            Int         @id @default(autoincrement())
+  requisitionId Int
+  requisition   Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  materialId    Int
+  material      Material    @relation(fields: [materialId], references: [id])
+  requestedQty  Int
+  issuedQty     Int? // null = not acknowledged yet
+
+  @@unique([requisitionId, materialId])
+}
+
+model PurchaseRequest {
+  id            Int                   @id @default(autoincrement())
+  requesterId   Int
+  requester     User                  @relation("PurchaseRequestRequester", fields: [requesterId], references: [id])
+  materialId    Int?
+  material      Material?             @relation(fields: [materialId], references: [id])
+  materialName  String
+  spec          String?
+  unit          String?
+  quantity      Int
+  reason        String
+  neededDate    String // calendar date "YYYY-MM-DD" (no time / timezone)
+  status        PurchaseRequestStatus @default(PENDING)
+  createdAt     DateTime              @default(now())
+  completedAt   DateTime?
+  completedById Int?
+  completedBy   User?                 @relation("PurchaseRequestCompletedBy", fields: [completedById], references: [id])
+
+  @@index([requesterId])
+}
+
+model Notification {
+  id        Int                 @id @default(autoincrement())
+  userId    Int
+  user      User                @relation(fields: [userId], references: [id])
+  type      NotificationType
+  message   String
+  refType   NotificationRefType
+  refId     Int
+  isRead    Boolean             @default(false)
+  createdAt DateTime            @default(now())
+
+  @@index([userId, isRead])
+}

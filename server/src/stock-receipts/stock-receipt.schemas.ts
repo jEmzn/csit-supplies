@@ -1,0 +1,20 @@
+import { z } from 'zod';
+import {
+  idInt,
+  optionalText,
+  paginationShape,
+  positiveInt,
+  queryInt,
+} from '../common/validation/common-schemas';
+
+/** POST /stock-receipts (BR-14). receivedAt is resolved (null = now, not future) in the service. */
+export const createStockReceiptSchema = z.object({
+  materialId: idInt(),
+  quantity: positiveInt(),
+  receivedAt: z.string({ error: 'วันที่รับเข้าไม่ถูกต้อง' }).nullable().optional(),
+  note: optionalText(500),
+});
+export type CreateStockReceiptInput = z.output<typeof createStockReceiptSchema>;
+
+export const listStockReceiptsSchema = z.object({ materialId: queryInt(), ...paginationShape });
+export type ListStockReceiptsQuery = z.output<typeof listStockReceiptsSchema>;

@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { MaterialsModule } from './materials/materials.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { PurchaseRequestsModule } from './purchase-requests/purchase-requests.module';
+import { ReportsModule } from './reports/reports.module';
+import { RequisitionsModule } from './requisitions/requisitions.module';
+import { StockReceiptsModule } from './stock-receipts/stock-receipts.module';
+import { StockModule } from './stock/stock.module';
+
+@Module({
+  imports: [
+    PrismaModule,
+    StockModule,
+    NotificationsModule,
+    AuthModule,
+    CatalogModule,
+    MaterialsModule,
+    RequisitionsModule,
+    PurchaseRequestsModule,
+    StockReceiptsModule,
+    ReportsModule,
+  ],
+})
+export class AppModule {}
