@@ -1,0 +1,1400 @@
+openapi: 3.0.3
+info:
+  title: CSIT Supplies Management System API (Demo)
+  version: 0.2.0
+  description: |
+    API contract สำหรับ demo ระบบจัดการวัสดุ ภาควิชาวิทยาการคอมพิวเตอร์และเทคโนโลยีสารสนเทศ
+    ไฟล์นี้คือ **ต้นฉบับ** ของ contract ระหว่าง Front-end และ Back-end
+    ถ้าจะเปลี่ยน ให้แก้ไฟล์นี้ก่อน แล้วแจ้งอีกฝ่าย (ดู 05-work-split-and-integration.md)
+
+    - path ทุกตัวในไฟล์นี้ต่อท้าย base URL (`http://localhost:3000/api/v1` ตอนรันจริง)
+    - ตอนใช้ Prism mock ให้ base URL เป็น `http://localhost:4010` (ไม่มี `/api/v1`)
+    - ทุก endpoint ยกเว้น `POST /auth/login` ต้องส่ง `Authorization: Bearer <token>`
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Back-end (รันจริง)
+  - url: http://localhost:4010
+    description: Prism mock server
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Master
+  - name: Materials
+  - name: Requisitions
+  - name: PurchaseRequests
+  - name: StockReceipts
+  - name: Notifications
+  - name: Reports
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: เข้าสู่ระบบ
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: requester1@demo.local
+              password: demo1234
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: อีเมลหรือรหัสผ่านไม่ถูกต้อง (code = INVALID_CREDENTIALS)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: อีเมลหรือรหัสผ่านไม่ถูกต้อง
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: ข้อมูลผู้ใช้ที่ login อยู่ (ใช้ตอนเปิดเว็บใหม่เพื่อเช็ค token)
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /categories:
+    get:
+      tags: [Master]
+      summary: รายการหมวดหมู่วัสดุทั้งหมด (สำหรับ dropdown กรอง)
+      description: 'Role: REQUESTER, OFFICER'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /rooms:
+    get:
+      tags: [Master]
+      summary: รายการห้อง (สำหรับ dropdown ตอนเลือกประเภท "ใช้ในห้องและกิจกรรม")
+      description: 'Role: REQUESTER, OFFICER เรียงตามชื่อ'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
+              example:
+                - { id: 1, name: SC2-201 }
+                - { id: 2, name: SC2-202 }
+                - { id: 3, name: SC2-305 }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /materials:
+    get:
+      tags: [Materials]
+      summary: ค้นหา / กรอง / เรียงวัสดุ พร้อมยอดคงเหลือและยอดที่เบิกได้
+      description: |
+        Role: REQUESTER, OFFICER
+        `sort=frequency` นับจากประวัติการจ่ายจริงของผู้ใช้ที่ login อยู่ (ดู 01-domain.md ข้อ 3.3)
+      parameters:
+        - name: q
+          in: query
+          description: ค้นหาจากชื่อหรือรหัสวัสดุ (ไม่สนตัวพิมพ์เล็ก/ใหญ่, ค้นแบบ contains)
+          schema: { type: string }
+        - name: categoryId
+          in: query
+          schema: { type: integer }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, frequency]
+            default: name
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /requisitions:
+    post:
+      tags: [Requisitions]
+      summary: สร้างและส่งใบเบิกวัสดุ (F1)
+      description: |
+        Role: REQUESTER
+        BE ต้อง: validate → ตรวจ available ล่าสุดใน transaction → ออกเลขที่ → บันทึก (status PENDING)
+        → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequisitionRequest'
+            examples:
+              room:
+                summary: ใช้ในห้อง (เลือกห้องจากรายการ)
+                value:
+                  type: ROOM_ACTIVITY
+                  roomId: 1
+                  otherLocation: null
+                  officialTask: null
+                  purpose: ใช้ในวิชา Software Engineering
+                  items:
+                    - { materialId: 1, requestedQty: 2 }
+                    - { materialId: 4, requestedQty: 1 }
+              activity:
+                summary: ใช้ในกิจกรรม (สถานที่อื่น)
+                value:
+                  type: ROOM_ACTIVITY
+                  roomId: null
+                  otherLocation: ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์)
+                  officialTask: null
+                  purpose: null
+                  items:
+                    - { materialId: 14, requestedQty: 5 }
+              official:
+                summary: ใช้ในราชการ
+                value:
+                  type: OFFICIAL
+                  roomId: null
+                  otherLocation: null
+                  officialTask: งานประชุมกรรมการภาควิชา
+                  purpose: null
+                  items:
+                    - { materialId: 5, requestedQty: 10 }
+      responses:
+        '201':
+          description: สร้างสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: มีรายการที่ขอเกินยอดที่เบิกได้ (code = INSUFFICIENT_AVAILABLE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsufficientAvailableError'
+    get:
+      tags: [Requisitions]
+      summary: รายการใบเบิกทั้งหมด สำหรับเจ้าหน้าที่ (ค้นหา/กรอง)
+      description: |
+        Role: OFFICER
+        เรียง PENDING ก่อน แล้วตาม requestedAt ใหม่ → เก่า ตัวกรองทุกตัวใช้ร่วมกันแบบ AND
+      parameters:
+        - name: month
+          in: query
+          description: เดือนของวันที่ขอเบิก รูปแบบ YYYY-MM
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', example: '2026-12' }
+        - name: requester
+          in: query
+          description: ชื่อผู้เบิก (contains)
+          schema: { type: string }
+        - name: location
+          in: query
+          description: สถานที่ใช้งาน (contains, ค้นจากชื่อห้องหรือสถานที่อื่น)
+          schema: { type: string }
+        - name: number
+          in: query
+          description: เลขที่ใบเบิก (contains)
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RequisitionStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequisitionSummaryPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /requisitions/mine:
+    get:
+      tags: [Requisitions]
+      summary: ใบเบิกของฉัน (ติดตามสถานะ)
+      description: 'Role: REQUESTER เรียงตาม requestedAt ใหม่ → เก่า'
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequisitionSummaryPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /requisitions/{id}:
+    get:
+      tags: [Requisitions]
+      summary: รายละเอียดใบเบิก
+      description: 'Role: OFFICER (ทุกใบ), REQUESTER (เฉพาะใบของตัวเอง ใบของคนอื่นตอบ 404)'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /requisitions/{id}/cancel:
+    post:
+      tags: [Requisitions]
+      summary: ยกเลิกใบเบิก (F5) ได้เฉพาะตอนสถานะ PENDING
+      description: |
+        Role: REQUESTER (เจ้าของใบเท่านั้น ใบของคนอื่นตอบ 404)
+        เปลี่ยน status เป็น CANCELLED → ยอดที่จองไว้คืนกลับไปที่ available ทันที (ไม่ต้องทำอะไรเพิ่ม เพราะ available คำนวณสด)
+        → สร้าง Notification `REQUISITION_CANCELLED` ให้ OFFICER ทุกคน
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /requisitions/{id}/acknowledge:
+    post:
+      tags: [Requisitions]
+      summary: รับทราบใบเบิก + บันทึกจำนวนที่จ่ายจริง (F4) ได้เฉพาะตอนสถานะ PENDING
+      description: |
+        Role: OFFICER
+        ต้องส่ง issuedQty ให้ **ครบทุกรายการ** ในใบเบิก (0 ≤ issuedQty ≤ requestedQty)
+        BE ทำใน transaction เดียว: บันทึก issuedQty ของแต่ละรายการ, acknowledgedAt = now, acknowledgedBy,
+        status → ACKNOWLEDGED (ยอดคงเหลือลดลงทันทีตาม issuedQty)
+        → สร้าง Notification `REQUISITION_ACKNOWLEDGED` ให้ผู้เบิก
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeRequisitionRequest'
+            example:
+              items:
+                - { materialId: 1, issuedQty: 2 }
+                - { materialId: 4, issuedQty: 1 }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /requisitions/{id}/prepare:
+    post:
+      tags: [Requisitions]
+      summary: กดจัดเตรียมเสร็จสิ้น (F4) ได้เฉพาะตอนสถานะ ACKNOWLEDGED
+      description: |
+        Role: OFFICER
+        status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก (มารับของได้)
+        ไม่กระทบยอดคงเหลือ
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /purchase-requests:
+    post:
+      tags: [PurchaseRequests]
+      summary: แจ้งคำขอจัดซื้อเพิ่ม (F2)
+      description: |
+        Role: REQUESTER
+        ส่ง `materialId` (วัสดุที่มีในระบบ) หรือ `materialName` (วัสดุที่ไม่มีในระบบ) อย่างใดอย่างหนึ่ง
+        ถ้าส่ง materialId, BE เติม materialName และ unit จากข้อมูลวัสดุเอง
+        BE สร้าง Notification `NEW_PURCHASE_REQUEST` ให้ OFFICER ทุกคน
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePurchaseRequestRequest'
+            examples:
+              inSystem:
+                summary: วัสดุที่มีในระบบ
+                value:
+                  materialId: 3
+                  quantity: 10
+                  reason: ใช้ในงานสัมมนาปลายภาค
+                  neededDate: '2026-12-20'
+              notInSystem:
+                summary: วัสดุที่ไม่มีในระบบ
+                value:
+                  materialName: ปากกาเลเซอร์พรีเซนต์
+                  spec: แบบชาร์จ USB-C
+                  unit: อัน
+                  quantity: 2
+                  reason: ใช้สอนในห้องบรรยาย
+                  neededDate: '2027-01-05'
+      responses:
+        '201':
+          description: สร้างสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    get:
+      tags: [PurchaseRequests]
+      summary: รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
+      description: 'Role: OFFICER เรียง PENDING ก่อน แล้วตาม createdAt ใหม่ → เก่า'
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/PurchaseRequestStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /purchase-requests/mine:
+    get:
+      tags: [PurchaseRequests]
+      summary: คำขอจัดซื้อของฉัน (ติดตามสถานะ)
+      description: 'Role: REQUESTER เรียงตาม createdAt ใหม่ → เก่า'
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequestPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /purchase-requests/{id}:
+    get:
+      tags: [PurchaseRequests]
+      summary: รายละเอียดคำขอจัดซื้อ
+      description: 'Role: OFFICER (ทุกรายการ), REQUESTER (เฉพาะของตัวเอง ของคนอื่นตอบ 404)'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /purchase-requests/{id}/status:
+    patch:
+      tags: [PurchaseRequests]
+      summary: อัปเดตสถานะคำขอจัดซื้อ (PENDING → DONE)
+      description: |
+        Role: OFFICER
+        BE บันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePurchaseRequestStatusRequest'
+            example:
+              status: DONE
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /stock-receipts:
+    post:
+      tags: [StockReceipts]
+      summary: บันทึกรับเข้าวัสดุ (F6)
+      description: |
+        Role: OFFICER
+        ยอดคงเหลือและยอดที่เบิกได้ของวัสดุเพิ่มขึ้นทันที
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStockReceiptRequest'
+            example:
+              materialId: 3
+              quantity: 50
+              receivedAt: null
+              note: จัดซื้อตามคำขอของ อ.สมชาย
+      responses:
+        '201':
+          description: สร้างสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    get:
+      tags: [StockReceipts]
+      summary: ประวัติการรับเข้า
+      description: 'Role: OFFICER เรียงตาม receivedAt ใหม่ → เก่า'
+      parameters:
+        - name: materialId
+          in: query
+          schema: { type: integer }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReceiptPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: การแจ้งเตือนของผู้ใช้ที่ login อยู่
+      description: |
+        Role: REQUESTER, OFFICER
+        FE เรียกทุก 30 วินาที (polling) เพื่ออัปเดตตัวเลขบนกระดิ่ง ส่งกลับล่าสุด 20 รายการ เรียงใหม่ → เก่า
+      parameters:
+        - name: unread
+          in: query
+          description: true = เอาเฉพาะที่ยังไม่อ่าน
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: ทำเครื่องหมายว่าอ่านแล้ว
+      description: 'Role: เจ้าของการแจ้งเตือนเท่านั้น (ของคนอื่นตอบ 404)'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: สำเร็จ ไม่มี body
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/monthly:
+    get:
+      tags: [Reports]
+      summary: ยอดคงเหลือรายเดือนและรายการเบิก (F3)
+      description: |
+        Role: OFFICER
+        สูตรคำนวณดู 01-domain.md ข้อ 3.4 summary มีวัสดุทุกรายการ (รวมรายการที่ไม่มีความเคลื่อนไหว) เรียงตามชื่อ
+        requisitions = ใบเบิกที่ถูกรับทราบ (จ่ายจริง) ในเดือนนั้น เรียงตาม issuedAt ถ้าไม่มีส่ง [] (FE แสดง "ไม่พบรายการเบิกในเดือนที่เลือก")
+      parameters:
+        - name: year
+          in: query
+          required: true
+          description: ปี ค.ศ.
+          schema: { type: integer, example: 2026 }
+        - name: month
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12, example: 11 }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, example: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    ValidationError:
+      description: ข้อมูลไม่ถูกต้อง (code = VALIDATION_ERROR)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: ข้อมูลไม่ถูกต้อง
+              details:
+                - field: otherLocation
+                  message: กรุณาเลือกห้องหรือระบุสถานที่จัดกิจกรรม
+                - field: items[0].requestedQty
+                  message: จำนวนต้องเป็นจำนวนเต็มบวก
+    Unauthorized:
+      description: ไม่ได้ login หรือ token หมดอายุ (code = UNAUTHORIZED) FE ต้องพาไปหน้า login
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: กรุณาเข้าสู่ระบบ
+    Forbidden:
+      description: role ไม่มีสิทธิ์ (code = FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: FORBIDDEN
+              message: คุณไม่มีสิทธิ์ใช้งานส่วนนี้
+    NotFound:
+      description: ไม่พบข้อมูล หรือไม่ใช่ข้อมูลของผู้ใช้คนนี้ (code = NOT_FOUND)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: NOT_FOUND
+              message: ไม่พบข้อมูล
+    InvalidStatusTransition:
+      description: สถานะปัจจุบันทำ action นี้ไม่ได้ เช่น ยกเลิกใบที่รับทราบแล้ว (code = INVALID_STATUS_TRANSITION)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: INVALID_STATUS_TRANSITION
+              message: ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว
+
+  schemas:
+    # ---------- Enums ----------
+    Role:
+      type: string
+      enum: [REQUESTER, OFFICER]
+    RequisitionType:
+      type: string
+      enum: [ROOM_ACTIVITY, OFFICIAL]
+    RequisitionStatus:
+      type: string
+      enum: [PENDING, ACKNOWLEDGED, PREPARED, CANCELLED]
+    PurchaseRequestStatus:
+      type: string
+      enum: [PENDING, DONE]
+    NotificationType:
+      type: string
+      enum:
+        - NEW_REQUISITION
+        - REQUISITION_CANCELLED
+        - REQUISITION_ACKNOWLEDGED
+        - REQUISITION_PREPARED
+        - NEW_PURCHASE_REQUEST
+        - PURCHASE_REQUEST_DONE
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - INVALID_CREDENTIALS
+        - UNAUTHORIZED
+        - FORBIDDEN
+        - NOT_FOUND
+        - INSUFFICIENT_AVAILABLE
+        - INVALID_STATUS_TRANSITION
+        - INTERNAL_ERROR
+
+    # ---------- Error ----------
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+              description: ข้อความภาษาไทย FE แสดงให้ผู้ใช้ได้เลย
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field: { type: string, description: 'ชื่อ field แบบ path เช่น items[0].requestedQty' }
+                  message: { type: string }
+    InsufficientAvailableError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, items]
+          properties:
+            code:
+              type: string
+              enum: [INSUFFICIENT_AVAILABLE]
+            message:
+              type: string
+            items:
+              type: array
+              description: เฉพาะรายการที่ไม่พอ
+              items:
+                type: object
+                required: [materialId, materialName, requestedQty, available]
+                properties:
+                  materialId: { type: integer }
+                  materialName: { type: string }
+                  requestedQty: { type: integer }
+                  available: { type: integer, description: ยอดที่เบิกได้ล่าสุด }
+      example:
+        error:
+          code: INSUFFICIENT_AVAILABLE
+          message: มีวัสดุบางรายการที่ยอดที่เบิกได้ไม่พอ กรุณาปรับจำนวน
+          items:
+            - materialId: 12
+              materialName: แฟลชไดรฟ์
+              requestedQty: 1
+              available: 0
+
+    # ---------- Auth ----------
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string, description: 'JWT อายุ 8 ชั่วโมง' }
+        user:
+          $ref: '#/components/schemas/User'
+      example:
+        token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo.signature
+        user:
+          id: 1
+          name: อ.สมชาย ใจดี
+          email: requester1@demo.local
+          role: REQUESTER
+          position: อาจารย์
+    User:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role:
+          $ref: '#/components/schemas/Role'
+        position: { type: string, nullable: true }
+      example:
+        id: 1
+        name: อ.สมชาย ใจดี
+        email: requester1@demo.local
+        role: REQUESTER
+        position: อาจารย์
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+
+    # ---------- Master ----------
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+      example:
+        id: 1
+        name: เครื่องเขียน
+    Room:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+
+    # ---------- Materials ----------
+    Material:
+      type: object
+      required: [id, code, name, categoryId, categoryName, unit, balance, available]
+      properties:
+        id: { type: integer }
+        code: { type: string, description: รหัสวัสดุ }
+        name: { type: string }
+        categoryId: { type: integer }
+        categoryName: { type: string }
+        imageUrl: { type: string, nullable: true, description: 'URL เต็ม ถ้า null ให้ FE แสดงรูป placeholder' }
+        model: { type: string, nullable: true, description: รุ่นหรือขนาด }
+        unit: { type: string, description: หน่วยนับ }
+        balance: { type: integer, description: 'ยอดคงเหลือ (ของในคลังจริง)' }
+        available: { type: integer, description: 'ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING' }
+      example:
+        id: 1
+        code: ST-001
+        name: ปากกาไวท์บอร์ด สีน้ำเงิน
+        categoryId: 1
+        categoryName: เครื่องเขียน
+        imageUrl: http://localhost:3000/static/materials/ST-001.jpg
+        model: Pilot WBMK-M
+        unit: ด้าม
+        balance: 30
+        available: 28
+    MaterialPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Material'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+      example:
+        items:
+          - id: 1
+            code: ST-001
+            name: ปากกาไวท์บอร์ด สีน้ำเงิน
+            categoryId: 1
+            categoryName: เครื่องเขียน
+            imageUrl: http://localhost:3000/static/materials/ST-001.jpg
+            model: Pilot WBMK-M
+            unit: ด้าม
+            balance: 30
+            available: 28
+          - id: 3
+            code: PP-001
+            name: กระดาษ A4 80 แกรม
+            categoryId: 2
+            categoryName: กระดาษ
+            imageUrl: null
+            model: Double A
+            unit: รีม
+            balance: 0
+            available: 0
+        total: 2
+        page: 1
+        pageSize: 20
+
+    # ---------- Requisitions ----------
+    CreateRequisitionRequest:
+      type: object
+      required: [type, items]
+      description: |
+        type = ROOM_ACTIVITY → ต้องมี roomId (เลือกห้อง) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
+        type = OFFICIAL → ต้องมี officialTask
+        field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
+      properties:
+        type:
+          $ref: '#/components/schemas/RequisitionType'
+        roomId:
+          type: integer
+          nullable: true
+          description: ห้องที่เลือกจาก GET /rooms
+        otherLocation:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: สถานที่อื่น (กรณีจัดกิจกรรมนอกห้องที่มีในรายการ)
+        officialTask:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: งานราชการที่จะใช้
+        purpose:
+          type: string
+          nullable: true
+          maxLength: 500
+        items:
+          type: array
+          minItems: 1
+          description: materialId ห้ามซ้ำกัน
+          items:
+            type: object
+            required: [materialId, requestedQty]
+            properties:
+              materialId: { type: integer }
+              requestedQty: { type: integer, minimum: 1 }
+    AcknowledgeRequisitionRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          description: ต้องมีครบทุก materialId ในใบเบิก ไม่ขาดไม่เกิน
+          items:
+            type: object
+            required: [materialId, issuedQty]
+            properties:
+              materialId: { type: integer }
+              issuedQty: { type: integer, minimum: 0, description: '0 ≤ issuedQty ≤ requestedQty' }
+    RequisitionItem:
+      type: object
+      required: [materialId, materialName, unit, requestedQty, issuedQty]
+      properties:
+        materialId: { type: integer }
+        materialCode: { type: string }
+        materialName: { type: string }
+        model: { type: string, nullable: true }
+        unit: { type: string }
+        requestedQty: { type: integer }
+        issuedQty: { type: integer, nullable: true, description: 'null = ยังไม่รับทราบ (ยังไม่จ่าย)' }
+    Requisition:
+      type: object
+      required: [id, number, requester, type, location, status, requestedAt, items]
+      properties:
+        id: { type: integer }
+        number: { type: string, example: REQ-202612-0002 }
+        requester:
+          $ref: '#/components/schemas/UserRef'
+        type:
+          $ref: '#/components/schemas/RequisitionType'
+        room:
+          allOf:
+            - $ref: '#/components/schemas/Room'
+          nullable: true
+        otherLocation: { type: string, nullable: true }
+        officialTask: { type: string, nullable: true }
+        location:
+          type: string
+          description: 'ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อห้อง / สถานที่อื่น / งานราชการ ตามประเภท'
+        purpose: { type: string, nullable: true }
+        status:
+          $ref: '#/components/schemas/RequisitionStatus'
+        requestedAt: { type: string, format: date-time }
+        acknowledgedAt: { type: string, format: date-time, nullable: true, description: 'วันเวลาที่รับทราบ = วันที่จ่ายจริง' }
+        acknowledgedBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        preparedAt: { type: string, format: date-time, nullable: true }
+        preparedBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequisitionItem'
+      example:
+        id: 7
+        number: REQ-202612-0002
+        requester: { id: 1, name: อ.สมชาย ใจดี }
+        type: ROOM_ACTIVITY
+        room: { id: 1, name: SC2-201 }
+        otherLocation: null
+        officialTask: null
+        location: SC2-201
+        purpose: ใช้ในวิชา Software Engineering
+        status: ACKNOWLEDGED
+        requestedAt: '2026-12-06T09:30:00+07:00'
+        acknowledgedAt: '2026-12-06T09:45:00+07:00'
+        acknowledgedBy: { id: 3, name: คุณมานี มีของ }
+        preparedAt: null
+        preparedBy: null
+        cancelledAt: null
+        items:
+          - materialId: 1
+            materialCode: ST-001
+            materialName: ปากกาไวท์บอร์ด สีน้ำเงิน
+            model: Pilot WBMK-M
+            unit: ด้าม
+            requestedQty: 2
+            issuedQty: 2
+          - materialId: 4
+            materialCode: ST-004
+            materialName: แปรงลบกระดานไวท์บอร์ด
+            model: null
+            unit: อัน
+            requestedQty: 1
+            issuedQty: 1
+    RequisitionSummary:
+      type: object
+      required: [id, number, requester, type, location, status, requestedAt, itemCount]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        requester:
+          $ref: '#/components/schemas/UserRef'
+        type:
+          $ref: '#/components/schemas/RequisitionType'
+        location: { type: string, description: ข้อความสำหรับแสดงผล (เหมือนใน Requisition) }
+        status:
+          $ref: '#/components/schemas/RequisitionStatus'
+        requestedAt: { type: string, format: date-time }
+        acknowledgedAt: { type: string, format: date-time, nullable: true }
+        itemCount: { type: integer, description: จำนวนรายการวัสดุในใบเบิก }
+    RequisitionSummaryPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequisitionSummary'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+      example:
+        items:
+          - id: 7
+            number: REQ-202612-0002
+            requester: { id: 1, name: อ.สมชาย ใจดี }
+            type: ROOM_ACTIVITY
+            location: SC2-201
+            status: PENDING
+            requestedAt: '2026-12-06T09:30:00+07:00'
+            acknowledgedAt: null
+            itemCount: 2
+          - id: 6
+            number: REQ-202612-0001
+            requester: { id: 2, name: อ.สมหญิง รักเรียน }
+            type: ROOM_ACTIVITY
+            location: SC2-305
+            status: PENDING
+            requestedAt: '2026-12-02T09:15:00+07:00'
+            acknowledgedAt: null
+            itemCount: 1
+        total: 2
+        page: 1
+        pageSize: 20
+
+    # ---------- Purchase Requests ----------
+    CreatePurchaseRequestRequest:
+      type: object
+      required: [quantity, reason, neededDate]
+      description: ต้องมี materialId หรือ materialName อย่างใดอย่างหนึ่ง
+      properties:
+        materialId:
+          type: integer
+          nullable: true
+          description: วัสดุที่มีในระบบ
+        materialName:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: วัสดุที่ไม่มีในระบบ (บังคับถ้าไม่มี materialId)
+        spec:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: รายละเอียดหรือคุณลักษณะ
+        unit:
+          type: string
+          nullable: true
+          maxLength: 50
+          description: หน่วยนับ (ใช้เมื่อไม่มี materialId)
+        quantity: { type: integer, minimum: 1 }
+        reason: { type: string, maxLength: 500 }
+        neededDate: { type: string, format: date, description: 'วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต' }
+    PurchaseRequest:
+      type: object
+      required: [id, requester, materialName, quantity, reason, neededDate, status, createdAt]
+      properties:
+        id: { type: integer }
+        requester:
+          $ref: '#/components/schemas/UserRef'
+        materialId: { type: integer, nullable: true, description: 'null = วัสดุที่ไม่มีในระบบ' }
+        materialName: { type: string }
+        spec: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        quantity: { type: integer }
+        reason: { type: string }
+        neededDate: { type: string, format: date }
+        status:
+          $ref: '#/components/schemas/PurchaseRequestStatus'
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        completedBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+      example:
+        id: 2
+        requester: { id: 1, name: อ.สมชาย ใจดี }
+        materialId: 3
+        materialName: กระดาษ A4 80 แกรม
+        spec: null
+        unit: รีม
+        quantity: 20
+        reason: กระดาษหมด ต้องใช้พิมพ์ข้อสอบ
+        neededDate: '2026-12-15'
+        status: PENDING
+        createdAt: '2026-12-01T10:00:00+07:00'
+        completedAt: null
+        completedBy: null
+    PurchaseRequestPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequest'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+      example:
+        items:
+          - id: 2
+            requester: { id: 1, name: อ.สมชาย ใจดี }
+            materialId: 3
+            materialName: กระดาษ A4 80 แกรม
+            spec: null
+            unit: รีม
+            quantity: 20
+            reason: กระดาษหมด ต้องใช้พิมพ์ข้อสอบ
+            neededDate: '2026-12-15'
+            status: PENDING
+            createdAt: '2026-12-01T10:00:00+07:00'
+            completedAt: null
+            completedBy: null
+        total: 1
+        page: 1
+        pageSize: 20
+    UpdatePurchaseRequestStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [DONE]
+
+    # ---------- Stock Receipts ----------
+    CreateStockReceiptRequest:
+      type: object
+      required: [materialId, quantity]
+      properties:
+        materialId: { type: integer }
+        quantity: { type: integer, minimum: 1 }
+        receivedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'null = ใช้เวลาปัจจุบัน ห้ามเป็นเวลาในอนาคต'
+        note: { type: string, nullable: true, maxLength: 500 }
+    StockReceipt:
+      type: object
+      required: [id, materialId, materialName, unit, quantity, receivedAt, recordedBy]
+      properties:
+        id: { type: integer }
+        materialId: { type: integer }
+        materialCode: { type: string }
+        materialName: { type: string }
+        unit: { type: string }
+        quantity: { type: integer }
+        receivedAt: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+        recordedBy:
+          $ref: '#/components/schemas/UserRef'
+      example:
+        id: 2
+        materialId: 3
+        materialCode: PP-001
+        materialName: กระดาษ A4 80 แกรม
+        unit: รีม
+        quantity: 50
+        receivedAt: '2026-12-06T11:00:00+07:00'
+        note: จัดซื้อตามคำขอของ อ.สมชาย
+        recordedBy: { id: 3, name: คุณมานี มีของ }
+    StockReceiptPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReceipt'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+
+    # ---------- Notifications ----------
+    Notification:
+      type: object
+      required: [id, type, message, refType, refId, isRead, createdAt]
+      properties:
+        id: { type: integer }
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        message: { type: string, description: ข้อความภาษาไทยที่ BE สร้างไว้ FE แสดงได้เลย }
+        refType:
+          type: string
+          enum: [REQUISITION, PURCHASE_REQUEST]
+        refId: { type: integer, description: id ของใบเบิกหรือคำขอจัดซื้อ }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    NotificationList:
+      type: object
+      required: [items, unreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        unreadCount: { type: integer, description: จำนวนที่ยังไม่อ่านทั้งหมด (ใช้แสดงบนกระดิ่ง) }
+      example:
+        items:
+          - id: 31
+            type: NEW_REQUISITION
+            message: 'ใบเบิกใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน'
+            refType: REQUISITION
+            refId: 7
+            isRead: false
+            createdAt: '2026-12-06T09:30:00+07:00'
+          - id: 2
+            type: NEW_PURCHASE_REQUEST
+            message: 'คำขอจัดซื้อใหม่จาก อ.สมชาย ใจดี: กระดาษ A4 80 แกรม 20 รีม'
+            refType: PURCHASE_REQUEST
+            refId: 2
+            isRead: false
+            createdAt: '2026-12-01T10:00:00+07:00'
+        unreadCount: 2
+
+    # ---------- Reports ----------
+    MonthlyReport:
+      type: object
+      required: [year, month, summary, requisitions]
+      properties:
+        year: { type: integer }
+        month: { type: integer }
+        summary:
+          type: array
+          items:
+            type: object
+            required: [materialId, materialCode, materialName, unit, carriedOver, received, issued, closing]
+            properties:
+              materialId: { type: integer }
+              materialCode: { type: string }
+              materialName: { type: string }
+              unit: { type: string }
+              carriedOver: { type: integer, description: ยอดยกมา }
+              received: { type: integer, description: รับเข้าในเดือน }
+              issued: { type: integer, description: จ่ายจริงในเดือน }
+              closing: { type: integer, description: คงเหลือปลายเดือน }
+        requisitions:
+          type: array
+          description: ใบเบิกที่รับทราบ (จ่ายจริง) ในเดือนนี้ ([] = ไม่พบรายการ)
+          items:
+            type: object
+            required: [requisitionId, number, requester, location, issuedAt, items]
+            properties:
+              requisitionId: { type: integer }
+              number: { type: string }
+              requester:
+                $ref: '#/components/schemas/UserRef'
+              location: { type: string }
+              issuedAt: { type: string, format: date-time, description: '= acknowledgedAt ของใบเบิก' }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [materialName, unit, issuedQty]
+                  properties:
+                    materialName: { type: string }
+                    unit: { type: string }
+                    issuedQty: { type: integer }
+      example:
+        year: 2026
+        month: 11
+        summary:
+          - materialId: 3
+            materialCode: PP-001
+            materialName: กระดาษ A4 80 แกรม
+            unit: รีม
+            carriedOver: 18
+            received: 0
+            issued: 18
+            closing: 0
+          - materialId: 1
+            materialCode: ST-001
+            materialName: ปากกาไวท์บอร์ด สีน้ำเงิน
+            unit: ด้าม
+            carriedOver: 36
+            received: 0
+            issued: 6
+            closing: 30
+        requisitions:
+          - requisitionId: 4
+            number: REQ-202611-0002
+            requester: { id: 2, name: อ.สมหญิง รักเรียน }
+            location: SC2-305
+            issuedAt: '2026-11-14T13:00:00+07:00'
+            items:
+              - materialName: ปากกาไวท์บอร์ด สีน้ำเงิน
+                unit: ด้าม
+                issuedQty: 6
+              - materialName: กระดาษ A4 80 แกรม
+                unit: รีม
+                issuedQty: 18

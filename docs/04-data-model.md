@@ -1,0 +1,232 @@
+# 04: Data Model และ Seed Data
+
+BE เป็นเจ้าของส่วนนี้ ชื่อตาราง/field ใช้ตาม [01-domain.md](01-domain.md) ตารางด้านล่างเขียนแบบกลาง ๆ แปลงเป็น Prisma schema ได้ตรงตัว
+
+## 1. ER Diagram
+
+```mermaid
+erDiagram
+    User ||--o{ Requisition : "ส่ง (requester)"
+    User ||--o{ PurchaseRequest : "แจ้ง (requester)"
+    User ||--o{ StockReceipt : "บันทึก (officer)"
+    User ||--o{ Notification : "ได้รับ"
+    Room ||--o{ Requisition : "ใช้ที่ (ถ้าเลือกห้อง)"
+    Category ||--o{ Material : มี
+    Material ||--o| OpeningStock : มี
+    Material ||--o{ StockReceipt : รับเข้า
+    Material ||--o{ RequisitionItem : ถูกขอเบิก
+    Material ||--o{ PurchaseRequest : "ถูกขอซื้อ (ถ้ามีในระบบ)"
+    Requisition ||--|{ RequisitionItem : มีรายการ
+```
+
+## 2. ตาราง
+
+### User
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK autoincrement | |
+| name | string | ชื่อ-นามสกุล |
+| email | string unique | ใช้ login |
+| passwordHash | string | bcrypt (**ห้ามส่งออกทาง API**) |
+| role | enum `REQUESTER` \| `OFFICER` | |
+| position | string? | ตำแหน่ง |
+| createdAt | datetime | |
+
+### Category
+| Field | Type |
+|---|---|
+| id | int PK |
+| name | string unique |
+
+### Room
+| Field | Type |
+|---|---|
+| id | int PK |
+| name | string unique |
+
+### Material
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| code | string unique | รหัสวัสดุ |
+| name | string | |
+| categoryId | int FK → Category | |
+| imageUrl | string? | path เช่น `/static/materials/ST-001.jpg` ตอนส่งออก API ให้ต่อ host เป็น URL เต็ม |
+| model | string? | รุ่นหรือขนาด |
+| unit | string | หน่วยนับ |
+
+> ไม่มีคอลัมน์ `balance` / `available` เพราะคำนวณทุกครั้ง (ดูข้อ 3)
+
+### OpeningStock (ยอดตั้งต้น, 1 แถวต่อวัสดุ)
+| Field | Type |
+|---|---|
+| id | int PK |
+| materialId | int FK unique |
+| quantity | int (≥ 0) |
+| recordedAt | datetime |
+| recordedById | int FK → User |
+
+### StockReceipt (การรับเข้า)
+| Field | Type |
+|---|---|
+| id | int PK |
+| materialId | int FK |
+| quantity | int (≥ 1) |
+| receivedAt | datetime |
+| note | string? |
+| recordedById | int FK → User |
+| createdAt | datetime |
+
+### Requisition (ใบเบิก)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| number | string unique | `REQ-YYYYMM-NNNN` |
+| requesterId | int FK → User | |
+| type | enum `ROOM_ACTIVITY` \| `OFFICIAL` | |
+| roomId | int? FK → Room | ใช้เมื่อ `ROOM_ACTIVITY` + เลือกห้อง |
+| otherLocation | string? | ใช้เมื่อ `ROOM_ACTIVITY` + สถานที่อื่น |
+| officialTask | string? | ใช้เมื่อ `OFFICIAL` |
+| purpose | string? | |
+| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `CANCELLED` | default `PENDING` |
+| requestedAt | datetime | default now |
+| acknowledgedAt | datetime? | **= วันที่จ่ายจริง** (ใช้ในรายงานรายเดือน) |
+| acknowledgedById | int? FK → User | |
+| preparedAt | datetime? | |
+| preparedById | int? FK → User | |
+| cancelledAt | datetime? | |
+
+`location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `officialTask`
+
+### RequisitionItem
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| requisitionId | int FK | |
+| materialId | int FK | unique ร่วมกับ (requisitionId, materialId) |
+| requestedQty | int (≥ 1) | |
+| issuedQty | int? (≥ 0) | **จำนวนที่จ่ายจริง** บันทึกตอนรับทราบ, `null` = ยังไม่รับทราบ |
+
+> ไม่มีตาราง Issuance แยก เพราะการจ่ายเกิดครั้งเดียวตอนรับทราบ (`issuedQty` + `Requisition.acknowledgedAt` เก็บข้อมูลการจ่ายครบตามอภิธานศัพท์: เลขที่ใบเบิก, วันที่จ่าย, ผู้เบิก, รายการ, จำนวนจ่ายจริง, เจ้าหน้าที่ผู้จ่าย)
+
+### PurchaseRequest (คำขอจัดซื้อเพิ่ม)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| requesterId | int FK → User | |
+| materialId | int? FK → Material | null = วัสดุที่ไม่มีในระบบ |
+| materialName | string | ถ้ามี materialId ให้คัดลอกชื่อจาก Material ตอนสร้าง |
+| spec | string? | |
+| unit | string? | |
+| quantity | int (≥ 1) | |
+| reason | string | |
+| neededDate | date | |
+| status | enum `PENDING` \| `DONE` | default `PENDING` |
+| createdAt | datetime | |
+| completedAt | datetime? | |
+| completedById | int? FK → User | |
+
+### Notification
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| userId | int FK → User | ผู้รับ |
+| type | enum (6 ค่า ตาม [01](01-domain.md#notificationtype)) | |
+| message | string | สร้างตอน insert (รูปแบบอยู่ใน [03](03-api-contract.md#get-notifications)) |
+| refType | enum `REQUISITION` \| `PURCHASE_REQUEST` | |
+| refId | int | |
+| isRead | bool | default false |
+| createdAt | datetime | |
+
+"แจ้งเจ้าหน้าที่ทุกคน" = insert 1 แถวต่อผู้ใช้ที่ role = `OFFICER` 1 คน
+
+## 3. การคำนวณ (BE)
+
+```
+opening   = COALESCE(OpeningStock.quantity, 0)
+received  = SUM(StockReceipt.quantity)
+issued    = SUM(RequisitionItem.issuedQty)    WHERE Requisition.status IN ('ACKNOWLEDGED','PREPARED')
+balance   = opening + received - issued
+
+reserved  = SUM(RequisitionItem.requestedQty) WHERE Requisition.status = 'PENDING'
+available = balance - reserved
+```
+- ข้อมูล demo มีน้อย (~15 วัสดุ) จะ query แบบง่ายแล้วคำนวณใน JS ก็ได้ ไม่ต้องห่วง performance
+- ทำเป็นฟังก์ชันเดียว (เช่น `getStockSummary(materialIds?)`) แล้วใช้ร่วมกันทุก endpoint
+- **ตอน `POST /requisitions`** ต้องคำนวณ available และ insert อยู่ใน `prisma.$transaction` เดียวกัน (SQLite เขียนทีละ transaction จึงไม่เกิดการจองซ้อน)
+- **ตอน acknowledge / cancel / prepare** ให้ update แบบมีเงื่อนไขสถานะ (`updateMany({ where: { id, status: 'PENDING' } })` แล้วเช็คว่า count = 1) เพื่อกันกรณีสองคนกดพร้อมกัน ถ้า count = 0 ให้ตอบ 409
+- **เลขที่ใบเบิก**: ภายใน transaction เดียวกัน หาเลขลำดับล่าสุดของเดือนนั้น (`number LIKE 'REQ-202612-%'`) แล้ว +1 · มี unique constraint กันซ้ำอีกชั้น
+
+## 4. Seed Data
+
+วันที่ demo อ้างอิง **ธันวาคม 2026** (ธ.ค. 2569) · รหัสผ่านทุกบัญชี: `demo1234`
+
+### 4.1 ผู้ใช้
+| id | name | email | role | position |
+|---|---|---|---|---|
+| 1 | อ.สมชาย ใจดี | requester1@demo.local | REQUESTER | อาจารย์ |
+| 2 | อ.สมหญิง รักเรียน | requester2@demo.local | REQUESTER | อาจารย์ |
+| 3 | คุณมานี มีของ | officer@demo.local | OFFICER | เจ้าหน้าที่พัสดุ |
+
+### 4.2 หมวดหมู่ และห้อง
+- หมวดหมู่: 1 เครื่องเขียน · 2 กระดาษ · 3 อุปกรณ์คอมพิวเตอร์และไฟฟ้า · 4 วัสดุงานบ้านงานครัว
+- ห้อง: 1 SC2-201 · 2 SC2-202 · 3 SC2-305 · 4 SC2-306 · 5 SC2-401 (ห้องปฏิบัติการคอมพิวเตอร์) · 6 ห้องประชุมภาควิชา
+
+> รายชื่อห้องเป็นตัวอย่าง ทีมควรเปลี่ยนเป็นห้องจริงของภาควิชาก่อน demo
+
+### 4.3 วัสดุ และยอด (ยอดตั้งต้นบันทึกวันที่ 2026-09-01 ทุกรายการ)
+| id | code | name | cat | model | unit | ตั้งต้น | รับเข้า | จ่ายจริง | **balance** | จอง (PENDING) | **available** |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | ST-001 | ปากกาไวท์บอร์ด สีน้ำเงิน | 1 | Pilot WBMK-M | ด้าม | 40 | 0 | 4 (ต.ค.) + 6 (พ.ย.) | **30** | 2 | **28** |
+| 2 | ST-002 | ปากกาไวท์บอร์ด สีแดง | 1 | Pilot WBMK-M | ด้าม | 20 | 0 | 0 | 20 | 0 | 20 |
+| 3 | PP-001 | กระดาษ A4 80 แกรม | 2 | Double A | รีม | 20 | 10 (15 ก.ย.) | 12 (ต.ค.) + 18 (พ.ย.) | **0** | 0 | **0** ← demo "หมด" |
+| 4 | ST-004 | แปรงลบกระดานไวท์บอร์ด | 1 | – | อัน | 10 | 0 | 2 (ต.ค.) | 8 | 0 | 8 |
+| 5 | ST-005 | ปากกาลูกลื่น สีน้ำเงิน | 1 | 0.5 มม. | ด้าม | 100 | 0 | 0 | 100 | 0 | 100 |
+| 6 | ST-006 | แฟ้มสันกว้าง | 1 | 3 นิ้ว | เล่ม | 15 | 0 | 0 | 15 | 0 | 15 |
+| 7 | PP-002 | กระดาษ A3 80 แกรม | 2 | – | รีม | 5 | 0 | 0 | 5 | 0 | 5 |
+| 8 | PP-003 | กระดาษโน้ตกาว | 2 | 3x3 นิ้ว | แพ็ก | 12 | 0 | 0 | 12 | 0 | 12 |
+| 9 | PP-004 | ซองน้ำตาล A4 | 2 | – | ซอง | 50 | 0 | 0 | 50 | 0 | 50 |
+| 10 | IT-001 | ถ่าน AA | 3 | Alkaline | ก้อน | 24 | 0 | 0 | 24 | 0 | 24 |
+| 11 | IT-002 | ถ่าน AAA | 3 | Alkaline | ก้อน | 24 | 0 | 0 | 24 | 0 | 24 |
+| 12 | IT-003 | แฟลชไดรฟ์ | 3 | 32 GB | อัน | 3 | 0 | 2 (พ.ย.) | **1** | 0 | **1** ← demo แย่งกันเบิก |
+| 13 | IT-004 | ปลั๊กพ่วง | 3 | 4 ช่อง 3 เมตร | อัน | 4 | 0 | 0 | 4 | 0 | 4 |
+| 14 | CL-001 | กระดาษชำระม้วนใหญ่ | 4 | – | ม้วน | 30 | 0 | 5 (พ.ย.) | 25 | 0 | 25 |
+| 15 | CL-002 | น้ำยาทำความสะอาดอเนกประสงค์ | 4 | 1 ลิตร | ขวด | 6 | 0 | 0 | 6 | 0 | 6 |
+
+รูปภาพ: วางไฟล์ `{code}.jpg` ใน `backend/static/materials/` ถ้ายังไม่มีรูปให้ `imageUrl = null` (FE แสดง placeholder)
+
+### 4.4 ใบเบิก
+| id | number | ผู้เบิก | type | ห้อง / สถานที่อื่น / งานราชการ | requestedAt | status | รายการ (ขอ → จ่าย) | acknowledgedAt | preparedAt |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | REQ-202610-0001 | 1 | ROOM_ACTIVITY | ห้อง 1 (SC2-201) | 2026-10-05 09:00 | PREPARED | ST-001 4→4, PP-001 12→12 | 2026-10-06 10:00 | 2026-10-06 14:00 |
+| 2 | REQ-202610-0002 | 2 | OFFICIAL | งานประชุมกรรมการภาควิชา | 2026-10-20 14:00 | PREPARED | ST-004 2→2 | 2026-10-21 09:30 | 2026-10-21 11:00 |
+| 3 | REQ-202611-0001 | 1 | OFFICIAL | งานรับสมัครนิสิตใหม่ | 2026-11-03 08:45 | PREPARED | IT-003 2→2 | 2026-11-04 11:00 | 2026-11-04 15:00 |
+| 4 | REQ-202611-0002 | 2 | ROOM_ACTIVITY | ห้อง 3 (SC2-305) | 2026-11-13 10:00 | PREPARED | ST-001 6→6, PP-001 18→18 | 2026-11-14 13:00 | 2026-11-14 16:00 |
+| 5 | REQ-202611-0003 | 1 | ROOM_ACTIVITY | สถานที่อื่น: ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์) | 2026-11-20 09:00 | PREPARED | CL-001 5→5 | 2026-11-21 10:00 | 2026-11-21 13:00 |
+| 6 | REQ-202612-0001 | 2 | ROOM_ACTIVITY | ห้อง 3 (SC2-305) | 2026-12-02 09:15 | **PENDING** | ST-001 2→(null) | – | – |
+
+ผลที่ได้:
+- ใบเบิกที่ส่งระหว่าง demo จะได้เลข `REQ-202612-0002` เป็นต้นไป (id 7+)
+- ใบ id 6 ใช้ demo การรับทราบได้ทันที (หรือให้ requester2 ลองยกเลิก)
+- **รายงานรายเดือน:**
+  - ก.ย. 2026: มียอดรับเข้า (ตั้งต้น + PP-001 10) แต่ **ไม่มีรายการเบิก** → "ไม่พบรายการเบิกในเดือนที่เลือก"
+  - ต.ค. 2026: ใบ 1, 2 · พ.ย. 2026: ใบ 3, 4, 5
+  - ธ.ค. 2026: **ก่อน demo ว่าง** ("ไม่พบรายการ") → หลังเจ้าหน้าที่กดรับทราบระหว่าง demo จะมีรายการขึ้นมา (ใช้โชว์ว่าระบบเชื่อมกัน)
+
+### 4.5 คำขอจัดซื้อ
+| id | ผู้แจ้ง | material | quantity | reason | neededDate | status | createdAt |
+|---|---|---|---|---|---|---|---|
+| 1 | 2 | (ไม่มีในระบบ) ปากกาไวท์บอร์ด สีดำ, unit "ด้าม" | 12 | ใช้สอนวิชาปฏิบัติการ | 2026-11-30 | DONE (completedAt 2026-11-25, by 3) | 2026-11-20 |
+| 2 | 1 | id 3 กระดาษ A4 80 แกรม | 20 | กระดาษหมด ต้องใช้พิมพ์ข้อสอบ | 2026-12-15 | PENDING | 2026-12-01 10:00 |
+
+### 4.6 การแจ้งเตือน
+| userId | type | refType / refId | isRead |
+|---|---|---|---|
+| 3 | NEW_REQUISITION | REQUISITION / 6 | false |
+| 3 | NEW_PURCHASE_REQUEST | PURCHASE_REQUEST / 2 | false |
+| 2 | PURCHASE_REQUEST_DONE | PURCHASE_REQUEST / 1 | true |
+
+### 4.7 รีเซ็ตข้อมูลก่อน demo
+BE ต้องมีคำสั่งเดียวที่ล้างฐานข้อมูลแล้ว seed ใหม่ เช่น `npm run db:reset` (= `prisma migrate reset --force`) ให้รันก่อน demo ทุกรอบ
+
+> **หมายเหตุ:** ID และตัวเลขในตัวอย่างของ `openapi.yaml` ใช้เพื่อประกอบคำอธิบาย อาจไม่ตรงกับ seed ทุกตัว ให้ยึดตารางในไฟล์นี้
