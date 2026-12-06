@@ -1,0 +1,319 @@
+# 02 — Back-end (`server/`)
+
+NestJS 11 + Prisma 6 + SQLite, prefix `/api/v1`, พอร์ต 3000
+ทุก path ด้านล่างเป็น relative จาก `server/` (โค้ดอยู่ใน `server/src/`)
+
+## 1. ภาพรวม module
+
+`app.module.ts` รวม module ดังนี้ (ลำดับ: `PrismaModule`, `StockModule`, `NotificationsModule`, `AuthModule`, `CatalogModule`,
+`MaterialsModule`, `RequisitionsModule`, `PurchaseRequestsModule`, `StockReceiptsModule`, `ReportsModule`)
+
+```mermaid
+flowchart TD
+  Auth[AuthModule<br/>guards ทั้งระบบ] --> Prisma
+  Catalog[CatalogModule] --> Prisma
+  Materials[MaterialsModule] --> Stock
+  Req[RequisitionsModule] --> Stock
+  Req --> Notif
+  PR[PurchaseRequestsModule] --> Notif
+  SR[StockReceiptsModule] --> Prisma
+  Rep[ReportsModule] --> Prisma
+  Rep -. ใช้ ISSUED_STATUSES .-> StockCalc[stock.calc]
+  Stock[StockModule @Global<br/>StockService] --> Prisma
+  Notif[NotificationsModule] --> Prisma
+  Prisma[(PrismaModule<br/>PrismaService)]
+```
+
+ตาราง endpoint ทั้งหมด (role จาก decorator `@Roles` — ถ้าไม่ระบุ = ผู้ที่ login แล้วทุกคน)
+
+| Method + path | Role | Controller → service |
+|---|---|---|
+| `POST /auth/login` (`@Public`) | – | `auth/auth.controller.ts` → `AuthService.login` |
+| `GET /auth/me` | ทุกคน | `AuthController.me` |
+| `GET /categories`, `GET /rooms` | ทุกคน | `catalog/catalog.controller.ts` |
+| `GET /materials` | ทุกคน | `materials/materials.controller.ts` → `MaterialsService.list` |
+| `POST /requisitions` | REQUESTER | `RequisitionsService.create` |
+| `GET /requisitions/mine` | REQUESTER | `listMine` |
+| `GET /requisitions` | OFFICER | `listAll` |
+| `GET /requisitions/:id` | ทุกคน (ผู้เบิกเห็นเฉพาะของตัวเอง) | `getForUser` |
+| `POST /requisitions/:id/cancel` | REQUESTER | `cancel` |
+| `POST /requisitions/:id/acknowledge` | OFFICER | `acknowledge` |
+| `POST /requisitions/:id/prepare` | OFFICER | `prepare` |
+| `POST /purchase-requests` | REQUESTER | `PurchaseRequestsService.create` |
+| `GET /purchase-requests/mine` | REQUESTER | `listMine` |
+| `GET /purchase-requests` | OFFICER | `listAll` |
+| `GET /purchase-requests/:id` | ทุกคน (own only สำหรับผู้เบิก) | `getForUser` |
+| `PATCH /purchase-requests/:id/status` | OFFICER | `markDone` |
+| `POST /stock-receipts`, `GET /stock-receipts` | OFFICER | `StockReceiptsService.create/list` |
+| `GET /notifications`, `POST /notifications/:id/read` (204) | ทุกคน (own only) | `NotificationsService` |
+| `GET /reports/monthly?year&month` | OFFICER | `ReportsService.monthly` |
+| `GET /static/materials/{code}.jpg` | สาธารณะ (นอก prefix) | `app.setup.ts` `useStaticAssets` |
+
+## 2. แต่ละ module
+
+### 2.1 `auth/` — การยืนยันตัวตนและสิทธิ์
+
+| ไฟล์ | บทบาท |
+|---|---|
+| `auth/auth.module.ts` | ลงทะเบียน `JwtModule` (global, secret จาก `appConfig()`, `expiresIn: 8h`) และผูก `APP_GUARD` 2 ตัวตามลำดับ **JwtAuthGuard → RolesGuard** |
+| `auth/auth.service.ts` | `login(email, password)`: หา user ด้วย email (trim + lowercase), `bcrypt.compare`, sign payload `{sub, role}`; ผิดทั้งกรณี email/รหัส → `AppException.invalidCredentials()` (401); `toUserDto` ไม่ส่ง `passwordHash` |
+| `auth/jwt-auth.guard.ts` | อ่าน `@Public()` ผ่าน `Reflector`; ตรวจ `Authorization: Bearer`; verify token; โหลด user จาก DB (ถ้าไม่มี → 401); ใส่ `req.user` |
+| `auth/roles.guard.ts` | อ่าน `@Roles(...)` (ระดับ method/class) ถ้า role ไม่อยู่ในรายการ → 403 `FORBIDDEN` (**BR-1**) |
+| `auth/auth.decorators.ts` | `@Public()`, `@Roles(...)`, `@CurrentUser()` |
+| `auth/auth.controller.ts` | `login` (HTTP 200), `me` |
+
+### 2.2 `catalog/` — หมวดหมู่และห้อง
+
+`catalog/catalog.controller.ts`: `GET /categories` (เรียงตาม id), `GET /rooms` (เรียงชื่อด้วย `compareNames`)
+
+### 2.3 `materials/` — รายการวัสดุ
+
+- `materials/materials.service.ts` `list(query, userId, baseUrl)`: โหลดวัสดุ (กรอง `categoryId` ใน DB) → กรอง `q` (ชื่อหรือรหัส, contains, ไม่สนตัวพิมพ์ — ทำใน JS เพราะ `LIKE` ของ SQLite เป็น case-insensitive เฉพาะ ASCII) → เรียง → แบ่งหน้า → เรียก `StockService.getStockSummary` เฉพาะวัสดุในหน้านั้น → ประกอบ `balance`, `available`, `imageUrl` แบบ absolute
+- `materials/material-sort.ts`: `sortMaterials` (`name` = ตามตัวอักษรไทย/อังกฤษ; `frequency` = จำนวนรายการที่ **ผู้เบิกคนนี้** ได้รับจริง `issuedQty > 0` มาก→น้อย แล้วตามชื่อ), `countFrequency`
+- `common/collation.ts`: `compareNames` ใช้ `Intl.Collator('en', {numeric, sensitivity:'base'})` ให้ Latin ก่อน แล้วไทย ก-ฮ โดยข้ามสระนำ (เ แ โ ใ ไ)
+- `common/http/public-url.ts`: `publicBaseUrl(req)`/`absoluteUrl` แปลง `/static/materials/x.jpg` เป็น URL เต็ม
+
+### 2.4 `stock/` — การคำนวณยอด (หัวใจของระบบ)
+
+ดูรายละเอียดใน §3
+
+### 2.5 `requisitions/` — ใบเบิก
+
+| ไฟล์ | บทบาท |
+|---|---|
+| `requisitions.controller.ts` | route + `@Roles` + `ZodValidationPipe` + `ParseIdPipe` |
+| `requisition.schemas.ts` | `createRequisitionSchema` (ชั้น 1: รูปแบบ, BR-2 จำนวนเต็มบวก, BR-4 ห้ามวัสดุซ้ำด้วย `superRefine`), `acknowledgeSchema`, `listRequisitionsSchema` (filter `month` `YYYY-MM`, `requester`, `location`, `number`, `status`, page) |
+| `requisition.rules.ts` | `resolveLocation` (BR-3), `displayLocation` (`room.name ?? otherLocation ?? officialTask`), `validateAcknowledgeItems` (BR-11) |
+| `requisition-status.ts` | state machine: `REQUISITION_TRANSITIONS`, `canTransition`, `assertTransition` (ข้อความ 409 ภาษาไทยตามสถานะ) |
+| `requisition-number.ts` | `requisitionPrefix`, `nextRequisitionNumber` (BR-7) |
+| `requisition.mapper.ts` | `toRequisitionDto`, `toRequisitionSummaryDto`, `include` ที่ใช้ซ้ำ |
+| `requisitions.service.ts` | `create`, `listMine`, `listAll`, `getForUser`, `cancel`, `acknowledge`, `prepare`, `transition` (private) |
+
+ลำดับตรวจของ `create` (ตาม 03-api-contract): (1) shape ผ่าน zod + วัสดุ/ห้องต้องมีจริง → 400, (2) BR-3 location → 400,
+(3) ใน transaction ตรวจ `available` ล่าสุด → 409, (4) ออกเลข, status `PENDING`, สร้าง notification, commit
+`listAll` กรอง `month` ด้วยช่วงเวลา Bangkok (`bangkokMonthRange`), กรอง `requester/location/number` แบบ contains ใน JS,
+เรียง `PENDING` ก่อน แล้ว `requestedAt` ใหม่→เก่า, แบ่งหน้าด้วย `paginate`
+
+### 2.6 `purchase-requests/` — คำขอจัดซื้อ
+
+- `purchase-request.schemas.ts`: `quantity` จำนวนเต็มบวก (BR-2), ต้องมี `materialId` **หรือ** `materialName` (BR-10), `reason` บังคับ, `neededDate` เป็น `YYYY-MM-DD` ที่เป็นวันจริง และ **ไม่ใช่อดีต** (เทียบวันที่ Bangkok)
+- `purchase-requests.service.ts`: `create` (ถ้ามี `materialId` ดึงชื่อ/หน่วยจากวัสดุ — `materialId` ชนะ; สร้างสถานะ `PENDING` BR-8; แจ้งเตือนเจ้าหน้าที่ใน transaction เดียวกัน), `listMine`, `listAll` (`PENDING` ก่อน — อาศัยว่า SQLite เก็บ enum เป็น TEXT จึงเรียง `status desc` แล้ว `PENDING` > `DONE`), `getForUser` (ผู้เบิกเห็นเฉพาะของตัวเอง ไม่งั้น 404), `markDone` (PENDING→DONE ด้วย conditional `updateMany`, ซ้ำ → 409; แจ้งผู้เบิก)
+
+### 2.7 `stock-receipts/` — รับเข้าวัสดุ
+
+- `stock-receipt.schemas.ts`: `quantity` จำนวนเต็มบวก, `receivedAt` เป็น string/null/ไม่ส่ง
+- `received-at.ts` `resolveReceivedAt` (BR-14): null/ว่าง → ตอนนี้; `YYYY-MM-DD` ของวันนี้ → ตอนนี้; ไม่มี offset = เวลา Bangkok; อนาคตเกิน `CLOCK_SKEW_MS` (60 วินาที) → 400 "วันที่รับเข้าต้องไม่เป็นวันในอนาคต"
+- `stock-receipts.service.ts`: `create` (แค่ insert `StockReceipt` — balance/available เพิ่มเองเพราะคำนวณจาก receipts), `list` (เรียง `receivedAt` ใหม่→เก่า, กรอง `materialId`)
+- ทั้ง controller เป็น `@Roles('OFFICER')`
+
+### 2.8 `notifications/` — การแจ้งเตือน
+
+ดู §6
+
+### 2.9 `reports/` — รายงานรายเดือน
+
+ดู §7
+
+### 2.10 `prisma/` — การเข้าถึงฐานข้อมูล
+
+`prisma/prisma.service.ts`: `PrismaService extends PrismaClient` (connect/disconnect ตาม lifecycle) และ type `Tx` (`Prisma.TransactionClient`),
+`Db` (client หรือ transaction) — service จึงรับได้ทั้งสองแบบเพื่ออ่าน/เขียนภายใน transaction เดียวกัน (เช่น `StockService.getStockSummary(ids, tx)`)
+schema: `prisma/schema.prisma`, migration เดียว `prisma/migrations/20261206094602_init`
+
+### 2.11 `common/` — ส่วนกลาง
+
+| ไฟล์ | บทบาท |
+|---|---|
+| `common/errors/app.exception.ts` | `AppException` + factory: `validation`, `field`, `invalidCredentials`, `unauthorized`, `forbidden`, `notFound`, `insufficientAvailable(items)`, `invalidTransition(msg)` |
+| `common/errors/error-codes.ts` | `ErrorCode` และ `DefaultMessage` (ข้อความไทย) |
+| `common/errors/all-exceptions.filter.ts` | global filter (ดู §8) |
+| `common/validation/zod-validation.pipe.ts` | `ZodValidationPipe`, `parseOrThrow`, `formatPath` (`items[0].requestedQty`) |
+| `common/validation/zod-setup.ts` | ตั้งข้อความ error default ภาษาไทยของ zod |
+| `common/validation/common-schemas.ts` | `positiveInt`, `idInt`, `optionalText(max)`, `queryInt/Text/Bool`, `paginationShape` (page ≥ 1 default 1; pageSize 1–100 default 20) |
+| `common/http/parse-id.pipe.ts` | `:id` ที่ไม่ใช่จำนวนเต็มบวก → 404 `NOT_FOUND` |
+| `common/http/pagination.ts` | `paginate(all, page, pageSize)` → `{items,total,page,pageSize}` |
+| `common/time/bangkok.ts` | เวลา Bangkok (ดู §9) |
+
+## 3. การคำนวณ balance / available
+
+ไฟล์: `stock/stock.calc.ts` (ฟังก์ชันบริสุทธิ์) + `stock/stock.service.ts` (อ่าน DB แล้วเรียก calc)
+เป็น **จุดเดียว** ที่คำนวณยอด — ทุก endpoint (materials, create requisition ฯลฯ) ผ่านที่นี่ ไม่มีคอลัมน์ `balance` ในฐานข้อมูล
+
+```text
+balance   = opening + Σ stockReceipt.quantity − Σ issuedQty   (เฉพาะใบเบิกสถานะ ACKNOWLEDGED, PREPARED)
+reserved  = Σ requestedQty                                     (เฉพาะใบเบิกสถานะ PENDING)
+available = balance − reserved
+```
+
+- `ISSUED_STATUSES = ['ACKNOWLEDGED','PREPARED']` (export จาก `stock.calc.ts` ใช้ซ้ำใน `ReportsService`)
+- ใบ `CANCELLED` ไม่นับทั้ง reserved และ issued → ยกเลิกแล้ว available คืนทันที (BR-12)
+- `StockService.getStockSummary(materialIds?, db = prisma)` ทำ 3 query แบบขนาน: `openingStock`, `stockReceipt.groupBy(_sum)`, `requisitionItem` ของใบที่เป็น `PENDING/ACKNOWLEDGED/PREPARED` → ส่งเข้า `computeStockFigures` ที่คืน `Map<materialId, {opening, received, issued, reserved, balance, available}>`
+- `getOne(materialId, db)` เป็น wrapper หนึ่งวัสดุ
+- ตัวอย่างข้อมูลตั้งต้น: ST-001 = 40 − (4+6) = **30**, จอง 2 (ใบ REQ-202612-0001) → available **28**; PP-001 = 20 + 10 − (12+18) = **0**
+
+### เหตุการณ์ → ผลต่อยอด
+
+| เหตุการณ์ | balance | available |
+|---|---|---|
+| ส่งใบเบิก (`PENDING`) | เท่าเดิม | ลด `requestedQty` (จอง) |
+| ยกเลิกใบ `PENDING` | เท่าเดิม | คืน |
+| รับทราบ (`ACKNOWLEDGED`, บันทึก `issuedQty`) | ลด `issuedQty` | การจองหายไป และ balance ลดเพียง `issuedQty` ดังนั้นส่วนต่าง `requestedQty − issuedQty` กลับเข้า available |
+| จัดเตรียมเสร็จสิ้น (`PREPARED`) | เท่าเดิม | เท่าเดิม (BR-13) |
+| รับเข้าวัสดุ | เพิ่ม | เพิ่ม |
+
+## 4. วงจรสถานะใบเบิก (state machine)
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING: POST /requisitions (ผู้เบิก)
+  PENDING --> CANCELLED: cancel (ผู้เบิกเจ้าของใบ)
+  PENDING --> ACKNOWLEDGED: acknowledge (เจ้าหน้าที่, บันทึก issuedQty)
+  ACKNOWLEDGED --> PREPARED: prepare (เจ้าหน้าที่)
+  CANCELLED --> [*]
+  PREPARED --> [*]
+```
+
+นิยามอยู่ใน `requisitions/requisition-status.ts` — `REQUISITION_TRANSITIONS`:
+
+| action | from | to |
+|---|---|---|
+| `cancel` | `PENDING` | `CANCELLED` |
+| `acknowledge` | `PENDING` | `ACKNOWLEDGED` |
+| `prepare` | `ACKNOWLEDGED` | `PREPARED` |
+
+การทำ action จากสถานะอื่น → `assertTransition` throw `409 INVALID_STATUS_TRANSITION` พร้อมข้อความไทยเฉพาะกรณี เช่น
+"ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว", "ใบเบิกนี้ได้รับการรับทราบไปแล้ว", "ต้องรับทราบใบเบิกก่อน จึงจะกดจัดเตรียมเสร็จสิ้นได้"
+
+เวลาที่บันทึกต่อสถานะ: `requestedAt` (ตอนสร้าง), `acknowledgedAt/acknowledgedById`, `preparedAt/preparedById`, `cancelledAt`
+`acknowledgedAt` คือ "วันที่จ่ายจริง" ที่รายงานรายเดือนใช้
+
+## 5. Concurrency
+
+เป้าหมาย: ห้ามเบิกเกิน `available` เมื่อมีคนส่งพร้อมกัน และห้ามเปลี่ยนสถานะซ้อนกัน
+
+| ปัญหา | กลไก | ที่ไหน |
+|---|---|---|
+| 2 คนแย่งของชิ้นสุดท้าย (BR-6) | `StockService.runExclusive(fn)` — คิว promise ใน process เดียว ทำให้ "อ่าน available → insert" ของแต่ละคำขอรันทีละงาน เพราะ transaction ของ SQLite เริ่มแบบ DEFERRED ถ้าไม่ต่อคิว สอง transaction อาจอ่านเห็นยอดเดิมแล้วผ่านทั้งคู่ | `requisitions.service.ts` `create` ครอบ `this.prisma.$transaction(...)` ด้วย `this.stock.runExclusive(...)` |
+| ตรวจ available ต้องเห็นข้อมูลล่าสุดและ atomic กับการ insert | ตรวจใน `$transaction` เดียวกับ insert, ส่ง `tx` เข้า `getStockSummary(ids, tx)`; ถ้าไม่พอ throw → rollback ไม่บันทึกอะไร | `create` |
+| กดรับทราบ/ยกเลิก/จัดเตรียมพร้อมกัน | conditional update: `updateMany({ where: { id, status: from }, data: { status: to, ... } })` ถ้า `count === 0` แปลว่ามีคนเปลี่ยนไปก่อน → อ่านสถานะปัจจุบัน แล้ว `assertTransition` เพื่อสร้าง 409 ที่ตรงกับสถานะที่ชนะ | `requisitions.service.ts` `transition()` |
+| ยกเลิก vs รับทราบพร้อมกัน | ใช้กลไกเดียวกัน — สองการกระทำนี้มี `from = PENDING` เหมือนกัน จึงชนะได้เพียงฝ่ายเดียว | `cancel`, `acknowledge` |
+| กด "ดำเนินการเสร็จสิ้น" ซ้ำ | `updateMany({ where: { id, status: 'PENDING' } })` ถ้า `count === 0` → 409 | `purchase-requests.service.ts` `markDone` |
+| การเปลี่ยนสถานะ + แจ้งเตือน + `issuedQty` ต้องสำเร็จพร้อมกัน | ทั้งหมดอยู่ใน `$transaction` เดียว | `cancel`, `acknowledge`, `prepare`, `markDone`, `create` |
+
+ข้อจำกัด: `runExclusive` ป้องกันได้เฉพาะ **instance เดียว** (in-process) ถ้ารันหลาย process ต้องเปลี่ยนเป็นฐานข้อมูลที่มี row lock/SERIALIZABLE
+ทดสอบด้วย BE e2e: "race for the last flash drive (IT-003)", "two simultaneous acknowledgements", "cancel racing acknowledge" (ดู [04-testing.md](04-testing.md))
+
+## 6. การสร้างการแจ้งเตือน (Notification)
+
+`notifications/notifications.service.ts`
+
+- `notifyOfficers(db, data)` — สร้าง 1 แถวต่อผู้ใช้ role `OFFICER` ทุกคน (`createMany`)
+- `notifyUser(db, userId, data)` — สร้างให้ผู้ใช้คนเดียว
+- ทั้งสองรับ `db` (transaction client) จึงถูก insert **ใน transaction เดียวกับ** การเปลี่ยนข้อมูล — ถ้า rollback แจ้งเตือนก็ไม่เกิด
+- ข้อความสร้างจาก `notifications/notification-messages.ts` (`NotificationMessages.*`) ตามรูปแบบใน 03-api-contract; ใช้ร่วมกับ seed ด้วย
+
+| `NotificationType` | ผู้รับ | สร้างที่ | ข้อความ | FE ไปที่ (`web/src/lib/nav.ts` `notificationHref`) |
+|---|---|---|---|---|
+| `NEW_REQUISITION` | เจ้าหน้าที่ทุกคน | `RequisitionsService.create` | `ใบเบิกใหม่ {number} จาก {ชื่อผู้เบิก}: {วัสดุ จำนวน หน่วย, ...}` | `/officer/requisitions/:refId` |
+| `REQUISITION_CANCELLED` | เจ้าหน้าที่ทุกคน | `cancel` | `{ชื่อ} ยกเลิกใบเบิก {number}` | `/officer/requisitions/:refId` |
+| `REQUISITION_ACKNOWLEDGED` | ผู้เบิกเจ้าของใบ | `acknowledge` | `เจ้าหน้าที่พัสดุรับทราบใบเบิก {number} แล้ว กำลังจัดเตรียมวัสดุ` | `/requisitions/:refId` |
+| `REQUISITION_PREPARED` | ผู้เบิกเจ้าของใบ | `prepare` | `ใบเบิก {number} จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้` | `/requisitions/:refId` |
+| `NEW_PURCHASE_REQUEST` | เจ้าหน้าที่ทุกคน | `PurchaseRequestsService.create` | `คำขอจัดซื้อใหม่จาก {ชื่อ}: {วัสดุ จำนวน หน่วย}` | `/officer/purchase-requests/:refId` |
+| `PURCHASE_REQUEST_DONE` | ผู้เบิกเจ้าของคำขอ | `markDone` | `คำขอจัดซื้อ {วัสดุ จำนวน หน่วย} ดำเนินการเสร็จสิ้นแล้ว` | `/purchase-requests/mine` |
+
+การอ่าน: `GET /notifications` คืน **20 รายการล่าสุด** (ใหม่→เก่า) ของผู้ใช้เอง + `unreadCount` (นับทั้งหมด), `?unread=true` กรองเฉพาะที่ยังไม่อ่าน (BR-9);
+`POST /notifications/:id/read` → 204, idempotent, ของคนอื่น → 404 (ใช้ `updateMany where {id, userId}`)
+
+## 7. รายงานรายเดือน (`GET /reports/monthly?year=ค.ศ.&month=1-12`)
+
+`reports/monthly-report.calc.ts` `computeMonthlySummary` (ฟังก์ชันบริสุทธิ์) และ `reports/reports.service.ts` `monthly`
+ช่วงเวลา `[start, end)` = ต้นเดือนถึงต้นเดือนถัดไป ตามเวลา Bangkok (`bangkokMonthRange`)
+
+```text
+carriedOver (ยอดยกมา) = opening(recordedAt < start) + receipts(receivedAt < start) − issued(issuedAt < start)
+received    (รับเข้า)  = receipts ในเดือน + opening ที่ recordedAt อยู่ในเดือน
+issued      (จ่าย)    = Σ issuedQty ของใบที่ acknowledgedAt อยู่ในเดือน
+closing     (คงเหลือ) = carriedOver + received − issued
+```
+
+- `issuedAt` = `Requisition.acknowledgedAt`; นับเฉพาะใบสถานะ `ISSUED_STATUSES` (`PENDING`/`CANCELLED` ไม่นับ)
+- แสดง **ทุกวัสดุ** แม้ไม่มีความเคลื่อนไหว เรียงชื่อด้วย `compareNames`
+- ส่วน `requisitions` ของ response = ใบที่รับทราบในเดือนนั้น (เรียง `acknowledgedAt` เก่า→ใหม่) พร้อม `location`, `issuedAt`, รายการ `issuedQty`
+- ตัวอย่างยืนยันด้วยข้อมูลตั้งต้น: พ.ย. 2026 → ST-001 ยกมา 36 / รับ 0 / จ่าย 6 / คงเหลือ 30; PP-001 ยกมา 18 / จ่าย 18 / คงเหลือ 0 (ทดสอบใน `test/reports.e2e-spec.ts` และ `src/reports/monthly-report.calc.spec.ts`)
+- ก.ย. 2026: opening stock (บันทึก 1 ก.ย.) และรับเข้า PP-001 10 รีม (15 ก.ย.) นับเป็น "รับเข้า" ของเดือนนั้น; ไม่มีใบเบิก
+
+## 8. รูปแบบ error และ code
+
+รูปแบบเดียวทั้งระบบ (`common/errors/app.exception.ts`):
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "ข้อมูลไม่ถูกต้อง",
+             "details": [{ "field": "items[0].requestedQty", "message": "..." }] } }
+```
+
+และสำหรับ 409 ยอดไม่พอ `items: [{ materialId, materialName, requestedQty, available }]` (`available` ไม่ติดลบ — ใช้ `Math.max(0, …)`)
+
+| HTTP | `code` | เกิดเมื่อ | ฟิลด์เสริม |
+|---|---|---|---|
+| 400 | `VALIDATION_ERROR` | zod ไม่ผ่าน, ละเมิด BR-2/3/4/10/11/14, JSON พัง (ข้อความ "รูปแบบข้อมูล JSON ไม่ถูกต้อง"), อ้างวัสดุ/ห้องที่ไม่มี | `details[]` |
+| 401 | `INVALID_CREDENTIALS` | login ผิด | – |
+| 401 | `UNAUTHORIZED` | ไม่มี/หมดอายุ/ปลอม token, user ถูกลบ | – |
+| 403 | `FORBIDDEN` | role ไม่ถูกต้อง (BR-1) | – |
+| 404 | `NOT_FOUND` | route ไม่มี, `:id` ไม่ใช่เลขหรือไม่พบ, เปิดของคนอื่น (BR-9) | – |
+| 409 | `INSUFFICIENT_AVAILABLE` | BR-5/6 ยอดไม่พอ | `items[]` |
+| 409 | `INVALID_STATUS_TRANSITION` | เปลี่ยนสถานะไม่ได้ (ใบเบิก/คำขอจัดซื้อ) | – |
+| 413 | `VALIDATION_ERROR` | body ใหญ่เกิน ("ข้อมูลที่ส่งมีขนาดใหญ่เกินไป") | – |
+| 500 | `INTERNAL_ERROR` | error ที่ไม่ได้ดักไว้ (log stack, ซ่อนรายละเอียด) | – |
+
+`AllExceptionsFilter.toErrorBody` แปลง: `AppException` → body ของตัวเอง, `HttpException` ของ Nest → map ตาม status (404→`NOT_FOUND`, 403→`FORBIDDEN`, 401→`UNAUTHORIZED`, 409→`INVALID_STATUS_TRANSITION`, อื่น ๆ 4xx→`VALIDATION_ERROR`),
+error ดิบจาก body-parser → 4xx ตาม status, อื่น ๆ → 500 ข้อความ default ภาษาไทยอยู่ใน `error-codes.ts` (`DefaultMessage`)
+
+## 9. Validation และเวลา Bangkok
+
+**Validation (zod)** — schema อยู่ข้างโมดูล (`*.schemas.ts`) ใช้ผ่าน `new ZodValidationPipe(schema)` ทั้ง `@Body` และ `@Query`
+`zod-setup.ts` ตั้งข้อความ default ภาษาไทย (`customError`), `formatPath` สร้าง field เช่น `items[0].materialId` ตามที่ contract ระบุ
+query params ผ่าน helper `queryInt/queryText/queryBool` (ว่าง = undefined), pagination `pageSize` สูงสุด 100
+
+**เวลา** (`common/time/bangkok.ts`) — UTC+07:00 คงที่ ไม่มี DST
+`toBangkokIso` (ผลลัพธ์ `2026-12-06T09:30:00+07:00`), `bangkokDate(y,m,d,h,mi)`, `bangkokMonthRange`, `bangkokDateString`, `bangkokYearMonth` (ใช้เลขใบเบิก),
+`isValidDateOnly`, `parseClientDateTime` (ไม่มี offset = เวลา Bangkok) — ค่า `DateTime` ใน DB เก็บเป็น UTC instant, `neededDate` ของคำขอจัดซื้อเก็บเป็น string `YYYY-MM-DD`
+
+## 10. Seed data และ `db:reset`
+
+`npm run db:reset` ทำ 2 ขั้น: นำ migration ไปใช้กับ SQLite (`prisma migrate deploy`) แล้วรัน `tsx prisma/seed.ts`
+`prisma/seed-data.ts` `seedDatabase(prisma)` ใน transaction เดียว: `DELETE` ทุกตาราง (ลูกก่อน), `DELETE FROM sqlite_sequence` (รีเซ็ต autoincrement) แล้วใส่ข้อมูลด้วย id คงที่ — รันซ้ำได้เสมอ (ใช้ทั้ง `db:reset`, BE e2e และ system e2e)
+
+| ข้อมูล | รายละเอียด |
+|---|---|
+| ผู้ใช้ 3 คน | requester1, requester2, officer — รหัสผ่าน `demo1234` (bcrypt) |
+| หมวดหมู่ 4, ห้อง 6 | เครื่องเขียน / กระดาษ / อุปกรณ์คอมพิวเตอร์และไฟฟ้า / วัสดุงานบ้านงานครัว; SC2-201 … ห้องประชุมภาควิชา |
+| วัสดุ 15 รายการ | `SEED_MATERIALS` (id, code, ชื่อ, หมวด, รุ่น, หน่วย, ยอดยกมา) เช่น ST-001 ปากกาไวท์บอร์ดสีน้ำเงิน (40), PP-001 กระดาษ A4 (20), IT-003 แฟลชไดรฟ์ (3); `imageUrl = /static/materials/{code}.jpg` |
+| Opening stock | บันทึก 1 ก.ย. 2026 08:00 โดยเจ้าหน้าที่ |
+| รับเข้า | PP-001 +10 รีม (15 ก.ย. 2026) |
+| ใบเบิก 6 ใบ | #1–#5 สถานะ `PREPARED` (ต.ค.–พ.ย. 2026), **#6 `REQ-202612-0001` สถานะ `PENDING`** (อ.สมหญิง ขอ ST-001 2 ด้าม ห้อง SC2-305) |
+| คำขอจัดซื้อ 2 | #1 `DONE` (ปากกาสีดำ, ไม่มีในระบบ), #2 `PENDING` (PP-001 20 รีม โดย requester1) |
+| แจ้งเตือนตั้งต้น | สำหรับเจ้าหน้าที่: ใบเบิก #6 และคำขอจัดซื้อ #2 (ยังไม่อ่าน) |
+
+ยอดหลัง seed (ตรวจใน `test/catalog-materials.e2e-spec.ts`): ST-001 = 30/28, PP-001 = 0/0, ST-004 = 8 (ใบแรกที่ส่งหลังจากนี้จะได้เลข `REQ-202612-0002` ถ้าอยู่ในเดือน ธ.ค. 2026)
+รูปวัสดุสร้างด้วย `npm run images:generate` (ใช้ `sharp`, เก็บใน `static/materials/` อยู่แล้ว ไม่ต้องรันซ้ำ)
+
+## 11. ตาราง BR-1..BR-14 → จุดบังคับใช้ในโค้ด
+
+(ข้อความกฎเต็มดู [`../docs/01-domain.md`](../docs/01-domain.md) ส่วนกฎธุรกิจ; คอลัมน์ FE อ้างถึง `web/src`)
+
+| BR | กฎ (ย่อ) | จุดบังคับใช้ (BE) | FE |
+|---|---|---|---|
+| BR-1 | เฉพาะ `REQUESTER` ส่ง/ยกเลิกใบเบิกและแจ้งจัดซื้อ | `auth/roles.guard.ts` `RolesGuard.canActivate` + `@Roles('REQUESTER')` ใน `requisitions.controller.ts` (`create`, `mine`, `cancel`) และ `purchase-requests.controller.ts` (`create`, `mine`); `@Roles('OFFICER')` ที่ acknowledge/prepare/list/stock-receipts/reports | `lib/nav.ts` `isPathAllowed`, `components/AuthGate.tsx` |
+| BR-2 | จำนวนเป็นจำนวนเต็มบวก ≥ 1 | `common/validation/common-schemas.ts` `positiveInt` ใช้ใน `requisition.schemas.ts`, `purchase-request.schemas.ts`, `stock-receipt.schemas.ts` | `lib/cart.ts` `parseQty` |
+| BR-3 | `ROOM_ACTIVITY` ต้องมี `roomId` หรือ `otherLocation` (roomId ชนะ), `OFFICIAL` ต้องมี `officialTask` | `requisitions/requisition.rules.ts` `resolveLocation` (เรียกใน `RequisitionsService.create`); ฟิลด์ที่ไม่เกี่ยวเก็บเป็น null | `lib/cart.ts` `validateRequisitionDraft` |
+| BR-4 | วัสดุซ้ำในใบเดียวไม่ได้ | `requisition.schemas.ts` `createRequisitionSchema.superRefine`; DB: `@@unique([requisitionId, materialId])` ใน `schema.prisma` | `lib/cart.ts` `addToCart` (รวมจำนวนเข้ารายการเดิม) |
+| BR-5 | ห้ามเบิกเกิน `available` | `RequisitionsService.create` (ส่วน `insufficient`) ผ่าน `StockService.getStockSummary` | `lib/cart.ts` `addToCart`/`setLineQty`, ปุ่มเพิ่มปิดเมื่อ `available = 0` |
+| BR-6 | ตรวจ `available` ล่าสุดใน transaction → 409 ไม่บันทึกอะไร | `RequisitionsService.create`: `stock.runExclusive` + `$transaction` + `AppException.insufficientAvailable` | `ReviewScreen.tsx` ไฮไลต์แถวจาก `error.items` |
+| BR-7 | เลข `REQ-YYYYMM-NNNN` รีเซ็ตทุกเดือน | `requisitions/requisition-number.ts` `nextRequisitionNumber` (เรียกใน `create`; `number` เป็น `@unique`) | – |
+| BR-8 | ใบเบิก/คำขอจัดซื้อใหม่เป็น `PENDING` | `RequisitionsService.create` (`status: 'PENDING'`), `PurchaseRequestsService.create` | – |
+| BR-9 | ผู้เบิกเห็นเฉพาะของตัวเอง | `RequisitionsService.getForUser`/`listMine`, `PurchaseRequestsService.getForUser`/`listMine` (ของคนอื่น → 404), `NotificationsService.list/markRead` (กรอง `userId`) | – |
+| BR-10 | คำขอจัดซื้อมี `materialId` หรือ `materialName` | `purchase-request.schemas.ts` `superRefine`; `PurchaseRequestsService.create` | `lib/validation.ts` `validatePurchaseForm` |
+| BR-11 | รับทราบ = ตัดยอด; บันทึก `issuedQty` ทุกรายการ 0 ≤ issued ≤ requested | `requisition.rules.ts` `validateAcknowledgeItems`; `RequisitionsService.acknowledge`; ตัดยอดจริงจาก `stock.calc.ts` (`ISSUED_STATUSES`) | `lib/validation.ts` `validateIssuedQty` |
+| BR-12 | ยกเลิกได้เฉพาะของตัวเองที่ `PENDING`, ยอดจองคืน | `RequisitionsService.cancel` (ไม่ใช่เจ้าของ → 404) + `assertTransition('cancel')`; `computeStockFigures` ไม่นับ `CANCELLED` | ปุ่มยกเลิกแสดงเฉพาะ `PENDING` (`MyRequisitionDetailScreen.tsx`) |
+| BR-13 | จัดเตรียมเสร็จสิ้นได้เฉพาะ `ACKNOWLEDGED` และไม่กระทบยอด | `RequisitionsService.prepare` + `REQUISITION_TRANSITIONS.prepare`; ไม่แตะ item | ปุ่มแสดงเฉพาะ `ACKNOWLEDGED` (`OfficerRequisitionDetailScreen.tsx`) |
+| BR-14 | รับเข้า ≥ 1 และวันที่ไม่เป็นอนาคต | `stock-receipt.schemas.ts` (`positiveInt`), `stock-receipts/received-at.ts` `resolveReceivedAt` | `lib/validation.ts` `validateReceiptForm`, `ReceiveModal.tsx` |
