@@ -1,0 +1,89 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Pagination } from "./Pagination";
+import { Tabs } from "./Tabs";
+import { ToastProvider, useToast } from "@/providers/ToastProvider";
+import { DraftProvider, DRAFT_STORAGE_KEY, useDraft } from "@/providers/DraftProvider";
+import { material } from "@/test/fixtures";
+
+describe("Pagination", () => {
+  it("renders nothing for a single page", () => {
+    const { container } = render(<Pagination page={1} pageSize={20} total={5} onPage={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+  it("navigates and disables the edges", async () => {
+    const onPage = vi.fn();
+    const { rerender } = render(<Pagination page={1} pageSize={20} total={45} onPage={onPage} />);
+    expect(screen.getByTestId("page-info")).toHaveTextContent("หน้า 1 / 3");
+    expect(screen.getByTestId("page-prev")).toBeDisabled();
+    await userEvent.click(screen.getByTestId("page-next"));
+    expect(onPage).toHaveBeenCalledWith(2);
+    rerender(<Pagination page={3} pageSize={20} total={45} onPage={onPage} />);
+    expect(screen.getByTestId("page-next")).toBeDisabled();
+    await userEvent.click(screen.getByTestId("page-prev"));
+    expect(onPage).toHaveBeenCalledWith(2);
+  });
+});
+
+describe("Tabs", () => {
+  it("marks the selected tab and reports changes", async () => {
+    const onChange = vi.fn();
+    render(<Tabs label="สถานะ" value="a" onChange={onChange} items={[{ value: "a", label: "ก" }, { value: "b", label: "ข" }]} />);
+    expect(screen.getByRole("tab", { name: "ก" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "ข" }));
+    expect(onChange).toHaveBeenCalledWith("b");
+  });
+});
+
+describe("ToastProvider", () => {
+  it("shows a toast, can be dismissed, and auto-dismisses", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    function Demo() {
+      const t = useToast();
+      return (
+        <>
+          <button onClick={() => t.success("สำเร็จ")}>ok</button>
+          <button onClick={() => t.error("ผิดพลาด")}>bad</button>
+        </>
+      );
+    }
+    render(
+      <ToastProvider duration={1000}>
+        <Demo />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByText("ok"));
+    expect(screen.getByRole("status")).toHaveTextContent("สำเร็จ");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1100);
+    });
+    expect(screen.queryByText("สำเร็จ")).toBeNull();
+    await userEvent.click(screen.getByText("bad"));
+    expect(screen.getByRole("alert")).toHaveTextContent("ผิดพลาด");
+    await userEvent.click(screen.getByLabelText("ปิดข้อความ"));
+    expect(screen.queryByText("ผิดพลาด")).toBeNull();
+    vi.useRealTimers();
+  });
+  it("useToast outside a provider throws", () => {
+    expect(() => renderHook(() => useToast())).toThrow();
+  });
+});
+
+describe("DraftProvider", () => {
+  it("keeps the cart in sessionStorage and can clear it", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => <DraftProvider>{children}</DraftProvider>;
+    const { result } = renderHook(() => useDraft(), { wrapper });
+    act(() => {
+      const r = result.current.addMaterial(material(), 2);
+      expect(r.ok).toBe(true);
+    });
+    expect(result.current.lines).toHaveLength(1);
+    expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toContain('"qty":2');
+    // a second provider (page navigation) restores the draft
+    const second = renderHook(() => useDraft(), { wrapper });
+    expect(second.result.current.lines[0].qty).toBe(2);
+    act(() => result.current.clear());
+    expect(result.current.lines).toHaveLength(0);
+  });
+});

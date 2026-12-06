@@ -1,0 +1,249 @@
+import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MyRequisitionDetailScreen } from "./MyRequisitionDetailScreen";
+import { OfficerRequisitionDetailScreen } from "./OfficerRequisitionDetailScreen";
+import { mockFetch, renderWithProviders } from "@/test/utils";
+import { material, officer, requester, requisition } from "@/test/fixtures";
+import { navState } from "@/test/navigation-mock";
+import type { RequisitionStatus } from "@/api/types";
+
+const materials = { items: [material({ id: 1, balance: 30, available: 28 }), material({ id: 4, code: "ST-004", name: "แปรงลบกระดานไวท์บอร์ด", unit: "อัน", balance: 8, available: 8 })], total: 2, page: 1, pageSize: 100 };
+
+function withStatus(status: RequisitionStatus) {
+  const acknowledged = status === "ACKNOWLEDGED" || status === "PREPARED";
+  return requisition({
+    status,
+    acknowledgedAt: acknowledged ? "2026-12-06T09:45:00+07:00" : null,
+    acknowledgedBy: acknowledged ? { id: 3, name: "คุณมานี มีของ" } : null,
+    preparedAt: status === "PREPARED" ? "2026-12-06T14:00:00+07:00" : null,
+    preparedBy: status === "PREPARED" ? { id: 3, name: "คุณมานี มีของ" } : null,
+    cancelledAt: status === "CANCELLED" ? "2026-12-06T10:00:00+07:00" : null,
+    items: requisition().items.map((i) => ({ ...i, issuedQty: acknowledged ? i.requestedQty : null })),
+  });
+}
+
+function routes(status: RequisitionStatus) {
+  navState.params = { id: "7" };
+  return mockFetch({
+    "GET /requisitions/7": { body: withStatus(status) },
+    "GET /materials": { body: materials },
+  });
+}
+
+describe("requester detail (S-04): button visibility per status", () => {
+  it.each([
+    ["PENDING", true],
+    ["ACKNOWLEDGED", false],
+    ["PREPARED", false],
+    ["CANCELLED", false],
+  ] as const)("%s -> cancel button visible: %s", async (status, visible) => {
+    routes(status);
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    await screen.findByTestId("timeline");
+    expect(screen.queryByTestId("cancel-requisition") !== null).toBe(visible);
+    // a requester never sees officer actions
+    expect(screen.queryByTestId("acknowledge")).toBeNull();
+    expect(screen.queryByTestId("prepare")).toBeNull();
+  });
+
+  it("shows requested vs issued quantities and a timeline with officer name and time", async () => {
+    routes("ACKNOWLEDGED");
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    const rows = await screen.findAllByTestId("item-row");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByTestId("requested-qty")).toHaveTextContent("2");
+    expect(within(rows[0]).getByTestId("issued-qty")).toHaveTextContent("2");
+    expect(screen.getByTestId("timeline-ack")).toHaveTextContent("6 ธ.ค. 2569 09:45 น. · คุณมานี มีของ");
+    expect(screen.getByTestId("timeline-ack")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByTestId("timeline-prepared")).toHaveAttribute("data-tone", "todo");
+    expect(screen.getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว (กำลังจัดเตรียม)");
+  });
+
+  it("PENDING: issued quantity is shown as 'รอรับทราบ' (null), never as a raw value", async () => {
+    routes("PENDING");
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    const rows = await screen.findAllByTestId("item-row");
+    expect(within(rows[0]).getByTestId("issued-qty")).toHaveTextContent("รอรับทราบ");
+  });
+
+  it("CANCELLED timeline shows the cancellation step", async () => {
+    routes("CANCELLED");
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิก");
+    expect(screen.queryByTestId("timeline-ack")).toBeNull();
+  });
+
+  it("cancel flow: confirm modal -> POST cancel -> status becomes cancelled", async () => {
+    let status: RequisitionStatus = "PENDING";
+    const { calls } = mockFetch({
+      "GET /requisitions/7": () => ({ body: withStatus(status) }),
+      "POST /requisitions/7/cancel": () => {
+        status = "CANCELLED";
+        return { body: withStatus("CANCELLED") };
+      },
+    });
+    navState.params = { id: "7" };
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    await userEvent.click(await screen.findByTestId("cancel-requisition"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกใบเบิก REQ-202612-0002?");
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/requisitions/7/cancel")).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิกแล้ว"));
+    expect(screen.queryByTestId("cancel-requisition")).toBeNull();
+    expect(screen.getByTestId("toast")).toHaveTextContent("ยกเลิกใบเบิก REQ-202612-0002 เรียบร้อย");
+  });
+
+  it("cancel 409 (officer acknowledged first): shows the message and reloads the new status", async () => {
+    let status: RequisitionStatus = "PENDING";
+    mockFetch({
+      "GET /requisitions/7": () => ({ body: withStatus(status) }),
+      "POST /requisitions/7/cancel": () => {
+        status = "ACKNOWLEDGED";
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว" } } };
+      },
+    });
+    navState.params = { id: "7" };
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    await userEvent.click(await screen.findByTestId("cancel-requisition"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    expect(await screen.findByTestId("cancel-notice")).toHaveTextContent("ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว");
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว"));
+    expect(screen.queryByTestId("cancel-requisition")).toBeNull();
+  });
+
+  it("shows 'ไม่พบข้อมูล' for a 404", async () => {
+    navState.params = { id: "99" };
+    mockFetch({ "GET /requisitions/99": { status: 404, body: { error: { code: "NOT_FOUND", message: "ไม่พบข้อมูล" } } } });
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    expect(await screen.findByTestId("error-state")).toHaveTextContent("ไม่พบข้อมูล");
+  });
+});
+
+describe("officer detail (S-07): button visibility per status", () => {
+  it.each([
+    ["PENDING", { acknowledge: true, prepare: false }],
+    ["ACKNOWLEDGED", { acknowledge: false, prepare: true }],
+    ["PREPARED", { acknowledge: false, prepare: false }],
+    ["CANCELLED", { acknowledge: false, prepare: false }],
+  ] as const)("%s -> %o", async (status, expected) => {
+    routes(status);
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await screen.findByTestId("timeline");
+    expect(screen.queryByTestId("acknowledge") !== null).toBe(expected.acknowledge);
+    expect(screen.queryByTestId("prepare") !== null).toBe(expected.prepare);
+    expect(screen.queryByTestId("cancel-requisition")).toBeNull();
+  });
+
+  it("PENDING: issuedQty inputs default to the requested quantity; current balance is shown", async () => {
+    routes("PENDING");
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    expect(await screen.findByTestId("issued-qty-1")).toHaveValue(2);
+    expect(screen.getByTestId("issued-qty-4")).toHaveValue(1);
+    await waitFor(() => expect(screen.getAllByTestId("current-balance")[0]).toHaveTextContent("30"));
+    expect(screen.getAllByTestId("current-balance")[1]).toHaveTextContent("8");
+  });
+
+  it("lowering issuedQty highlights the row", async () => {
+    routes("PENDING");
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    const input = await screen.findByTestId("issued-qty-1");
+    const row = input.closest("tr")!;
+    expect(row).toHaveAttribute("data-short", "false");
+    await userEvent.clear(input);
+    await userEvent.type(input, "1");
+    expect(row).toHaveAttribute("data-short", "true");
+    expect(within(row).getByText("จ่ายน้อยกว่าที่ขอ")).toBeInTheDocument();
+  });
+
+  it("acknowledge: validates, confirms in a modal, then POSTs every item with issuedQty", async () => {
+    let status: RequisitionStatus = "PENDING";
+    const { calls } = mockFetch({
+      "GET /requisitions/7": () => ({ body: withStatus(status) }),
+      "GET /materials": { body: materials },
+      "POST /requisitions/7/acknowledge": () => {
+        status = "ACKNOWLEDGED";
+        return { body: withStatus("ACKNOWLEDGED") };
+      },
+    });
+    navState.params = { id: "7" };
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    const first = await screen.findByTestId("issued-qty-1");
+
+    // invalid: above the requested quantity
+    await userEvent.clear(first);
+    await userEvent.type(first, "5");
+    await userEvent.click(screen.getByTestId("acknowledge"));
+    expect(screen.getByTestId("issued-qty-error")).toHaveTextContent("ไม่เกินจำนวนที่ขอ (2)");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // valid: pay 1 of 2
+    await userEvent.clear(first);
+    await userEvent.type(first, "1");
+    await userEvent.click(screen.getByTestId("acknowledge"));
+    expect(screen.getByTestId("ack-summary")).toHaveTextContent("1 / 2 ด้าม");
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว"));
+    const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions/7/acknowledge");
+    expect(post?.body).toEqual({ items: [{ materialId: 1, issuedQty: 1 }, { materialId: 4, issuedQty: 1 }] });
+    expect(await screen.findByTestId("prepare")).toBeInTheDocument();
+    expect(screen.queryByTestId("acknowledge")).toBeNull();
+  });
+
+  it("acknowledge 409 (already cancelled): shows the message and reloads", async () => {
+    let status: RequisitionStatus = "PENDING";
+    mockFetch({
+      "GET /requisitions/7": () => ({ body: withStatus(status) }),
+      "GET /materials": { body: materials },
+      "POST /requisitions/7/acknowledge": () => {
+        status = "CANCELLED";
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ผู้เบิกยกเลิกใบเบิกนี้แล้ว" } } };
+      },
+    });
+    navState.params = { id: "7" };
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await userEvent.click(await screen.findByTestId("acknowledge"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกนี้แล้ว");
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิกแล้ว"));
+    expect(screen.queryByTestId("acknowledge")).toBeNull();
+  });
+
+  it("acknowledge 400: shows the server message under the offending row", async () => {
+    mockFetch({
+      "GET /requisitions/7": () => ({ body: withStatus("PENDING") }),
+      "GET /materials": { body: materials },
+      "POST /requisitions/7/acknowledge": {
+        status: 400,
+        body: { error: { code: "VALIDATION_ERROR", message: "ข้อมูลไม่ถูกต้อง", details: [{ field: "items[1].issuedQty", message: "จ่ายเกินจำนวนที่ขอ" }] } },
+      },
+    });
+    navState.params = { id: "7" };
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await userEvent.click(await screen.findByTestId("acknowledge"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    const err = await screen.findByTestId("issued-qty-error");
+    expect(err).toHaveTextContent("จ่ายเกินจำนวนที่ขอ");
+    expect(err.closest("tr")).toHaveAttribute("data-material-id", "4");
+  });
+
+  it("prepare: confirm modal then POST", async () => {
+    let status: RequisitionStatus = "ACKNOWLEDGED";
+    const { calls } = mockFetch({
+      "GET /requisitions/7": () => ({ body: withStatus(status) }),
+      "GET /materials": { body: materials },
+      "POST /requisitions/7/prepare": () => {
+        status = "PREPARED";
+        return { body: withStatus("PREPARED") };
+      },
+    });
+    navState.params = { id: "7" };
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await userEvent.click(await screen.findByTestId("prepare"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(calls.some((c) => c.path === "/requisitions/7/prepare" && c.method === "POST")).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("จัดเตรียมเสร็จสิ้น"));
+    expect(screen.queryByTestId("prepare")).toBeNull();
+  });
+});

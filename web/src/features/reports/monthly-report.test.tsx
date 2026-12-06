@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MonthlyReportView, NO_REQUISITIONS_MESSAGE } from "./MonthlyReportView";
+import { MonthlyReportScreen } from "./MonthlyReportScreen";
+import { mockFetch, renderWithProviders } from "@/test/utils";
+import { officer } from "@/test/fixtures";
+import type { MonthlyReport } from "@/api/types";
+
+const summary = [
+  { materialId: 1, materialCode: "ST-001", materialName: "ปากกาไวท์บอร์ด สีน้ำเงิน", unit: "ด้าม", carriedOver: 36, received: 0, issued: 6, closing: 30 },
+  { materialId: 3, materialCode: "PP-001", materialName: "กระดาษ A4 80 แกรม", unit: "รีม", carriedOver: 18, received: 0, issued: 18, closing: 0 },
+];
+
+const november: MonthlyReport = {
+  year: 2026,
+  month: 11,
+  summary,
+  requisitions: [
+    {
+      requisitionId: 4,
+      number: "REQ-202611-0002",
+      requester: { id: 2, name: "อ.สมหญิง รักเรียน" },
+      location: "SC2-305",
+      issuedAt: "2026-11-14T13:00:00+07:00",
+      items: [{ materialName: "ปากกาไวท์บอร์ด สีน้ำเงิน", unit: "ด้าม", issuedQty: 6 }],
+    },
+  ],
+};
+const september: MonthlyReport = { year: 2026, month: 9, summary, requisitions: [] };
+
+describe("MonthlyReportView (S-09)", () => {
+  it("renders the summary table with carried over / received / issued / closing", () => {
+    render(<MonthlyReportView report={november} />);
+    const rows = screen.getAllByTestId("summary-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("ST-001");
+    expect(rows[0].querySelector('[data-testid="carried-over"]')).toHaveTextContent("36");
+    expect(rows[0].querySelector('[data-testid="issued"]')).toHaveTextContent("6");
+    expect(rows[0].querySelector('[data-testid="closing"]')).toHaveTextContent("30");
+    expect(screen.getByText("สรุปยอดวัสดุ พฤศจิกายน 2569")).toBeInTheDocument();
+  });
+
+  it("lists requisitions with Buddhist-era dates and a link to the officer detail page", () => {
+    render(<MonthlyReportView report={november} />);
+    const row = screen.getByTestId("report-requisition-row");
+    expect(row).toHaveTextContent("14 พ.ย. 2569");
+    expect(row).toHaveTextContent("อ.สมหญิง รักเรียน");
+    expect(row).toHaveTextContent("SC2-305");
+    expect(screen.getByTestId("report-requisition-link")).toHaveAttribute("href", "/officer/requisitions/4");
+    expect(screen.queryByTestId("report-empty")).toBeNull();
+  });
+
+  it("empty state: still shows the summary, and says 'ไม่พบรายการเบิกในเดือนที่เลือก'", () => {
+    render(<MonthlyReportView report={september} />);
+    expect(screen.getByTestId("report-empty")).toHaveTextContent("ไม่พบรายการเบิกในเดือนที่เลือก");
+    expect(NO_REQUISITIONS_MESSAGE).toBe("ไม่พบรายการเบิกในเดือนที่เลือก");
+    expect(screen.getAllByTestId("summary-row")).toHaveLength(2);
+    expect(screen.queryByTestId("report-requisitions")).toBeNull();
+  });
+});
+
+describe("MonthlyReportScreen", () => {
+  it("loads the current month by default and sends year/month as Gregorian numbers", async () => {
+    const { calls } = mockFetch({ "GET /reports/monthly": { body: september } });
+    renderWithProviders(<MonthlyReportScreen />, { user: officer });
+    await screen.findByTestId("report-summary");
+    const search = new URLSearchParams(calls[0].search);
+    expect(Number(search.get("year"))).toBeGreaterThan(2000);
+    expect(Number(search.get("year"))).toBeLessThan(2400); // CE, not BE
+    expect(Number(search.get("month"))).toBeGreaterThanOrEqual(1);
+  });
+
+  it("changing the month reloads without a page refresh; year dropdown shows B.E.", async () => {
+    const { calls } = mockFetch({
+      "GET /reports/monthly": ({ url }) => ({ body: url.searchParams.get("month") === "11" ? { ...november, year: Number(url.searchParams.get("year")) } : september }),
+    });
+    renderWithProviders(<MonthlyReportScreen />, { user: officer });
+    await screen.findByTestId("report-summary");
+    const yearOptions = Array.from((screen.getByTestId("year-select") as HTMLSelectElement).options).map((o) => Number(o.textContent));
+    expect(yearOptions.every((y) => y > 2500)).toBe(true);
+
+    await userEvent.selectOptions(screen.getByTestId("month-select"), "11");
+    await waitFor(() => expect(screen.getByTestId("report-requisition-row")).toBeInTheDocument());
+    expect(calls.at(-1)?.search).toContain("month=11");
+
+    await userEvent.selectOptions(screen.getByTestId("month-select"), "9");
+    expect(await screen.findByTestId("report-empty")).toHaveTextContent("ไม่พบรายการเบิกในเดือนที่เลือก");
+  });
+
+  it("prev / next buttons move by one month", async () => {
+    const { calls } = mockFetch({ "GET /reports/monthly": { body: september } });
+    renderWithProviders(<MonthlyReportScreen />, { user: officer });
+    await screen.findByTestId("report-summary");
+    const start = new URLSearchParams(calls[0].search);
+    await userEvent.click(screen.getByTestId("month-next"));
+    await waitFor(() => expect(calls.length).toBe(2));
+    const next = new URLSearchParams(calls[1].search);
+    const idx = (p: URLSearchParams) => Number(p.get("year")) * 12 + Number(p.get("month"));
+    expect(idx(next) - idx(start)).toBe(1);
+    await userEvent.click(screen.getByTestId("month-prev"));
+    await waitFor(() => expect(calls.length).toBe(3));
+    expect(idx(new URLSearchParams(calls[2].search))).toBe(idx(start));
+  });
+});
