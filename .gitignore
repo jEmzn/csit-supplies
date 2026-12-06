@@ -1,0 +1,23 @@
+# dependencies & build output
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+
+# secrets / local env (commit the *.example files only)
+.env
+.env.local
+.env.*.local
+
+# local databases
+*.db
+*.db-journal
+
+# test artefacts
+e2e/test-results/
+e2e/playwright-report/
+
+# editor / agent local settings
+.claude/settings.local.json
+.DS_Store
