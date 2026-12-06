@@ -1,0 +1,59 @@
+import type { PurchaseRequestStatus, RequisitionStatus } from "@/api/types";
+import { purchaseStatusLabel, requisitionStatusLabel } from "@/lib/labels";
+import { cn } from "@/lib/cn";
+
+type Tone = "pending" | "ack" | "done" | "cancel";
+
+const TONE: Record<Tone, string> = {
+  pending: "bg-st-pending-bg text-st-pending-fg border-st-pending-bd",
+  ack: "bg-st-ack-bg text-st-ack-fg border-st-ack-bd",
+  done: "bg-st-done-bg text-st-done-fg border-st-done-bd",
+  cancel: "bg-st-cancel-bg text-st-cancel-fg border-st-cancel-bd",
+};
+
+const REQ_TONE: Record<RequisitionStatus, Tone> = {
+  PENDING: "pending",
+  ACKNOWLEDGED: "ack",
+  PREPARED: "done",
+  CANCELLED: "cancel",
+};
+const PR_TONE: Record<PurchaseRequestStatus, Tone> = { PENDING: "pending", DONE: "done" };
+
+type Props =
+  | { kind?: "requisition"; status: RequisitionStatus; className?: string }
+  | { kind: "purchase"; status: PurchaseRequestStatus; className?: string };
+
+/** C-02: status badge. Colours per 01-domain.md: yellow / blue / green / grey. Always shows Thai text, never the enum. */
+export function StatusBadge(props: Props) {
+  const isPurchase = props.kind === "purchase";
+  const tone = isPurchase ? PR_TONE[props.status as PurchaseRequestStatus] : REQ_TONE[props.status as RequisitionStatus];
+  const label = isPurchase ? purchaseStatusLabel(props.status) : requisitionStatusLabel(props.status);
+  return (
+    <span
+      data-testid="status-badge"
+      data-status={props.status}
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold leading-snug",
+        TONE[tone ?? "cancel"],
+        props.className,
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+export function Pill({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: "neutral" | "danger" | "info" | "warn" | "success"; className?: string }) {
+  const map = {
+    neutral: "bg-primary-50 text-primary-800 border-primary-200",
+    danger: "bg-danger-50 text-danger-700 border-danger-600/40",
+    info: "bg-st-ack-bg text-st-ack-fg border-st-ack-bd",
+    warn: "bg-st-pending-bg text-st-pending-fg border-st-pending-bd",
+    success: "bg-st-done-bg text-st-done-fg border-st-done-bd",
+  } as const;
+  return (
+    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold", map[tone], className)}>
+      {children}
+    </span>
+  );
+}

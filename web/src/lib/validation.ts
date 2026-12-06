@@ -1,0 +1,86 @@
+import type { CreatePurchaseRequestRequest, CreateStockReceiptRequest } from "@/api/types";
+import { isPastDate, todayBangkok } from "./date";
+import { parseQty } from "./cart";
+
+/* ---------- purchase request (BR-10, no past neededDate) ---------- */
+export type PurchaseMode = "existing" | "new";
+
+export interface PurchaseFormValues {
+  mode: PurchaseMode;
+  materialId: number | null;
+  materialName: string;
+  spec: string;
+  unit: string;
+  quantity: string;
+  reason: string;
+  neededDate: string; // YYYY-MM-DD
+}
+
+export type PurchaseErrors = Partial<
+  Record<"materialId" | "materialName" | "unit" | "quantity" | "reason" | "neededDate", string>
+>;
+
+export function validatePurchaseForm(v: PurchaseFormValues, today: string = todayBangkok()): PurchaseErrors {
+  const e: PurchaseErrors = {};
+  if (v.mode === "existing") {
+    if (v.materialId === null) e.materialId = "กรุณาเลือกวัสดุจากรายการ";
+  } else if (!v.materialName.trim()) {
+    e.materialName = "กรุณากรอกชื่อวัสดุที่ต้องการ";
+  }
+  if (parseQty(v.quantity) === null) e.quantity = "จำนวนต้องเป็นจำนวนเต็มบวก";
+  if (!v.reason.trim()) e.reason = "กรุณาระบุเหตุผล";
+  if (!v.neededDate) e.neededDate = "กรุณาระบุวันที่ต้องการรับ";
+  else if (isPastDate(v.neededDate, today)) e.neededDate = "วันที่ต้องการรับต้องไม่เป็นวันที่ผ่านมาแล้ว";
+  return e;
+}
+
+export function buildPurchaseBody(v: PurchaseFormValues): CreatePurchaseRequestRequest {
+  const quantity = parseQty(v.quantity) ?? 0;
+  if (v.mode === "existing") {
+    return { materialId: v.materialId, quantity, reason: v.reason.trim(), neededDate: v.neededDate };
+  }
+  return {
+    materialName: v.materialName.trim(),
+    spec: v.spec.trim() || null,
+    unit: v.unit.trim() || null,
+    quantity,
+    reason: v.reason.trim(),
+    neededDate: v.neededDate,
+  };
+}
+
+/* ---------- stock receipt (BR-14) ---------- */
+export interface ReceiptFormValues {
+  materialId: number | null;
+  quantity: string;
+  receivedDate: string; // YYYY-MM-DD
+  note: string;
+}
+export type ReceiptErrors = Partial<Record<"materialId" | "quantity" | "receivedDate", string>>;
+
+export function validateReceiptForm(v: ReceiptFormValues, today: string = todayBangkok()): ReceiptErrors {
+  const e: ReceiptErrors = {};
+  if (v.materialId === null) e.materialId = "กรุณาเลือกวัสดุ";
+  if (parseQty(v.quantity) === null) e.quantity = "จำนวนต้องเป็นจำนวนเต็มบวก";
+  if (!v.receivedDate) e.receivedDate = "กรุณาระบุวันที่รับเข้า";
+  else if (v.receivedDate > today) e.receivedDate = "วันที่รับเข้าต้องไม่เป็นวันในอนาคต";
+  return e;
+}
+
+export function buildReceiptBody(v: ReceiptFormValues, today: string = todayBangkok()): CreateStockReceiptRequest {
+  return {
+    materialId: v.materialId as number,
+    quantity: parseQty(v.quantity) ?? 0,
+    // today -> let the server use "now"; past dates are sent as noon Bangkok time
+    receivedAt: v.receivedDate === today ? null : `${v.receivedDate}T12:00:00+07:00`,
+    note: v.note.trim() || null,
+  };
+}
+
+/* ---------- acknowledge (BR-11) ---------- */
+export function validateIssuedQty(raw: string, requestedQty: number): string | undefined {
+  if (!/^\d+$/.test(raw.trim())) return "กรอกจำนวนเต็มตั้งแต่ 0";
+  const n = Number(raw);
+  if (n > requestedQty) return `ไม่เกินจำนวนที่ขอ (${requestedQty})`;
+  return undefined;
+}
