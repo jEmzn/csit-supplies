@@ -1,0 +1,286 @@
+import { bangkokDateString } from '../src/common/time/bangkok';
+import { BANGKOK_ISO, createTestContext, expectError, TestContext } from './helpers';
+
+const daysFromNow = (d: number) => bangkokDateString(new Date(Date.now() + d * 86_400_000));
+
+describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+  afterAll(() => ctx.close());
+
+  describe('POST /purchase-requests', () => {
+    it('material in the system: name and unit filled from the material, status PENDING', async () => {
+      const res = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          materialId: 3,
+          quantity: 10,
+          reason: 'ใช้ในงานสัมมนาปลายภาค',
+          neededDate: daysFromNow(14),
+        })
+        .expect(201);
+      expect(res.body).toEqual({
+        id: 3,
+        requester: { id: 1, name: 'อ.สมชาย ใจดี' },
+        materialId: 3,
+        materialName: 'กระดาษ A4 80 แกรม',
+        spec: null,
+        unit: 'รีม',
+        quantity: 10,
+        reason: 'ใช้ในงานสัมมนาปลายภาค',
+        neededDate: daysFromNow(14),
+        status: 'PENDING',
+        createdAt: expect.stringMatching(BANGKOK_ISO),
+        completedAt: null,
+        completedBy: null,
+      });
+    });
+
+    it('material not in the system', async () => {
+      const res = await ctx
+        .as('requester2')
+        .post('/purchase-requests', {
+          materialName: 'ปากกาเลเซอร์พรีเซนต์',
+          spec: 'แบบชาร์จ USB-C',
+          unit: 'อัน',
+          quantity: 2,
+          reason: 'ใช้สอนในห้องบรรยาย',
+          neededDate: daysFromNow(30),
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        materialId: null,
+        materialName: 'ปากกาเลเซอร์พรีเซนต์',
+        spec: 'แบบชาร์จ USB-C',
+        unit: 'อัน',
+      });
+    });
+
+    it('materialId wins when both are sent; neededDate today is allowed', async () => {
+      const res = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          materialId: 12,
+          materialName: 'อื่น',
+          quantity: 1,
+          reason: 'สำรอง',
+          neededDate: daysFromNow(0),
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({ materialId: 12, materialName: 'แฟลชไดรฟ์', unit: 'อัน' });
+    });
+
+    it.each([
+      [
+        'neither materialId nor materialName (BR-10)',
+        { quantity: 1, reason: 'x', neededDate: daysFromNow(1) },
+        'materialName',
+      ],
+      [
+        'neededDate in the past',
+        { materialId: 3, quantity: 1, reason: 'x', neededDate: daysFromNow(-1) },
+        'neededDate',
+      ],
+      [
+        'neededDate malformed',
+        { materialId: 3, quantity: 1, reason: 'x', neededDate: '15/12/2026' },
+        'neededDate',
+      ],
+      [
+        'quantity 0 (BR-2)',
+        { materialId: 3, quantity: 0, reason: 'x', neededDate: daysFromNow(1) },
+        'quantity',
+      ],
+      ['missing reason', { materialId: 3, quantity: 1, neededDate: daysFromNow(1) }, 'reason'],
+      [
+        'unknown materialId',
+        { materialId: 999, quantity: 1, reason: 'x', neededDate: daysFromNow(1) },
+        'materialId',
+      ],
+    ])('400: %s', async (_name, body, field) => {
+      const res = await ctx.as('requester1').post('/purchase-requests', body).expect(400);
+      expectError(res.body, 'VALIDATION_ERROR');
+      expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+    });
+  });
+
+  describe('lists, detail, status', () => {
+    it('GET /purchase-requests/mine — own only, newest first', async () => {
+      const res = await ctx.as('requester1').get('/purchase-requests/mine').expect(200);
+      expect(res.body.items.map((p: { id: number }) => p.id)).toEqual([5, 3, 2]);
+      expect(res.body).toMatchObject({ total: 3, page: 1, pageSize: 20 });
+    });
+
+    it('GET /purchase-requests (officer) — PENDING first, then newest; status filter', async () => {
+      const all = await ctx.as('officer').get('/purchase-requests').expect(200);
+      expect(all.body.items.map((p: { id: number }) => p.id)).toEqual([5, 4, 3, 2, 1]);
+      const done = await ctx.as('officer').get('/purchase-requests?status=DONE').expect(200);
+      expect(done.body.items.map((p: { id: number }) => p.id)).toEqual([1]);
+      expect(done.body.items[0]).toMatchObject({
+        materialId: null,
+        materialName: 'ปากกาไวท์บอร์ด สีดำ',
+        status: 'DONE',
+        neededDate: '2026-11-30',
+        completedAt: '2026-11-25T10:00:00+07:00',
+        completedBy: { id: 3, name: 'คุณมานี มีของ' },
+      });
+      await ctx.as('officer').get('/purchase-requests?status=CLOSED').expect(400);
+    });
+
+    it("GET /purchase-requests/{id}: owner + officer OK, someone else's -> 404 (BR-9)", async () => {
+      await ctx.as('requester1').get('/purchase-requests/2').expect(200);
+      await ctx.as('officer').get('/purchase-requests/2').expect(200);
+      expectError(
+        (await ctx.as('requester2').get('/purchase-requests/2').expect(404)).body,
+        'NOT_FOUND',
+      );
+    });
+
+    it('PATCH status DONE -> 200 with completedAt/completedBy; again -> 409', async () => {
+      const res = await ctx
+        .as('officer')
+        .patch('/purchase-requests/2/status', { status: 'DONE' })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        id: 2,
+        status: 'DONE',
+        completedAt: expect.stringMatching(BANGKOK_ISO),
+        completedBy: { id: 3, name: 'คุณมานี มีของ' },
+      });
+      const again = await ctx
+        .as('officer')
+        .patch('/purchase-requests/2/status', { status: 'DONE' })
+        .expect(409);
+      expect(again.body).toEqual({
+        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว' },
+      });
+    });
+
+    it('PATCH with an invalid body -> 400; unknown id -> 404', async () => {
+      expectError(
+        (
+          await ctx
+            .as('officer')
+            .patch('/purchase-requests/3/status', { status: 'PENDING' })
+            .expect(400)
+        ).body,
+        'VALIDATION_ERROR',
+      );
+      expectError(
+        (await ctx.as('officer').patch('/purchase-requests/3/status', {}).expect(400)).body,
+        'VALIDATION_ERROR',
+      );
+      expectError(
+        (
+          await ctx
+            .as('officer')
+            .patch('/purchase-requests/999/status', { status: 'DONE' })
+            .expect(404)
+        ).body,
+        'NOT_FOUND',
+      );
+    });
+  });
+
+  describe('stock receipts (BR-14)', () => {
+    it('receiving 50 reams of PP-001 makes it 50 / 50 and it can be requisitioned again', async () => {
+      expect(await ctx.stockOf(3)).toEqual({ balance: 0, available: 0 });
+      const res = await ctx
+        .as('officer')
+        .post('/stock-receipts', {
+          materialId: 3,
+          quantity: 50,
+          receivedAt: null,
+          note: 'จัดซื้อตามคำขอของ อ.สมชาย',
+        })
+        .expect(201);
+      expect(res.body).toEqual({
+        id: 2,
+        materialId: 3,
+        materialCode: 'PP-001',
+        materialName: 'กระดาษ A4 80 แกรม',
+        unit: 'รีม',
+        quantity: 50,
+        receivedAt: expect.stringMatching(BANGKOK_ISO),
+        note: 'จัดซื้อตามคำขอของ อ.สมชาย',
+        recordedBy: { id: 3, name: 'คุณมานี มีของ' },
+      });
+      expect(await ctx.stockOf(3)).toEqual({ balance: 50, available: 50 });
+      await ctx
+        .as('requester1')
+        .post('/requisitions', {
+          type: 'OFFICIAL',
+          officialTask: 'พิมพ์ข้อสอบ',
+          items: [{ materialId: 3, requestedQty: 20 }],
+        })
+        .expect(201);
+      expect(await ctx.stockOf(3)).toEqual({ balance: 50, available: 30 });
+    });
+
+    it('accepts a past receivedAt and a date-only value for today', async () => {
+      const past = await ctx
+        .as('officer')
+        .post('/stock-receipts', {
+          materialId: 2,
+          quantity: 5,
+          receivedAt: '2026-12-01T09:00:00+07:00',
+        })
+        .expect(201);
+      expect(past.body.receivedAt).toBe('2026-12-01T09:00:00+07:00');
+      expect(past.body.note).toBeNull();
+      await ctx
+        .as('officer')
+        .post('/stock-receipts', { materialId: 2, quantity: 1, receivedAt: daysFromNow(0) })
+        .expect(201);
+      expect(await ctx.stockOf(2)).toEqual({ balance: 26, available: 26 });
+    });
+
+    it.each([
+      ['future date', { materialId: 3, quantity: 1, receivedAt: daysFromNow(1) }, 'receivedAt'],
+      [
+        'future datetime',
+        { materialId: 3, quantity: 1, receivedAt: new Date(Date.now() + 3_600_000).toISOString() },
+        'receivedAt',
+      ],
+      ['garbage date', { materialId: 3, quantity: 1, receivedAt: 'tomorrow' }, 'receivedAt'],
+      ['quantity 0', { materialId: 3, quantity: 0 }, 'quantity'],
+      ['quantity 2.5', { materialId: 3, quantity: 2.5 }, 'quantity'],
+      ['unknown material', { materialId: 999, quantity: 1 }, 'materialId'],
+      ['missing materialId', { quantity: 1 }, 'materialId'],
+    ])('400: %s', async (_name, body, field) => {
+      const res = await ctx.as('officer').post('/stock-receipts', body).expect(400);
+      expectError(res.body, 'VALIDATION_ERROR');
+      expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual([field]);
+    });
+
+    it('future date message', async () => {
+      const res = await ctx
+        .as('officer')
+        .post('/stock-receipts', { materialId: 3, quantity: 1, receivedAt: daysFromNow(1) })
+        .expect(400);
+      expect(res.body.error.details[0].message).toBe('วันที่รับเข้าต้องไม่เป็นวันในอนาคต');
+    });
+
+    it('GET /stock-receipts — newest receivedAt first, materialId filter, pagination', async () => {
+      const all = await ctx.as('officer').get('/stock-receipts').expect(200);
+      expect(all.body.total).toBe(4);
+      const times = all.body.items.map((r: { receivedAt: string }) => Date.parse(r.receivedAt));
+      expect(times).toEqual([...times].sort((a: number, b: number) => b - a));
+      const pp001 = await ctx.as('officer').get('/stock-receipts?materialId=3').expect(200);
+      expect(
+        pp001.body.items.map((r: { quantity: number; receivedAt: string }) => [
+          r.quantity,
+          r.receivedAt,
+        ]),
+      ).toEqual([
+        [50, expect.stringMatching(BANGKOK_ISO)],
+        [10, '2026-09-15T10:00:00+07:00'],
+      ]);
+      const page = await ctx.as('officer').get('/stock-receipts?pageSize=1&page=2').expect(200);
+      expect(page.body).toMatchObject({ total: 4, page: 2, pageSize: 1 });
+      expect(page.body.items).toHaveLength(1);
+    });
+  });
+});
