@@ -1,23 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { COMMON_TEXT } from "@/constants/common";
+import { STOCK_TEXT } from "@/constants/stock";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
+import { TableViewport } from "@/components/patterns/TableViewport";
 import { formatThaiDate } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
-import { Button } from "@/components/ui/Button";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { SelectField, TextField } from "@/components/ui/Field";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { Pagination } from "@/components/ui/Pagination";
-import { Tabs } from "@/components/ui/Tabs";
+import { Button } from "@/components/ui/shadcn/button";
+import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { SelectField, TextField } from "@/components/patterns/FormFields";
+import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { Pagination } from "@/components/patterns/ListPagination";
+import { Tabs } from "@/components/patterns/FilterTabs";
 import { ReceiveModal } from "./ReceiveModal";
 
 type TabValue = "balance" | "history";
 
-function BalanceTab({ onReceive }: { onReceive: (materialId: number) => void }) {
+function BalanceTab({ onReceive, receiveAction }: { onReceive: (materialId: number) => void; receiveAction: ReactNode }) {
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const q = useDebouncedValue(search.trim(), 300);
@@ -30,75 +33,78 @@ function BalanceTab({ onReceive }: { onReceive: (materialId: number) => void }) 
 
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
-        <TextField label="ค้นหา" type="search" placeholder="ชื่อหรือรหัสวัสดุ" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="stock-search" id="stock-search" />
-        <SelectField label="หมวดหมู่" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} data-testid="stock-category" id="stock-category">
-          <option value="">ทุกหมวดหมู่</option>
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
+        <TextField label={STOCK_TEXT.search} type="search" placeholder={COMMON_TEXT.searchByNameOrCode} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="stock-search" id="stock-search" wrapperClassName="col-span-2 min-w-0 sm:col-span-1" />
+        <SelectField label={COMMON_TEXT.category} value={categoryId} onValueChange={(value) => setCategoryId(value)} data-testid="stock-category" id="stock-category" wrapperClassName="min-w-0">
+          <option value="">{STOCK_TEXT.allCategories}</option>
           {(categories.data ?? []).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </SelectField>
+        {receiveAction}
       </div>
-      <div className="mt-4">
+      <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
         {list.isLoading ? (
-          <Spinner />
+          <LoadingState />
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={() => list.refetch()} />
         ) : list.data && list.data.items.length === 0 ? (
-          <EmptyState title="ไม่พบวัสดุ" />
+          <EmptyState title={STOCK_TEXT.noMaterials} />
         ) : (
-          <table className="rtable" data-testid="stock-table">
-            <thead>
-              <tr>
-                <th>รหัส</th>
-                <th>ชื่อวัสดุ</th>
-                <th>หมวดหมู่</th>
-                <th>หน่วย</th>
-                <th className="num">ยอดคงเหลือ</th>
-                <th className="num">ยอดที่เบิกได้</th>
-                <th className="num">ยอดที่ถูกจอง</th>
-                <th>
-                  <span className="sr-only">การดำเนินการ</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data?.items.map((m) => (
-                <tr key={m.id} data-testid="stock-row" data-code={m.code} data-zero={m.balance === 0 ? "true" : "false"} className={cn(m.balance === 0 && "bg-danger-50")}>
-                  <td data-label="รหัส">{m.code}</td>
-                  <td data-label="ชื่อวัสดุ">
-                    <span className="font-semibold">{m.name}</span>
-                    {m.model && <span className="block text-sm text-muted">{m.model}</span>}
-                  </td>
-                  <td data-label="หมวดหมู่">{m.categoryName}</td>
-                  <td data-label="หน่วย">{m.unit}</td>
-                  <td className={cn("num font-semibold", m.balance === 0 && "text-danger-700")} data-label="ยอดคงเหลือ" data-testid="stock-balance">
-                    {m.balance}
-                  </td>
-                  <td className="num" data-label="ยอดที่เบิกได้" data-testid="stock-available">
-                    {m.available}
-                  </td>
-                  <td className="num" data-label="ยอดที่ถูกจอง" data-testid="stock-reserved">
-                    {m.balance - m.available}
-                  </td>
-                  <td data-label="">
-                    <Button size="sm" variant="secondary" onClick={() => onReceive(m.id)} data-testid={`receive-${m.code}`} aria-label={`รับเข้า ${m.name}`}>
-                      รับเข้า
-                    </Button>
-                  </td>
+          <TableViewport label={STOCK_TEXT.stockList}>
+            <table className="rtable" data-testid="stock-table">
+              <thead>
+                <tr>
+                  <th>{COMMON_TEXT.code}</th>
+                  <th>{COMMON_TEXT.materialName}</th>
+                  <th>{COMMON_TEXT.category}</th>
+                  <th>{COMMON_TEXT.unit}</th>
+                  <th className="num">{COMMON_TEXT.balance}</th>
+                  <th className="num">{COMMON_TEXT.available}</th>
+                  <th className="num">{STOCK_TEXT.reserved}</th>
+                  <th>
+                    <span className="sr-only">{STOCK_TEXT.actions}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {list.data?.items.map((m) => (
+                  <tr key={m.id} data-testid="stock-row" data-code={m.code} data-zero={m.balance === 0 ? "true" : "false"} className={cn(m.balance === 0 && "bg-danger-50")}>
+                    <td data-label={COMMON_TEXT.code}>{m.code}</td>
+                    <td data-label={COMMON_TEXT.materialName}>
+                      <span className="font-semibold">{m.name}</span>
+                      {m.model && <span className="block text-sm text-muted">{m.model}</span>}
+                    </td>
+                    <td data-label={COMMON_TEXT.category}>{m.categoryName}</td>
+                    <td data-label={COMMON_TEXT.unit}>{m.unit}</td>
+                    <td className={cn("num font-semibold", m.balance === 0 && "text-danger-700")} data-label={COMMON_TEXT.balance} data-testid="stock-balance">
+                      {m.balance}
+                    </td>
+                    <td className="num" data-label={COMMON_TEXT.available} data-testid="stock-available">
+                      {m.available}
+                    </td>
+                    <td className="num" data-label={STOCK_TEXT.reserved} data-testid="stock-reserved">
+                      {m.balance - m.available}
+                    </td>
+                    <td data-label="">
+                      <Button size="sm" variant="outline" onClick={() => onReceive(m.id)} data-testid={`receive-${m.code}`} aria-label={STOCK_TEXT.receiveMaterial(m.name)}>
+                        {COMMON_TEXT.receive}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableViewport>
         )}
       </div>
     </>
   );
 }
 
-function HistoryTab() {
+function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
   const [page, setPage] = useState(1);
   const [materialId, setMaterialId] = useState("");
   const mats = useQuery({ queryKey: ["materials", "all"], queryFn: api.allMaterials });
@@ -109,62 +115,66 @@ function HistoryTab() {
   });
   return (
     <>
-      <div className="max-w-sm">
+      <div className="flex shrink-0 items-end justify-between gap-3">
         <SelectField
-          label="กรองตามวัสดุ"
+          label={STOCK_TEXT.filterByMaterial}
           value={materialId}
-          onChange={(e) => {
-            setMaterialId(e.target.value);
+          onValueChange={(value) => {
+            setMaterialId(value);
             setPage(1);
           }}
           data-testid="history-material"
           id="history-material"
+          wrapperClassName="min-w-0 max-w-sm"
         >
-          <option value="">ทุกวัสดุ</option>
+          <option value="">{STOCK_TEXT.allMaterials}</option>
           {(mats.data ?? []).map((m) => (
             <option key={m.id} value={m.id}>
               {m.code} {m.name}
             </option>
           ))}
         </SelectField>
+        {receiveAction}
       </div>
-      <div className="mt-4">
+      <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
         {q.isLoading ? (
-          <Spinner />
+          <LoadingState />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         ) : q.data && q.data.items.length === 0 ? (
-          <EmptyState title="ยังไม่มีประวัติรับเข้า" />
+          <EmptyState title={STOCK_TEXT.noReceiptHistory} />
         ) : (
           q.data && (
             <>
-              <table className="rtable" data-testid="history-table">
-                <thead>
-                  <tr>
-                    <th>วันที่รับเข้า</th>
-                    <th>วัสดุ</th>
-                    <th className="num">จำนวน</th>
-                    <th>หมายเหตุ</th>
-                    <th>ผู้บันทึก</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {q.data.items.map((r) => (
-                    <tr key={r.id} data-testid="history-row">
-                      <td data-label="วันที่รับเข้า">{formatThaiDate(r.receivedAt)}</td>
-                      <td data-label="วัสดุ">
-                        <span className="font-semibold">{r.materialName}</span>
-                        {r.materialCode && <span className="block text-sm text-muted">{r.materialCode}</span>}
-                      </td>
-                      <td className="num" data-label="จำนวน">
-                        {r.quantity} {r.unit}
-                      </td>
-                      <td data-label="หมายเหตุ">{r.note || "-"}</td>
-                      <td data-label="ผู้บันทึก">{r.recordedBy.name}</td>
+              <TableViewport label={STOCK_TEXT.receiptHistoryList}>
+                <table className="rtable" data-testid="history-table">
+                  <thead>
+                    <tr>
+                      <th>{STOCK_TEXT.receivedOn}</th>
+                      <th>{COMMON_TEXT.material}</th>
+                      <th className="num">{COMMON_TEXT.quantity}</th>
+                      <th>{STOCK_TEXT.note}</th>
+                      <th>{STOCK_TEXT.recordedBy}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {q.data.items.map((r) => (
+                      <tr key={r.id} data-testid="history-row">
+                        <td data-label={STOCK_TEXT.receivedOn}>{formatThaiDate(r.receivedAt)}</td>
+                        <td data-label={COMMON_TEXT.material}>
+                          <span className="font-semibold">{r.materialName}</span>
+                          {r.materialCode && <span className="block text-sm text-muted">{r.materialCode}</span>}
+                        </td>
+                        <td className="num" data-label={COMMON_TEXT.quantity}>
+                          {r.quantity} {r.unit}
+                        </td>
+                        <td data-label={STOCK_TEXT.note}>{r.note || "-"}</td>
+                        <td data-label={STOCK_TEXT.recordedBy}>{r.recordedBy.name}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableViewport>
               <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
             </>
           )
@@ -174,7 +184,7 @@ function HistoryTab() {
   );
 }
 
-/** S-10 ยอดคงเหลือ / บันทึกรับเข้า / ประวัติรับเข้า */
+/** S-10 คลังวัสดุและประวัติรับเข้า */
 export function StockScreen() {
   const params = useSearchParams();
   const preselect = Number(params.get("receiveMaterialId")) || null;
@@ -192,28 +202,33 @@ export function StockScreen() {
     }
   }, [preselect, all.data]);
 
+  const receiveAction = (
+    <Button variant="accent" className="whitespace-nowrap" onClick={() => setReceiveFor({ open: true, materialId: null })} data-testid="receive-open">
+      {COMMON_TEXT.recordReceipt}
+    </Button>
+  );
+
   return (
-    <div>
-      <PageHeader
-        title="ยอดคงเหลือ / รับเข้า"
-        subtitle="ตรวจสอบยอดคงเหลือวัสดุ และบันทึกการรับเข้า"
-        actions={
-          <Button variant="accent" onClick={() => setReceiveFor({ open: true, materialId: null })} data-testid="receive-open">
-            บันทึกรับเข้า
-          </Button>
-        }
-      />
-      <CardSection>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <PageHeader title={COMMON_TEXT.stock} />
+      <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Tabs
           items={[
-            { value: "balance" as const, label: "ยอดคงเหลือ", testId: "tab-balance" },
-            { value: "history" as const, label: "ประวัติรับเข้า", testId: "tab-history" },
+            { value: "balance" as const, label: COMMON_TEXT.stock, testId: "tab-balance" },
+            { value: "history" as const, label: STOCK_TEXT.receiptHistory, testId: "tab-history" },
           ]}
           value={tab}
           onChange={setTab}
-          label="มุมมอง"
-        />
-        <div className="mt-4">{tab === "balance" ? <BalanceTab onReceive={(id) => setReceiveFor({ open: true, materialId: id })} /> : <HistoryTab />}</div>
+          label={STOCK_TEXT.stockView}
+        >
+          <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
+            {tab === "balance" ? (
+              <BalanceTab onReceive={(id) => setReceiveFor({ open: true, materialId: id })} receiveAction={receiveAction} />
+            ) : (
+              <HistoryTab receiveAction={receiveAction} />
+            )}
+          </div>
+        </Tabs>
       </CardSection>
 
       <ReceiveModal

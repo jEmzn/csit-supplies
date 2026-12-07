@@ -1,37 +1,46 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { COMMON_TEXT } from "@/constants/common";
+import { PURCHASE_TEXT } from "@/constants/purchase";
+import Link from "next/link";
 import { api } from "@/api/endpoints";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { LinkButton } from "@/components/ui/Button";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { Pagination } from "@/components/ui/Pagination";
+import { purchaseRequestFormPath } from "@/lib/nav";
+import { Button } from "@/components/ui/shadcn/button";
+import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { Pagination } from "@/components/patterns/ListPagination";
 import { PurchaseTable } from "./PurchaseTable";
+import { purchaseMaterials } from "./purchase-materials";
+import { REQUESTER_STATUS_TEXT } from "@/constants/requester-status";
+import { useRequesterHistory, type HistoryFilters } from "@/features/status/requester-history";
 
 /** S-06 คำขอจัดซื้อของฉัน */
-export function MyPurchaseRequestsScreen() {
-  const [page, setPage] = useState(1);
-  const q = useQuery({ queryKey: ["purchase-requests", "mine", page], queryFn: () => api.myPurchaseRequests(page, 20), placeholderData: (p) => p });
+export function MyPurchaseRequestsScreen({ filters }: { filters?: HistoryFilters }) {
+  const { query, data, setPage, filtered } = useRequesterHistory({
+    key: "purchase-requests",
+    load: api.myPurchaseRequests,
+    filters,
+    getDate: (item) => item.createdAt,
+    getSearchText: (item) => [
+      PURCHASE_TEXT.requestCode(item.id),
+      ...purchaseMaterials(item).map((line) => line.materialName),
+    ].join(" "),
+  });
+  if (query.isLoading) return <LoadingState />;
+  if (query.isError || !data) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  if (data.items.length === 0) {
+    if (filtered) return <EmptyState title={REQUESTER_STATUS_TEXT.noMatches} />;
+    return (
+      <EmptyState
+        title={PURCHASE_TEXT.noMyPurchaseRequests}
+        action={<Button asChild><Link href={purchaseRequestFormPath()}>{COMMON_TEXT.requestPurchase}</Link></Button>}
+      />
+    );
+  }
+
   return (
-    <div>
-      <PageHeader title="คำขอจัดซื้อของฉัน" subtitle="ติดตามสถานะคำขอจัดซื้อวัสดุเพิ่ม" actions={<LinkButton href="/purchase-requests/new" variant="accent">แจ้งจัดซื้อเพิ่ม</LinkButton>} />
-      <CardSection>
-        {q.isLoading ? (
-          <Spinner />
-        ) : q.isError ? (
-          <ErrorState error={q.error} onRetry={() => q.refetch()} />
-        ) : q.data && q.data.items.length === 0 ? (
-          <EmptyState title="ยังไม่มีคำขอจัดซื้อ" action={<LinkButton href="/purchase-requests/new">แจ้งจัดซื้อเพิ่ม</LinkButton>} />
-        ) : (
-          q.data && (
-            <>
-              <PurchaseTable items={q.data.items} />
-              <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
-            </>
-          )
-        )}
-      </CardSection>
-    </div>
+    <>
+      <PurchaseTable items={data.items} detailBase="/purchase-requests" showRequestNumber />
+      <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />
+    </>
   );
 }

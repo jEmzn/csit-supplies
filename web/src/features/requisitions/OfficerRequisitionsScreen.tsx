@@ -1,32 +1,37 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Clock3, PackageCheck, PackageOpen } from "lucide-react";
 import { api } from "@/api/endpoints";
-import type { RequisitionStatus } from "@/api/types";
-import { requisitionStatusShortLabel } from "@/lib/labels";
+import { requisitionStatusLabel } from "@/lib/labels";
 import { useDebouncedValue } from "@/lib/hooks";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { TextField } from "@/components/ui/Field";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { Pagination } from "@/components/ui/Pagination";
-import { Tabs, type TabItem } from "@/components/ui/Tabs";
+import { useAuth } from "@/providers/AuthProvider";
+import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { TextField } from "@/components/patterns/FormFields";
+import { DatePickerField } from "@/components/patterns/DatePickerField";
+import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { Pagination } from "@/components/patterns/ListPagination";
+import { StatusTabsList } from "@/components/patterns/StatusTabsList";
+import { Tabs, TabsContent } from "@/components/ui/shadcn/tabs";
 import { RequisitionTable } from "./RequisitionTable";
+import { REQUISITION_REFRESH_MS, useRequisitionTabCounts, type RequisitionTab } from "./status-counts";
 
-type TabValue = RequisitionStatus | "ALL";
 const PAGE_SIZE = 20;
 
-const TABS: TabItem<TabValue>[] = [
-  { value: "PENDING", label: requisitionStatusShortLabel("PENDING"), testId: "tab-PENDING" },
-  { value: "ACKNOWLEDGED", label: requisitionStatusShortLabel("ACKNOWLEDGED"), testId: "tab-ACKNOWLEDGED" },
-  { value: "PREPARED", label: requisitionStatusShortLabel("PREPARED"), testId: "tab-PREPARED" },
-  { value: "CANCELLED", label: requisitionStatusShortLabel("CANCELLED"), testId: "tab-CANCELLED" },
-  { value: "ALL", label: "ทั้งหมด", testId: "tab-ALL" },
-];
+const PREPARATION_TABS = ([
+  { value: "PENDING", icon: Clock3 },
+  { value: "ACKNOWLEDGED", icon: PackageOpen },
+  { value: "PREPARED", icon: PackageCheck },
+] as const).map((item) => ({ ...item, label: requisitionStatusLabel(item.value) }));
+const TAB_VALUES: RequisitionTab[] = [...PREPARATION_TABS.map(({ value }) => value), "CANCELLED", "ALL"];
 
 /** S-07 รายการใบเบิก (เจ้าหน้าที่): ตัวกรอง FR-14 + แท็บสถานะ */
 export function OfficerRequisitionsScreen() {
-  const [tab, setTab] = useState<TabValue>("PENDING");
+  const { user } = useAuth();
+  const [tab, setTab] = useState<RequisitionTab>("PENDING");
   const [month, setMonth] = useState("");
   const [requester, setRequester] = useState("");
   const [location, setLocation] = useState("");
@@ -48,7 +53,9 @@ export function OfficerRequisitionsScreen() {
         pageSize: PAGE_SIZE,
       }),
     placeholderData: (p) => p,
+    refetchInterval: REQUISITION_REFRESH_MS,
   });
+  const counts = useRequisitionTabCounts(user?.id, q.isSuccess && !q.isPlaceholderData ? tab : null);
 
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -56,35 +63,45 @@ export function OfficerRequisitionsScreen() {
   };
 
   return (
-    <div>
-      <PageHeader title="ใบเบิกวัสดุ" subtitle="รายการใบเบิกทั้งหมดจากผู้เบิก" />
-      <CardSection>
-        <Tabs items={TABS} value={tab} onChange={reset(setTab)} label="กรองตามสถานะ" />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <PageHeader title={COMMON_TEXT.officerRequisitions} />
+      <Tabs value={tab} onValueChange={(value) => {
+        const selected = TAB_VALUES.find((status) => status === value);
+        if (selected) reset(setTab)(selected);
+      }} className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+        <StatusTabsList workflow={PREPARATION_TABS} cancelledLabel={requisitionStatusLabel("CANCELLED")} counts={counts} />
+        {TAB_VALUES.map((value) => (
+          <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
+            {value === tab && (
+              <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <DatePickerField label={REQUISITIONS_TEXT.requestedMonth} mode="month" value={month} onValueChange={reset(setMonth)} data-testid="filter-month" id="filter-month" />
+                  <TextField label={REQUISITIONS_TEXT.requesterName} value={requester} onChange={(e) => reset(setRequester)(e.target.value)} data-testid="filter-requester" id="filter-requester" />
+                  <TextField label={COMMON_TEXT.location} value={location} onChange={(e) => reset(setLocation)(e.target.value)} data-testid="filter-location" id="filter-location" />
+                  <TextField label={COMMON_TEXT.requisitionNumber} placeholder={REQUISITIONS_TEXT.requisitionNumberExample} value={number} onChange={(e) => reset(setNumber)(e.target.value)} data-testid="filter-number" id="filter-number" />
+                </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <TextField label="เดือนที่ขอเบิก" type="month" value={month} onChange={(e) => reset(setMonth)(e.target.value)} data-testid="filter-month" id="filter-month" />
-          <TextField label="ชื่อผู้เบิก" value={requester} onChange={(e) => reset(setRequester)(e.target.value)} data-testid="filter-requester" id="filter-requester" />
-          <TextField label="สถานที่" value={location} onChange={(e) => reset(setLocation)(e.target.value)} data-testid="filter-location" id="filter-location" />
-          <TextField label="เลขที่ใบเบิก" placeholder="REQ-202612" value={number} onChange={(e) => reset(setNumber)(e.target.value)} data-testid="filter-number" id="filter-number" />
-        </div>
-
-        <div className="mt-5" data-testid="requisition-list">
-          {q.isLoading ? (
-            <Spinner />
-          ) : q.isError ? (
-            <ErrorState error={q.error} onRetry={() => q.refetch()} />
-          ) : q.data && q.data.items.length === 0 ? (
-            <EmptyState title="ไม่พบใบเบิก" description="ลองเปลี่ยนแท็บสถานะหรือตัวกรอง" />
-          ) : (
-            q.data && (
-              <>
-                <RequisitionTable items={q.data.items} basePath="/officer/requisitions" showRequester />
-                <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
-              </>
-            )
-          )}
-        </div>
-      </CardSection>
+                <div className="mt-5 flex min-h-0 min-w-0 flex-1 flex-col" data-testid="requisition-list">
+                  {q.isLoading ? (
+                    <LoadingState />
+                  ) : q.isError ? (
+                    <ErrorState error={q.error} onRetry={() => q.refetch()} />
+                  ) : q.data && q.data.items.length === 0 ? (
+                    <EmptyState title={REQUISITIONS_TEXT.noRequisitions} description={REQUISITIONS_TEXT.noRequisitionsDetails} />
+                  ) : (
+                    q.data && (
+                      <>
+                        <RequisitionTable items={q.data.items} basePath="/officer/requisitions" showRequester />
+                        <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
+                      </>
+                    )
+                  )}
+                </div>
+              </CardSection>
+            )}
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   );
 }

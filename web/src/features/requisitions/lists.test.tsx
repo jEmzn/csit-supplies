@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { pickDate } from "@/test/controls";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MyRequisitionsScreen } from "./MyRequisitionsScreen";
 import { OfficerRequisitionsScreen } from "./OfficerRequisitionsScreen";
@@ -20,8 +21,8 @@ describe("MyRequisitionsScreen (S-04 list)", () => {
     const rows = await screen.findAllByTestId("requisition-row");
     expect(rows[0]).toHaveTextContent("REQ-202612-0002");
     expect(rows[0]).toHaveTextContent("6 ธ.ค. 2569");
-    expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("รอรับทราบ");
-    expect(within(rows[1]).getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว (กำลังจัดเตรียม)");
+    expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("ยังไม่ได้จัดเตรียม");
+    expect(within(rows[1]).getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม");
     await userEvent.click(rows[0]);
     expect(router.push).toHaveBeenCalledWith("/requisitions/7");
   });
@@ -40,18 +41,18 @@ describe("MyRequisitionsScreen (S-04 list)", () => {
 });
 
 describe("OfficerRequisitionsScreen (S-07 list)", () => {
-  it("defaults to the 'รอรับทราบ' tab (status=PENDING) and shows the requester column", async () => {
+  it("defaults to the 'ยังไม่ได้จัดเตรียม' tab (status=PENDING) and shows the requester column", async () => {
     const { calls } = mockFetch({ "GET /requisitions": page([summary()]) });
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
     const row = await screen.findByTestId("requisition-row");
     expect(row).toHaveTextContent("อ.สมชาย ใจดี");
     expect(new URLSearchParams(calls[0].search).get("status")).toBe("PENDING");
-    expect(screen.getByTestId("tab-PENDING")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "ยังไม่ได้จัดเตรียม" })).toHaveAttribute("aria-selected", "true");
     await userEvent.click(row);
     expect(router.push).toHaveBeenCalledWith("/officer/requisitions/7");
   });
 
-  it("status tabs: รับทราบแล้ว / จัดเตรียมเสร็จสิ้น / ยกเลิก / ทั้งหมด", async () => {
+  it("status tabs: กำลังจัดเตรียม / จัดเตรียมเสร็จสิ้น / ยกเลิก / ทั้งหมด", async () => {
     const { calls } = mockFetch({ "GET /requisitions": page([summary()]) });
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
     await screen.findByTestId("requisition-row");
@@ -64,6 +65,56 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
     }
   });
 
+  it("keeps live totals and only clears viewed terminal badges until new items arrive", async () => {
+    const totals: Record<string, number> = { PENDING: 3, ACKNOWLEDGED: 2, PREPARED: 4, CANCELLED: 1, ALL: 10 };
+    mockFetch({
+      "GET /requisitions": ({ url }) => {
+        const total = totals[url.searchParams.get("status") ?? "ALL"];
+        return { body: { items: [], total, page: 1, pageSize: Number(url.searchParams.get("pageSize")) } };
+      },
+    });
+    const view = renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
+    for (const [status, count] of Object.entries(totals)) {
+      expect(await screen.findByTestId(`tab-count-${status}`)).toHaveTextContent(String(count));
+    }
+    await userEvent.click(screen.getByTestId("tab-ACKNOWLEDGED"));
+    expect(screen.getByTestId("tab-count-ACKNOWLEDGED")).toHaveTextContent("2");
+    await userEvent.click(screen.getByTestId("tab-PREPARED"));
+    await waitFor(() => expect(screen.queryByTestId("tab-count-PREPARED")).toBeNull());
+    expect(screen.getByTestId("tab-count-CANCELLED")).toHaveTextContent("1");
+    expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("6");
+    await userEvent.click(screen.getByTestId("tab-CANCELLED"));
+    await waitFor(() => expect(screen.queryByTestId("tab-count-CANCELLED")).toBeNull());
+
+    view.unmount();
+    const { client } = renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
+    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("5");
+    expect(screen.queryByTestId("tab-count-PREPARED")).toBeNull();
+    expect(screen.queryByTestId("tab-count-CANCELLED")).toBeNull();
+
+    totals.ACKNOWLEDGED = 1;
+    totals.PREPARED = 5;
+    totals.CANCELLED = 2;
+    totals.ALL = 11;
+    await act(async () => { await client.invalidateQueries({ queryKey: ["requisitions"] }); });
+    expect(await screen.findByTestId("tab-count-PREPARED")).toHaveTextContent("1");
+    expect(screen.getByTestId("tab-count-ACKNOWLEDGED")).toHaveTextContent("1");
+    expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("6");
+
+    await userEvent.click(screen.getByTestId("tab-ALL"));
+    await waitFor(() => expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("4"));
+    expect(screen.queryByTestId("tab-count-PREPARED")).toBeNull();
+    expect(screen.queryByTestId("tab-count-CANCELLED")).toBeNull();
+    await userEvent.click(screen.getByTestId("tab-PENDING"));
+    expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("4");
+
+    totals.PENDING = 0;
+    totals.ACKNOWLEDGED = 0;
+    totals.ALL = 7;
+    await act(async () => { await client.invalidateQueries({ queryKey: ["requisitions"] }); });
+    await waitFor(() => expect(screen.queryByTestId("tab-count-ALL")).toBeNull());
+  });
+
   it("filters: month, requester, location, number are sent to the API (FR-14)", async () => {
     const { calls } = mockFetch({ "GET /requisitions": page([summary()]) });
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
@@ -71,7 +122,7 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
     await userEvent.type(screen.getByTestId("filter-requester"), "สมชาย");
     await userEvent.type(screen.getByTestId("filter-location"), "SC2");
     await userEvent.type(screen.getByTestId("filter-number"), "REQ-2026");
-    await userEvent.type(screen.getByTestId("filter-month"), "2026-12");
+    await pickDate("filter-month", "2026-12");
     await waitFor(() => {
       const sp = new URLSearchParams(calls.at(-1)!.search);
       expect(sp.get("requester")).toBe("สมชาย");

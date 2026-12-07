@@ -1,14 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { pickDate } from "@/test/controls";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PurchaseRequestFormScreen } from "./PurchaseRequestFormScreen";
+import { PurchaseRequestDialog } from "./PurchaseRequestDialog";
 import { MyPurchaseRequestsScreen } from "./MyPurchaseRequestsScreen";
+import { MyPurchaseRequestDetailScreen } from "./MyPurchaseRequestDetailScreen";
 import { OfficerPurchaseRequestsScreen } from "./OfficerPurchaseRequestsScreen";
 import { OfficerPurchaseRequestDetailScreen } from "./OfficerPurchaseRequestDetailScreen";
 import { mockFetch, renderWithProviders } from "@/test/utils";
 import { material, officer, purchaseRequest, requester } from "@/test/fixtures";
 import { navState, router } from "@/test/navigation-mock";
 import { todayBangkok } from "@/lib/date";
+import { AppShell } from "@/components/layout/AppShell";
 
 const paper = material({ id: 3, code: "PP-001", name: "กระดาษ A4 80 แกรม", unit: "รีม", balance: 0, available: 0 });
 const pen = material({ id: 1 });
@@ -20,11 +23,10 @@ function addDays(days: number) {
   return d.toISOString().slice(0, 10);
 }
 
-describe("PurchaseRequestFormScreen (S-05)", () => {
+describe("PurchaseRequestDialog (S-05)", () => {
   it("?materialId= pre-selects the material (in-system mode)", async () => {
-    navState.search = new URLSearchParams("materialId=3");
     mockFetch({ "GET /materials": { body: catalogue } });
-    renderWithProviders(<PurchaseRequestFormScreen />, { user: requester });
+    renderWithProviders(<PurchaseRequestDialog initialMaterialId={3} onClose={() => {}} />, { user: requester });
     expect(await screen.findByTestId("selected-material-name")).toHaveTextContent("กระดาษ A4 80 แกรม");
     expect(screen.getByTestId("mode-existing")).toBeChecked();
     expect(screen.getByLabelText(/จำนวน \(รีม\)/)).toBeInTheDocument();
@@ -32,7 +34,7 @@ describe("PurchaseRequestFormScreen (S-05)", () => {
 
   it("autocomplete searches /materials?q and selects one", async () => {
     const { calls } = mockFetch({ "GET /materials": { body: catalogue } });
-    renderWithProviders(<PurchaseRequestFormScreen />, { user: requester });
+    renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
     await userEvent.type(screen.getByTestId("material-autocomplete"), "กระดาษ");
     await waitFor(() => expect(calls.some((c) => new URLSearchParams(c.search).get("q") === "กระดาษ")).toBe(true));
     // re-query after the debounced request re-rendered the list
@@ -44,12 +46,12 @@ describe("PurchaseRequestFormScreen (S-05)", () => {
   });
 
   it("existing material: validates, shows a confirm modal summary, then POSTs {materialId,...}", async () => {
-    navState.search = new URLSearchParams("materialId=3");
     const { calls } = mockFetch({
       "GET /materials": { body: catalogue },
       "POST /purchase-requests": { status: 201, body: purchaseRequest() },
     });
-    renderWithProviders(<PurchaseRequestFormScreen />, { user: requester });
+    const onClose = vi.fn();
+    renderWithProviders(<PurchaseRequestDialog initialMaterial={paper} onClose={onClose} />, { user: requester });
     await screen.findByTestId("selected-material-name");
 
     // empty required fields
@@ -58,12 +60,12 @@ describe("PurchaseRequestFormScreen (S-05)", () => {
     expect(screen.getByTestId("error-pr-quantity")).toBeInTheDocument();
     expect(screen.getByTestId("error-pr-reason")).toBeInTheDocument();
     expect(screen.getByTestId("error-pr-needed-date")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
 
     await userEvent.type(screen.getByTestId("pr-quantity"), "20");
     await userEvent.type(screen.getByTestId("pr-reason"), "กระดาษหมด");
     const date = addDays(10);
-    await userEvent.type(screen.getByTestId("pr-needed-date"), date);
+    await pickDate("pr-needed-date", date);
     await userEvent.click(screen.getByTestId("pr-submit"));
 
     const summary = await screen.findByTestId("pr-summary");
@@ -73,17 +75,17 @@ describe("PurchaseRequestFormScreen (S-05)", () => {
     expect(summary).toHaveTextContent(" 25"); // B.E. year shown (25xx)
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
 
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/purchase-requests/mine"));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ materialId: 3, quantity: 20, reason: "กระดาษหมด", neededDate: date });
   });
 
   it("not-in-system material: needs a name (BR-10) and sends materialName/spec/unit", async () => {
     const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest({ materialId: null }) } });
-    renderWithProviders(<PurchaseRequestFormScreen />, { user: requester });
+    renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
     await userEvent.click(screen.getByTestId("mode-new"));
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้สอน");
-    await userEvent.type(screen.getByTestId("pr-needed-date"), addDays(30));
+    await pickDate("pr-needed-date", addDays(30));
     await userEvent.click(screen.getByTestId("pr-submit"));
     expect(screen.getByTestId("error-pr-material-name")).toBeInTheDocument();
 
@@ -97,17 +99,39 @@ describe("PurchaseRequestFormScreen (S-05)", () => {
     expect(calls.find((c) => c.method === "POST")!.body).not.toHaveProperty("materialId");
   });
 
-  it("does not allow a past needed date (min attribute + validation)", async () => {
-    renderWithProviders(<PurchaseRequestFormScreen />, { user: requester });
+  it("uses a button and blocks past dates in the calendar", async () => {
+    renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
     const date = screen.getByTestId("pr-needed-date");
-    expect(date).toHaveAttribute("min", todayBangkok());
-    await userEvent.click(screen.getByTestId("mode-new"));
-    await userEvent.type(screen.getByTestId("pr-material-name"), "ของ");
-    await userEvent.type(screen.getByTestId("pr-reason"), "เหตุผล");
-    await userEvent.type(date, addDays(-3));
+    expect(date.tagName).toBe("BUTTON");
+    await userEvent.click(date);
+    const picker = await screen.findByRole("dialog", { name: "ปฏิทินเลือกวันที่" });
+    expect(within(picker).getByRole("button", { name: "เดือนก่อนหน้า" })).toBeDisabled();
+    for (const day of picker.querySelectorAll<HTMLButtonElement>("button[data-date]")) {
+      if (day.dataset.date! < todayBangkok()) expect(day).toBeDisabled();
+    }
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
+  });
+
+  it("sends multiple materials together using one reason and needed date", async () => {
+    const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
+    renderWithProviders(<PurchaseRequestDialog initialMaterial={paper} onClose={() => {}} />, { user: requester });
+    await userEvent.click(screen.getByRole("button", { name: "เพิ่มวัสดุในคำขอ" }));
+    await userEvent.click(screen.getByTestId("mode-new-1"));
+    await userEvent.type(screen.getByTestId("pr-material-name-1"), "กล่องเก็บเอกสาร");
+    await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
+    const date = addDays(7);
+    await pickDate("pr-needed-date", date);
     await userEvent.click(screen.getByTestId("pr-submit"));
-    expect(screen.getByTestId("error-pr-needed-date")).toHaveTextContent("ต้องไม่เป็นวันที่ผ่านมาแล้ว");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("pr-summary")).toHaveTextContent("กล่องเก็บเอกสาร");
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+      materialId: 3,
+      quantity: 1,
+      reason: "ใช้จัดเอกสาร",
+      neededDate: date,
+      additionalItems: [{ materialName: "กล่องเก็บเอกสาร", spec: null, unit: null, quantity: 1 }],
+    }));
   });
 
   it("400 from the server maps details back to fields", async () => {
@@ -117,19 +141,50 @@ describe("PurchaseRequestFormScreen (S-05)", () => {
         body: { error: { code: "VALIDATION_ERROR", message: "ข้อมูลไม่ถูกต้อง", details: [{ field: "reason", message: "กรุณาระบุเหตุผล (เซิร์ฟเวอร์)" }] } },
       },
     });
-    renderWithProviders(<PurchaseRequestFormScreen />, { user: requester });
+    renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
     await userEvent.click(screen.getByTestId("mode-new"));
     await userEvent.type(screen.getByTestId("pr-material-name"), "ของ");
     await userEvent.type(screen.getByTestId("pr-reason"), "x");
-    await userEvent.type(screen.getByTestId("pr-needed-date"), addDays(5));
+    await pickDate("pr-needed-date", addDays(5));
     await userEvent.click(screen.getByTestId("pr-submit"));
     await userEvent.click(await screen.findByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("error-pr-reason")).toHaveTextContent("เซิร์ฟเวอร์");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
   });
 });
 
 describe("MyPurchaseRequestsScreen (S-06)", () => {
+  it("opens a grouped requester row and displays each material in its detail", async () => {
+    const request = purchaseRequest({
+      items: [
+        { materialId: 3, materialName: paper.name, spec: null, unit: paper.unit, quantity: 20 },
+        { materialId: null, materialName: "กล่องเก็บเอกสาร", spec: null, unit: "ใบ", quantity: 4 },
+      ],
+    });
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /purchase-requests/mine": { body: { items: [request], total: 1, page: 1, pageSize: 20 } },
+      "GET /purchase-requests/2": { body: request },
+    });
+    const { rerender } = renderWithProviders(<MyPurchaseRequestsScreen />, { user: requester });
+    const row = await screen.findByTestId("purchase-row");
+    expect(row).toHaveTextContent("และอีก 1 รายการ");
+    await userEvent.click(row);
+    expect(router.push).toHaveBeenCalledWith("/purchase-requests/2");
+    navState.params = { id: "2" };
+    navState.pathname = "/purchase-requests/2";
+    rerender(<AppShell><MyPurchaseRequestDetailScreen /></AppShell>);
+    expect(await screen.findByText("กล่องเก็บเอกสาร")).toBeInTheDocument();
+    expect(screen.getAllByTestId("pr-material")).toHaveLength(2);
+    expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
+    const back = screen.getByRole("link", { name: "กลับไปรายการ" });
+    expect(back).toHaveAttribute("href", "/requisitions/status?tab=purchases");
+    expect(back.textContent).toBe("");
+    expect(screen.getByRole("heading", { name: "เลขที่คำขอ PR-0002" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "สถานะคำขอจัดซื้อ" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
+  });
+
   it("shows status badges: PENDING yellow, DONE green with completion date", async () => {
     mockFetch({
       "GET /purchase-requests/mine": {
@@ -144,11 +199,11 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     });
     renderWithProviders(<MyPurchaseRequestsScreen />, { user: requester });
     const rows = await screen.findAllByTestId("purchase-row");
-    expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("รอดำเนินการ");
-    expect(within(rows[0]).getByText("มีในระบบ")).toBeInTheDocument();
+    expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("ยังไม่ได้ดำเนินการ");
+    expect(rows[0]).toHaveTextContent(`${purchaseRequest().materialName} (มีในระบบ)`);
     expect(within(rows[1]).getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
     expect(rows[1]).toHaveTextContent("เสร็จเมื่อ 25 พ.ย. 2569");
-    expect(within(rows[1]).getByText("ไม่มีในระบบ")).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent("ปากกาไวท์บอร์ด สีดำ (ไม่มีในระบบ)");
     expect(rows[0]).toHaveTextContent("15 ธ.ค. 2569");
   });
 
@@ -160,14 +215,35 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
 });
 
 describe("Officer purchase requests (S-08)", () => {
-  it("list defaults to the pending tab and passes status to the API", async () => {
-    const { calls } = mockFetch({ "GET /purchase-requests": { body: { items: [purchaseRequest()], total: 1, page: 1, pageSize: 20 } } });
+  it("shows all tabs and loads only supported statuses from the API", async () => {
+    const pending = purchaseRequest();
+    const done = purchaseRequest({ id: 3, status: "DONE", materialName: "ปากกาดำ" });
+    const { calls } = mockFetch({
+      "GET /purchase-requests": ({ url }) => {
+        const query = url.searchParams;
+        const status = query.get("status");
+        const items = status === "PENDING" ? [pending] : status === "DONE" ? [done] : [pending, done];
+        return { body: { items, total: items.length, page: 1, pageSize: Number(query.get("pageSize")) } };
+      },
+    });
     renderWithProviders(<OfficerPurchaseRequestsScreen />, { user: officer });
     await screen.findByTestId("purchase-row");
-    expect(new URLSearchParams(calls[0].search).get("status")).toBe("PENDING");
+    expect(screen.getByRole("tab", { name: "ยังไม่ได้ดำเนินการ", selected: true })).toBeInTheDocument();
+    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("2");
+
+    await userEvent.click(screen.getByRole("tab", { name: "กำลังดำเนินการ" }));
+    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "ยกเลิก" }));
+    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "ดำเนินการเสร็จสิ้น" }));
+    expect(await screen.findByText("ปากกาดำ")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("tab-ALL"));
-    await waitFor(() => expect(calls.length).toBe(2));
-    expect(new URLSearchParams(calls[1].search).has("status")).toBe(false);
+    expect(await screen.findAllByTestId("purchase-row")).toHaveLength(2);
+    const listStatuses = calls.map(({ search }) => new URLSearchParams(search))
+      .filter((query) => query.get("pageSize") === "20")
+      .map((query) => query.get("status"));
+    expect(listStatuses).toEqual(["PENDING", "DONE", null]);
   });
 
   it("clicking a row opens the officer detail", async () => {

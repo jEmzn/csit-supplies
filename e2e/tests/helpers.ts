@@ -42,16 +42,36 @@ export async function findMaterial(page: Page, code: string, search: string) {
 
 export async function addToCart(page: Page, code: string, search: string, qty: number) {
   const c = await findMaterial(page, code, search);
-  await c.getByTestId('qty-input').fill(String(qty));
   await c.getByTestId('add-to-cart').click();
-  await expect(page.locator(`[data-testid="cart-line"][data-material-id="${MATERIAL_ID[code]}"]`).first()).toBeAttached();
+  await c.getByTestId('qty-input').fill(String(qty));
+  await expect(page.getByTestId(`cart-qty-${MATERIAL_ID[code]}`)).toHaveText(new RegExp(`^${qty}\\s`));
 }
 
-export async function chooseRoom(page: Page, roomLabel = 'SC2-201') {
+export async function chooseRoom(page: Page, roomLabel = 'SC2-201', otherLocation?: string) {
   await page.getByTestId('type-room').click();
-  const select = page.getByTestId('room-select');
-  const value = await select.locator('option', { hasText: roomLabel }).first().getAttribute('value');
-  await select.selectOption(value!);
+  await page.getByTestId('room-select').click();
+  await page.getByRole('option', { name: roomLabel }).click();
+  if (otherLocation) await page.getByTestId('other-location').fill(otherLocation);
+  await page.getByTestId('confirm-requisition-type').click();
+  await expect(page.getByTestId('requisition-type-dialog')).toBeHidden();
+}
+
+export async function pickSelectOption(page: Page, id: string, value: string) {
+  await page.getByTestId(id).click();
+  await page.getByRole('listbox').locator(`[data-option-value="${value}"]`).click();
+}
+
+export async function pickCalendarDate(page: Page, id: string, date: string) {
+  await page.getByTestId(id).click();
+  const calendar = page.getByRole('dialog', { name: 'ปฏิทินเลือกวันที่' });
+  const view = calendar.locator('[data-view-month]');
+  const month = date.slice(0, 7);
+  for (let index = 0; index < 24; index += 1) {
+    const current = (await view.getAttribute('data-view-month'))!;
+    if (current === month) break;
+    await calendar.getByRole('button', { name: current > month ? 'เดือนก่อนหน้า' : 'เดือนถัดไป' }).click();
+  }
+  await calendar.locator(`button[data-date="${date}"]`).click();
 }
 
 export async function confirmModal(page: Page) {

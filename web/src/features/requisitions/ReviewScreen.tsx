@@ -1,6 +1,9 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,10 +13,11 @@ import { useDraft } from "@/providers/DraftProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { buildCreateRequisitionBody, OTHER_LOCATION, parseQty, validateRequisitionDraft } from "@/lib/cart";
 import { requisitionTypeLabel } from "@/lib/labels";
-import { Button, LinkButton } from "@/components/ui/Button";
-import { CardSection, DetailList, PageHeader } from "@/components/ui/Card";
-import { TextAreaField } from "@/components/ui/Field";
-import { Alert, EmptyState } from "@/components/ui/Feedback";
+import { Button } from "@/components/ui/shadcn/button";
+import { TableViewport } from "@/components/patterns/TableViewport";
+import { CardSection, DetailList } from "@/components/patterns/PageSections";
+import { Alert } from "@/components/ui/shadcn/alert";
+import { EmptyState } from "@/components/patterns/AsyncState";
 import { cn } from "@/lib/cn";
 
 /** S-03 ตรวจทานใบเบิกก่อนส่ง */
@@ -38,7 +42,7 @@ export function ReviewScreen() {
     mutationFn: () => api.createRequisition(buildCreateRequisitionBody(header, lines)),
     onSuccess: (req) => {
       draft.clear();
-      toast.success(`ส่งใบเบิก ${req.number} เรียบร้อย`);
+      toast.success(REQUISITIONS_TEXT.submissionSuccess(req.number));
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
       router.push(`/requisitions/${req.id}`);
@@ -67,50 +71,59 @@ export function ReviewScreen() {
     },
   });
 
+  const reviewHeading = (
+    <header className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <Button asChild variant="outline" size="icon">
+        <Link href="/requisitions/new" aria-label={REQUISITIONS_TEXT.returnToMaterials} title={REQUISITIONS_TEXT.returnToMaterials} data-testid="review-edit">
+          <ArrowLeft aria-hidden="true" />
+        </Link>
+      </Button>
+      <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">{REQUISITIONS_TEXT.reviewTitle}</h1>
+    </header>
+  );
+
   if (lines.length === 0) {
     return (
-      <>
-        <PageHeader title="ตรวจทานใบเบิก" />
+      <div className="flex flex-col gap-3 sm:gap-4">
+        {reviewHeading}
         <EmptyState
-          title="ยังไม่มีรายการในใบเบิก"
-          description="กลับไปเลือกวัสดุก่อนส่งใบเบิก"
-          action={<LinkButton href="/requisitions/new">กลับไปเลือกวัสดุ</LinkButton>}
+          title={REQUISITIONS_TEXT.emptyReview}
+          description={REQUISITIONS_TEXT.emptyReviewDetails}
           testId="review-empty"
         />
-      </>
+      </div>
     );
   }
 
-  const roomName = typeof header.room === "number" ? rooms.data?.find((r) => r.id === header.room)?.name ?? `ห้อง #${header.room}` : null;
-  const locationLabel = header.type === "OFFICIAL" ? "งานราชการที่จะใช้" : header.room === OTHER_LOCATION ? "สถานที่อื่น (กิจกรรม)" : "ห้องที่ใช้งาน";
+  const roomName = typeof header.room === "number" ? rooms.data?.find((r) => r.id === header.room)?.name ?? COMMON_TEXT.roomFallback(header.room) : null;
+  const locationLabel = header.type === "OFFICIAL" ? REQUISITIONS_TEXT.officialTask : header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.otherActivityLocation : REQUISITIONS_TEXT.roomToUse;
   const locationValue =
     header.type === "OFFICIAL" ? header.officialTask : header.room === OTHER_LOCATION ? header.otherLocation : roomName;
 
   const blockedByConflict = lines.some((l) => conflicts[l.materialId] !== undefined && l.qty > conflicts[l.materialId]);
 
   return (
-    <div>
-      <PageHeader title="ตรวจทานใบเบิก" subtitle="ตรวจสอบรายการให้ถูกต้องก่อนกดส่ง" />
+    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 md:min-h-0">
+      {reviewHeading}
 
-      <div className="flex flex-col gap-5">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 md:min-h-0">
         {hasLocalErrors && (
-          <Alert tone="error" testId="review-local-errors">
-            ข้อมูลใบเบิกยังไม่ครบ:{" "}
-            {Object.values(headerErrors).join(" · ")}{" "}
+          <Alert variant="destructive" data-testid="review-local-errors">
+            {REQUISITIONS_TEXT.incompleteDraft(Object.values(headerErrors).join(COMMON_TEXT.middleDot))}{" "}
             <Link href="/requisitions/new" className="font-semibold underline">
-              กลับไปแก้ไข
+              {REQUISITIONS_TEXT.returnToEdit}
             </Link>
           </Alert>
         )}
 
         {conflictMessage && (
-          <Alert tone="error" testId="review-conflict">
-            {conflictMessage} ปรับจำนวนหรือลบรายการที่ไฮไลต์ แล้วกดส่งอีกครั้ง
+          <Alert variant="destructive" data-testid="review-conflict">
+            {conflictMessage}{REQUISITIONS_TEXT.conflictInstructions}
           </Alert>
         )}
 
         {serverErrors.length > 0 && (
-          <Alert tone="error" testId="review-errors">
+          <Alert variant="destructive" data-testid="review-errors">
             <ul className="list-inside list-disc">
               {serverErrors.map((m) => (
                 <li key={m}>{m}</li>
@@ -119,104 +132,94 @@ export function ReviewScreen() {
           </Alert>
         )}
 
-        <CardSection title="รายละเอียดการเบิก">
+        <CardSection title={REQUISITIONS_TEXT.requisitionDetails} className="p-3 sm:p-4">
           <DetailList
+            className="grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:wrap-break-word"
             items={[
-              { label: "ประเภทการเบิก", value: requisitionTypeLabel(header.type), testId: "review-type" },
+              { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(header.type), testId: "review-type" },
               { label: locationLabel, value: locationValue || "-", testId: "review-location" },
             ]}
           />
-          <div className="mt-4">
-            <TextAreaField
-              label="วัตถุประสงค์ (ไม่บังคับ)"
-              maxLength={500}
-              placeholder="เช่น ใช้ในวิชา Software Engineering"
-              value={header.purpose}
-              onChange={(e) => draft.setHeader({ purpose: e.target.value })}
-              data-testid="review-purpose"
-              id="review-purpose"
-            />
-          </div>
         </CardSection>
 
-        <CardSection title={`รายการวัสดุ (${lines.length} รายการ)`}>
-          <table className="rtable" data-testid="review-table">
-            <thead>
-              <tr>
-                <th>รหัส</th>
-                <th>วัสดุ</th>
-                <th className="num">จำนวนที่ขอเบิก</th>
-                <th>หน่วย</th>
-                <th>สถานะ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l) => {
-                const latest = conflicts[l.materialId];
-                const isConflict = latest !== undefined && l.qty > latest;
-                return (
-                  <tr key={l.materialId} data-testid="review-row" data-material-id={l.materialId} data-conflict={isConflict ? "true" : "false"} className={cn(isConflict && "!border-danger-600 bg-danger-50")}>
-                    <td data-label="รหัส">{l.code}</td>
-                    <td data-label="วัสดุ">
-                      <span className="font-semibold">{l.name}</span>
-                      {l.model && <span className="block text-sm text-muted">{l.model}</span>}
-                    </td>
-                    <td className="num" data-label="จำนวนที่ขอเบิก">
-                      {isConflict ? (
-                        <input
-                          type="number"
-                          min={0}
-                          step={1}
-                          defaultValue={l.qty}
-                          aria-label={`ปรับจำนวน ${l.name}`}
-                          data-testid={`review-qty-${l.materialId}`}
-                          className="min-h-10 w-20 rounded-md border border-danger-600 bg-surface px-2 text-center"
-                          onChange={(e) => {
-                            const n = parseQty(e.target.value);
-                            if (n !== null) {
-                              const r = draft.setQty(l.materialId, n, Math.max(latest, 0));
-                              if (r.ok) setConflicts((c) => ({ ...c }));
-                            }
-                          }}
-                        />
-                      ) : (
-                        l.qty
-                      )}
-                    </td>
-                    <td data-label="หน่วย">{l.unit}</td>
-                    <td data-label="สถานะ">
-                      {latest !== undefined ? (
-                        <div className="flex flex-col items-end gap-1 sm:items-start">
-                          <span className={cn("text-sm font-semibold", isConflict ? "text-danger-700" : "text-success-700")} data-testid="conflict-note">
-                            {isConflict ? `เบิกได้ล่าสุด ${latest} ${l.unit}` : "ปรับจำนวนแล้ว"}
-                          </span>
-                          <Button variant="ghost" size="sm" onClick={() => draft.remove(l.materialId)} data-testid={`review-remove-${l.materialId}`}>
-                            ลบรายการ
-                          </Button>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted">-</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <CardSection title={REQUISITIONS_TEXT.materialListWithCount(lines.length)} className="flex min-w-0 flex-col gap-0 p-3 sm:p-4 md:min-h-0 md:flex-1">
+          <TableViewport label={REQUISITIONS_TEXT.requestedMaterials} className="overscroll-auto max-md:min-h-0 max-md:flex-none max-md:overflow-visible md:max-h-[65dvh]">
+            <table className="rtable" data-testid="review-table">
+              <thead>
+                <tr>
+                  <th>{COMMON_TEXT.code}</th>
+                  <th>{COMMON_TEXT.material}</th>
+                  <th className="num">{REQUISITIONS_TEXT.requestedQuantity}</th>
+                  <th>{COMMON_TEXT.unit}</th>
+                  <th>{COMMON_TEXT.status}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => {
+                  const latest = conflicts[l.materialId];
+                  const isConflict = latest !== undefined && l.qty > latest;
+                  return (
+                    <tr key={l.materialId} data-testid="review-row" data-material-id={l.materialId} data-conflict={isConflict ? "true" : "false"} className={cn(isConflict && "!border-danger-600 bg-danger-50")}>
+                      <td data-label={COMMON_TEXT.code}>{l.code}</td>
+                      <td data-label={COMMON_TEXT.material}>
+                        <span className="font-semibold">{l.name}</span>
+                        {l.model && <span className="block text-sm text-muted">{l.model}</span>}
+                      </td>
+                      <td className="num" data-label={REQUISITIONS_TEXT.requestedQuantity}>
+                        {isConflict ? (
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            defaultValue={l.qty}
+                            aria-label={REQUISITIONS_TEXT.adjustQuantity(l.name)}
+                            data-testid={`review-qty-${l.materialId}`}
+                            className="min-h-10 w-20 rounded-md border border-danger-600 bg-surface px-2 text-center"
+                            onChange={(e) => {
+                              const n = parseQty(e.target.value);
+                              if (n !== null) {
+                                const r = draft.setQty(l.materialId, n, Math.max(latest, 0));
+                                if (r.ok) setConflicts((c) => ({ ...c }));
+                              }
+                            }}
+                          />
+                        ) : (
+                          l.qty
+                        )}
+                      </td>
+                      <td data-label={COMMON_TEXT.unit}>{l.unit}</td>
+                      <td data-label={COMMON_TEXT.status} className={cn(latest === undefined && "max-md:hidden")}>
+                        {latest !== undefined ? (
+                          <div className="flex flex-col items-end gap-1 sm:items-start">
+                            <span className={cn("text-sm font-semibold", isConflict ? "text-danger-700" : "text-success-700")} data-testid="conflict-note">
+                              {isConflict ? REQUISITIONS_TEXT.latestAvailable(latest, l.unit) : REQUISITIONS_TEXT.quantityAdjusted}
+                            </span>
+                            <Button variant="ghost" size="sm" onClick={() => draft.remove(l.materialId)} data-testid={`review-remove-${l.materialId}`}>
+                              {REQUISITIONS_TEXT.removeLine}
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-sm text-muted">{COMMON_TEXT.unavailable}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableViewport>
         </CardSection>
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <LinkButton href="/requisitions/new" variant="secondary" data-testid="review-edit">
-            แก้ไข
-          </LinkButton>
+        <div className="flex shrink-0 justify-end">
           <Button
             variant="accent"
+            className="w-full md:w-auto"
             onClick={() => submit.mutate()}
             loading={submit.isPending}
             disabled={hasLocalErrors || blockedByConflict}
             data-testid="review-submit"
           >
-            ยืนยันส่งใบเบิก
+            {REQUISITIONS_TEXT.confirmSubmit}
           </Button>
         </div>
       </div>

@@ -1,0 +1,12 @@
+export const VALIDATION_TEXT = {
+  selectMaterialFromList: "กรุณาเลือกวัสดุจากรายการ",
+  materialNameRequired: "กรุณากรอกชื่อวัสดุที่ต้องการ",
+  reasonRequired: "กรุณาระบุเหตุผล",
+  neededDateRequired: "กรุณาระบุวันที่ต้องการรับ",
+  neededDateInPast: "วันที่ต้องการรับต้องไม่เป็นวันที่ผ่านมาแล้ว",
+  materialRequired: "กรุณาเลือกวัสดุ",
+  receivedDateRequired: "กรุณาระบุวันที่รับเข้า",
+  receivedDateInFuture: "วันที่รับเข้าต้องไม่เป็นวันในอนาคต",
+  nonNegativeQuantityRequired: "กรอกจำนวนเต็มตั้งแต่ 0",
+  issuedQuantityTooHigh: (requestedQty: number) => `ไม่เกินจำนวนที่ขอ (${requestedQty})`,
+} as const;

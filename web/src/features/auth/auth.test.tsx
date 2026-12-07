@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LoginScreen } from "./LoginScreen";
 import { AuthProvider } from "@/providers/AuthProvider";
-import { AuthGate } from "@/components/AuthGate";
-import { AppShell } from "@/components/AppShell";
+import { AuthGate } from "./AuthGate";
+import { AppShell } from "@/components/layout/AppShell";
+import { RequesterStatusScreen } from "@/features/status/RequesterStatusScreen";
 import { ToastProvider } from "@/providers/ToastProvider";
 import { getToken, setToken } from "@/api/client";
 import { makeClient, mockFetch, renderWithProviders } from "@/test/utils";
@@ -165,21 +166,24 @@ describe("AuthProvider + AuthGate (route guard)", () => {
 
 describe("AppShell menu by role (FR-03)", () => {
   it("requester menu", async () => {
-    mockFetch({ "GET /notifications": { body: { items: [], unreadCount: 0 } } });
-    navState.pathname = "/requisitions/new";
-    renderWithProviders(<AppShell>content</AppShell>, { user: requester });
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/mine": { body: { items: [], total: 0, page: 1, pageSize: 20 } },
+    });
+    navState.pathname = "/requisitions/status";
+    renderWithProviders(<AppShell><RequesterStatusScreen /></AppShell>, { user: requester });
     const nav = screen.getByTestId("main-nav");
     expect(nav).toHaveTextContent("เบิกวัสดุ");
-    expect(nav).toHaveTextContent("ใบเบิกของฉัน");
-    expect(nav).toHaveTextContent("แจ้งจัดซื้อเพิ่ม");
-    expect(nav).toHaveTextContent("คำขอจัดซื้อของฉัน");
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "รายการ"]);
     expect(nav).not.toHaveTextContent("รายงานรายเดือน");
+    expect(screen.queryByTestId("officer-sidebar")).not.toBeInTheDocument();
     expect(screen.getByTestId("user-name")).toHaveTextContent("อ.สมชาย ใจดี");
-    expect(screen.getByTestId("nav-new-requisition")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${requester.name} ผู้เบิก`);
+    expect(screen.getByTestId("nav-item-status")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("notification-bell")).toBeInTheDocument();
   });
 
-  it("officer menu with the pending-requisition count", async () => {
+  it("officer sidebar with the active route and pending-requisition count", async () => {
     mockFetch({
       "GET /notifications": { body: { items: [], unreadCount: 0 } },
       "GET /requisitions": { body: { items: [], total: 3, page: 1, pageSize: 1 } },
@@ -187,24 +191,36 @@ describe("AppShell menu by role (FR-03)", () => {
     navState.pathname = "/officer/requisitions";
     renderWithProviders(<AppShell>content</AppShell>, { user: officer });
     const nav = screen.getByTestId("main-nav");
+    expect(screen.getByTestId("officer-sidebar")).toContainElement(nav);
+    expect(within(nav).getAllByRole("link")[0]).toHaveTextContent("รายงานรายเดือน");
     expect(nav).toHaveTextContent("ใบเบิกวัสดุ");
-    expect(nav).toHaveTextContent("ยอดคงเหลือ / รับเข้า");
+    expect(nav).toHaveTextContent("คลังวัสดุ");
     expect(nav).toHaveTextContent("รายงานรายเดือน");
     expect(nav).not.toHaveTextContent("แจ้งจัดซื้อเพิ่ม");
+    expect(screen.getByTestId("nav-officer-requisitions")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${officer.name} เจ้าหน้าที่พัสดุ`);
     expect(await screen.findByTestId("pending-count")).toHaveTextContent("3");
   });
 
-  it("logout button calls logout; mobile menu toggles", async () => {
+  it("confirms logout from the account menu without putting requester links in the mobile menu", async () => {
     mockFetch({ "GET /notifications": { body: { items: [], unreadCount: 0 } } });
     const { auth } = renderWithProviders(<AppShell>content</AppShell>, { user: requester });
+    await userEvent.click(screen.getByTestId("user-menu-toggle"));
+    expect(await screen.findByTestId("user-info")).toHaveTextContent(requester.name);
+    expect(within(screen.getByTestId("user-info")).getByText("ผู้เบิก")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("logout"));
-    expect(auth.logout).toHaveBeenCalledTimes(1);
+    expect(auth.logout).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByTestId("confirm-modal-cancel"));
+    expect(auth.logout).not.toHaveBeenCalled();
 
-    expect(screen.queryByTestId("mobile-nav")).toBeNull();
     await userEvent.click(screen.getByTestId("menu-toggle"));
-    expect(screen.getByTestId("mobile-nav")).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("logout-mobile"));
-    expect(auth.logout).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("mobile-nav")).not.toBeInTheDocument();
+    const mobileUser = screen.getByTestId("mobile-user-info");
+    expect(mobileUser).toHaveTextContent(requester.name);
+    expect(within(mobileUser).getByText("ผู้เบิก")).toBeInTheDocument();
+    await userEvent.click(within(mobileUser).getByRole("button", { name: "ออกจากระบบ" }));
+    await userEvent.click(await screen.findByTestId("confirm-modal-confirm"));
+    expect(auth.logout).toHaveBeenCalledTimes(1);
   });
 
   it("logout through the real provider clears token and goes to /login", async () => {
@@ -223,7 +239,9 @@ describe("AppShell menu by role (FR-03)", () => {
         </ToastProvider>
       </QueryClientProvider>,
     );
+    await userEvent.click(await screen.findByTestId("user-menu-toggle"));
     await userEvent.click(await screen.findByTestId("logout"));
+    await userEvent.click(await screen.findByTestId("confirm-modal-confirm"));
     expect(getToken()).toBeNull();
     expect(router.replace).toHaveBeenCalledWith("/login");
   });

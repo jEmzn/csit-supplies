@@ -1,3 +1,4 @@
+import { FEEDBACK_TEXT } from "@/constants/feedback";
 import type { FieldError, InsufficientItem } from "./types";
 
 export const TOKEN_KEY = "csit_token";
@@ -63,8 +64,8 @@ export class ApiError extends Error {
   }
 }
 
-export const NETWORK_ERROR_MESSAGE = "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่";
-export const GENERIC_ERROR_MESSAGE = "เกิดข้อผิดพลาด กรุณาลองใหม่";
+export const NETWORK_ERROR_MESSAGE = FEEDBACK_TEXT.networkError;
+export const GENERIC_ERROR_MESSAGE = FEEDBACK_TEXT.genericError;
 
 /** Message that is safe to show to a user for any thrown value. */
 export function errorMessage(e: unknown): string {
@@ -154,7 +155,7 @@ export function parseErrorPayload(status: number, payload: unknown): ApiError {
     return new ApiError({
       status,
       code: e.code ?? "UNKNOWN",
-      message: e.message || (status >= 500 ? GENERIC_ERROR_MESSAGE : "ไม่สามารถดำเนินการได้"),
+      message: e.message || (status >= 500 ? GENERIC_ERROR_MESSAGE : FEEDBACK_TEXT.operationFailed),
       details: Array.isArray(e.details) ? e.details : [],
       items: Array.isArray(e.items) ? e.items : [],
     });
@@ -162,6 +163,6 @@ export function parseErrorPayload(status: number, payload: unknown): ApiError {
   return new ApiError({
     status,
     code: status >= 500 ? "INTERNAL_ERROR" : "UNKNOWN",
-    message: status >= 500 ? GENERIC_ERROR_MESSAGE : "ไม่สามารถดำเนินการได้",
+    message: status >= 500 ? GENERIC_ERROR_MESSAGE : FEEDBACK_TEXT.operationFailed,
   });
 }

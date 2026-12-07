@@ -1,97 +1,108 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { REPORTS_TEXT } from "@/constants/reports";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { MonthlyReport } from "@/api/types";
 import { formatThaiDate, formatThaiMonthYear } from "@/lib/date";
-import { CardSection } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/Feedback";
+import { EmptyState } from "@/components/patterns/AsyncState";
 
-export const NO_REQUISITIONS_MESSAGE = "ไม่พบรายการเบิกในเดือนที่เลือก";
+export const NO_REQUISITIONS_MESSAGE = REPORTS_TEXT.noMonthlyRequisitions;
 
-/** Presentational part of S-09: summary table + requisition list (or empty state). */
-export function MonthlyReportView({ report }: { report: MonthlyReport }) {
-  const title = formatThaiMonthYear(report.year, report.month);
-  return (
-    <div className="flex flex-col gap-5">
-      <CardSection title={`สรุปยอดวัสดุ ${title}`}>
-        <table className="rtable" data-testid="report-summary">
-          <thead>
-            <tr>
-              <th>รหัส</th>
-              <th>ชื่อวัสดุ</th>
-              <th>หน่วย</th>
-              <th className="num">ยอดยกมา</th>
-              <th className="num">รับเข้า</th>
-              <th className="num">จ่าย</th>
-              <th className="num">คงเหลือปลายเดือน</th>
+export type ReportMode = "summary" | "requisitions";
+
+export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mode: ReportMode }) {
+  const router = useRouter();
+  const period = formatThaiMonthYear(report.year, report.month);
+
+  if (mode === "summary") {
+    return (
+      <table className="rtable" data-testid="report-summary">
+        <caption className="sr-only">{REPORTS_TEXT.monthlySummary(period)}</caption>
+        <thead>
+          <tr>
+            <th>{COMMON_TEXT.code}</th>
+            <th>{COMMON_TEXT.materialName}</th>
+            <th>{COMMON_TEXT.unit}</th>
+            <th className="num">{REPORTS_TEXT.openingBalance}</th>
+            <th className="num">{COMMON_TEXT.receive}</th>
+            <th className="num">{REPORTS_TEXT.issued}</th>
+            <th className="num">{COMMON_TEXT.balance}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.summary.map((s) => (
+            <tr key={s.materialId} data-testid="summary-row" data-code={s.materialCode}>
+              <td data-label={COMMON_TEXT.code}>{s.materialCode}</td>
+              <td data-label={COMMON_TEXT.materialName} className="font-semibold">
+                {s.materialName}
+              </td>
+              <td data-label={COMMON_TEXT.unit}>{s.unit}</td>
+              <td className="num" data-label={REPORTS_TEXT.openingBalance} data-testid="carried-over">
+                {s.carriedOver}
+              </td>
+              <td className="num" data-label={COMMON_TEXT.receive} data-testid="received">
+                {s.received}
+              </td>
+              <td className="num" data-label={REPORTS_TEXT.issued} data-testid="issued">
+                {s.issued}
+              </td>
+              <td className="num font-bold" data-label={COMMON_TEXT.balance} data-testid="closing">
+                {s.closing}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {report.summary.map((s) => (
-              <tr key={s.materialId} data-testid="summary-row" data-code={s.materialCode}>
-                <td data-label="รหัส">{s.materialCode}</td>
-                <td data-label="ชื่อวัสดุ" className="font-semibold">
-                  {s.materialName}
-                </td>
-                <td data-label="หน่วย">{s.unit}</td>
-                <td className="num" data-label="ยอดยกมา" data-testid="carried-over">
-                  {s.carriedOver}
-                </td>
-                <td className="num" data-label="รับเข้า" data-testid="received">
-                  {s.received}
-                </td>
-                <td className="num" data-label="จ่าย" data-testid="issued">
-                  {s.issued}
-                </td>
-                <td className="num font-bold" data-label="คงเหลือปลายเดือน" data-testid="closing">
-                  {s.closing}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </CardSection>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
 
-      <CardSection title={`รายการเบิกของเดือน ${title}`}>
-        {report.requisitions.length === 0 ? (
-          <EmptyState title={NO_REQUISITIONS_MESSAGE} testId="report-empty" />
-        ) : (
-          <table className="rtable" data-testid="report-requisitions">
-            <thead>
-              <tr>
-                <th>วันที่จ่าย</th>
-                <th>เลขที่ใบเบิก</th>
-                <th>ผู้เบิก</th>
-                <th>สถานที่</th>
-                <th>รายการวัสดุ (จำนวนที่จ่าย)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.requisitions.map((r) => (
-                <tr key={r.requisitionId} data-testid="report-requisition-row" data-number={r.number}>
-                  <td data-label="วันที่จ่าย">{formatThaiDate(r.issuedAt)}</td>
-                  <td data-label="เลขที่ใบเบิก">
-                    <Link href={`/officer/requisitions/${r.requisitionId}`} className="font-semibold text-primary-700 underline-offset-2 hover:underline" data-testid="report-requisition-link">
-                      {r.number}
-                    </Link>
-                  </td>
-                  <td data-label="ผู้เบิก">{r.requester.name}</td>
-                  <td data-label="สถานที่">{r.location}</td>
-                  <td data-label="รายการวัสดุ">
-                    <ul className="text-left">
-                      {r.items.map((it, i) => (
-                        <li key={i}>
-                          {it.materialName} <span className="font-semibold">{it.issuedQty}</span> {it.unit}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </CardSection>
-    </div>
+  if (report.requisitions.length === 0) {
+    return <EmptyState title={NO_REQUISITIONS_MESSAGE} testId="report-empty" />;
+  }
+
+  return (
+    <table className="rtable" data-testid="report-requisitions">
+      <caption className="sr-only">{REPORTS_TEXT.monthlyRequisitions(period)}</caption>
+      <thead>
+        <tr>
+          <th>{REPORTS_TEXT.issuedOn}</th>
+          <th>{COMMON_TEXT.requisitionNumber}</th>
+          <th>{COMMON_TEXT.requester}</th>
+          <th>{COMMON_TEXT.location}</th>
+          <th>{REPORTS_TEXT.issuedItems}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {report.requisitions.map((r) => (
+          <tr
+            key={r.requisitionId}
+            data-testid="report-requisition-row"
+            data-number={r.number}
+            onClick={() => router.push(`/officer/requisitions/${r.requisitionId}`)}
+            className="cursor-pointer hover:bg-primary-50 focus-within:bg-primary-50"
+          >
+            <td data-label={REPORTS_TEXT.issuedOn}>{formatThaiDate(r.issuedAt)}</td>
+            <td data-label={COMMON_TEXT.requisitionNumber}>
+              <Link href={`/officer/requisitions/${r.requisitionId}`} onClick={(event) => event.stopPropagation()} className="font-semibold text-primary-700 underline-offset-2 hover:underline" data-testid="report-requisition-link">
+                {r.number}
+              </Link>
+            </td>
+            <td data-label={COMMON_TEXT.requester}>{r.requester.name}</td>
+            <td data-label={COMMON_TEXT.location}>{r.location}</td>
+            <td data-label={COMMON_TEXT.materialList}>
+              <ul className="text-left">
+                {r.items.map((it, i) => (
+                  <li key={i}>
+                    {it.materialName} <span className="font-semibold">{it.issuedQty}</span> {it.unit}
+                  </li>
+                ))}
+              </ul>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

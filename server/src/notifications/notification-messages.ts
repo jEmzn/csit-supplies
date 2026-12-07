@@ -13,6 +13,9 @@ export function formatQtyLine(line: QtyLine): string {
     .join(' ');
 }
 
+const purchaseMaterials = (line: QtyLine, additionalCount: number) =>
+  `${formatQtyLine(line)}${additionalCount ? ` และอีก ${additionalCount} รายการ` : ''}`;
+
 export const NotificationMessages = {
   newRequisition: (number: string, requesterName: string, items: QtyLine[]) =>
     `ใบเบิกใหม่ ${number} จาก ${requesterName}: ${items.map(formatQtyLine).join(', ')}`,
@@ -20,7 +23,8 @@ export const NotificationMessages = {
     `${requesterName} ยกเลิกใบเบิก ${number}`,
   requisitionAcknowledged: (number: string) => `เจ้าหน้าที่พัสดุรับทราบใบเบิก ${number} แล้ว กำลังจัดเตรียมวัสดุ`,
   requisitionPrepared: (number: string) => `ใบเบิก ${number} จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้`,
-  newPurchaseRequest: (requesterName: string, line: QtyLine) =>
-    `คำขอจัดซื้อใหม่จาก ${requesterName}: ${formatQtyLine(line)}`,
-  purchaseRequestDone: (line: QtyLine) => `คำขอจัดซื้อ ${formatQtyLine(line)} ดำเนินการเสร็จสิ้นแล้ว`,
+  newPurchaseRequest: (requesterName: string, line: QtyLine, additionalCount = 0) =>
+    `คำขอจัดซื้อใหม่จาก ${requesterName}: ${purchaseMaterials(line, additionalCount)}`,
+  purchaseRequestDone: (line: QtyLine, additionalCount = 0) =>
+    `คำขอจัดซื้อ ${purchaseMaterials(line, additionalCount)} ดำเนินการเสร็จสิ้นแล้ว`,
 };

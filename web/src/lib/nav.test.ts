@@ -7,8 +7,8 @@ describe("role home pages and menus", () => {
     expect(homePathFor("OFFICER")).toBe("/officer/requisitions");
   });
   it("shows the role-specific menu (FR-03)", () => {
-    expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "ใบเบิกของฉัน", "แจ้งจัดซื้อเพิ่ม", "คำขอจัดซื้อของฉัน"]);
-    expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "ยอดคงเหลือ / รับเข้า", "รายงานรายเดือน"]);
+    expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "รายการ"]);
+    expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ"]);
   });
 });
 
@@ -25,7 +25,7 @@ describe("route guard", () => {
 
 describe("menu highlighting", () => {
   const [newReq, mine] = MENU_BY_ROLE.REQUESTER;
-  it("keeps 'เบิกวัสดุ' and 'ใบเบิกของฉัน' distinct", () => {
+  it("keeps 'เบิกวัสดุ' and 'รายการ' distinct", () => {
     expect(isMenuActive(newReq, "/requisitions/new/review")).toBe(true);
     expect(isMenuActive(mine, "/requisitions/new/review")).toBe(false);
     expect(isMenuActive(mine, "/requisitions/7")).toBe(true);
@@ -41,7 +41,7 @@ describe("notification navigation by type (01-domain.md)", () => {
     ["REQUISITION_ACKNOWLEDGED", "/requisitions/9"],
     ["REQUISITION_PREPARED", "/requisitions/9"],
     ["NEW_PURCHASE_REQUEST", "/officer/purchase-requests/9"],
-    ["PURCHASE_REQUEST_DONE", "/purchase-requests/mine"],
+    ["PURCHASE_REQUEST_DONE", "/requisitions/status?tab=purchases"],
   ] as const)("%s -> %s", (type, href) => {
     expect(notificationHref({ type, refId: 9 })).toBe(href);
   });

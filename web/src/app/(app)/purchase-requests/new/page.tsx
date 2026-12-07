@@ -1,11 +1,7 @@
-import { Suspense } from "react";
-import { PurchaseRequestFormScreen } from "@/features/purchase/PurchaseRequestFormScreen";
-import { Spinner } from "@/components/ui/Feedback";
+import { redirect } from "next/navigation";
+import { purchaseRequestFormPath } from "@/lib/nav";
 
-export default function Page() {
-  return (
-    <Suspense fallback={<Spinner />}>
-      <PurchaseRequestFormScreen />
-    </Suspense>
-  );
+export default async function Page({ searchParams }: { searchParams: Promise<{ materialId?: string | string[] }> }) {
+  const { materialId } = await searchParams;
+  redirect(purchaseRequestFormPath(typeof materialId === "string" ? materialId : undefined));
 }

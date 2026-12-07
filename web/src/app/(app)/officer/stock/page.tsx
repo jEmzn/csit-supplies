@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { StockScreen } from "@/features/stock/StockScreen";
-import { Spinner } from "@/components/ui/Feedback";
+import { LoadingState } from "@/components/patterns/AsyncState";
 
 export default function Page() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<LoadingState />}>
       <StockScreen />
     </Suspense>
   );

@@ -1,0 +1,4 @@
+{
+    "prisma.pinToPrisma6": true,
+    "js/ts.tsdk.path": "./server/node_modules/typescript/lib"
+}

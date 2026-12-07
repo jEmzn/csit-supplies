@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, PASSWORD, USERS } from './helpers';
+import { confirmModal, login, PASSWORD, USERS } from './helpers';
 
 test.describe('Auth, menu and route guard (UC-01, UC-05)', () => {
   test('requester logs in and lands on S-02 with the requester menu', async ({ page }) => {
@@ -7,6 +7,8 @@ test.describe('Auth, menu and route guard (UC-01, UC-05)', () => {
     await expect(page.getByTestId('user-name')).toContainText('สมชาย');
     await expect(page.getByTestId('nav-new-requisition')).toBeVisible();
     await expect(page.getByTestId('nav-officer-stock')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'เลือกประเภทการเบิก' })).toBeVisible();
+    await expect(page.getByTestId('material-search')).toHaveCount(0);
   });
 
   test('officer logs in and lands on the officer requisition list', async ({ page }) => {
@@ -40,7 +42,9 @@ test.describe('Auth, menu and route guard (UC-01, UC-05)', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/login/);
     await login(page, USERS.officer);
+    await page.getByTestId('user-menu-toggle').click();
     await page.getByTestId('logout').click();
+    await confirmModal(page);
     await expect(page).toHaveURL(/\/login/);
   });
 });

@@ -1,36 +1,47 @@
 import { expect, test } from '@playwright/test';
-import { confirmModal, findMaterial, futureDate, login, loginInNewContext, openNotification, USERS } from './helpers';
+import { chooseRoom, confirmModal, findMaterial, futureDate, login, loginInNewContext, openNotification, pickCalendarDate, USERS } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
 test.describe('F2 purchase request → F6 stock receipt → close request', () => {
-  test('F2: requester reports PP-001 out of stock from the card link', async ({ page }) => {
+  test('F2: requester reports PP-001 out of stock from the card button', async ({ page }) => {
     await login(page, USERS.requester1);
+    await chooseRoom(page);
     const pp001 = await findMaterial(page, 'PP-001', 'กระดาษ A4');
-    await pp001.getByTestId('purchase-link').click();
-    await expect(page).toHaveURL(/\/purchase-requests\/new\?materialId=3/);
+    await pp001.getByTestId('purchase-request-material').click();
+    await expect(page).toHaveURL(/\/requisitions\/new$/);
+    await expect(page.getByTestId('purchase-request-dialog')).toBeVisible();
     await expect(page.getByTestId('selected-material')).toContainText('กระดาษ A4');
     await page.getByTestId('pr-quantity').fill('20');
-    await page.getByTestId('pr-needed-date').fill(futureDate());
+    await pickCalendarDate(page, 'pr-needed-date', futureDate());
     await page.getByTestId('pr-reason').fill('กระดาษหมด ใช้พิมพ์เอกสารประกอบการสอน');
     await page.getByTestId('pr-submit').click();
     await confirmModal(page);
-    await expect(page).toHaveURL(/\/purchase-requests\/mine/);
+    await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
+    await expect(page).toHaveURL(/\/requisitions\/new$/);
+    await page.getByTestId('nav-item-status').click();
+    await expect(page.getByRole('tab', { name: 'ใบเบิกของฉัน' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'คำขอจัดซื้อของฉัน' }).click();
+    await expect(page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(page.getByTestId('purchase-row').first()).toHaveAttribute('data-status', 'PENDING');
   });
 
   test('F2: requester can also request a material that is not in the system', async ({ page }) => {
     await login(page, USERS.requester2);
-    await page.goto('/purchase-requests/new');
+    await chooseRoom(page);
+    await page.getByTestId('open-purchase-request').click();
     await page.getByTestId('mode-new').click();
     await page.getByTestId('pr-material-name').fill('ปากกาเลเซอร์พอยเตอร์');
     await page.getByTestId('pr-unit').fill('อัน');
     await page.getByTestId('pr-quantity').fill('2');
-    await page.getByTestId('pr-needed-date').fill(futureDate(30));
+    await pickCalendarDate(page, 'pr-needed-date', futureDate(30));
     await page.getByTestId('pr-reason').fill('ใช้นำเสนองานในห้องเรียน');
     await page.getByTestId('pr-submit').click();
     await confirmModal(page);
-    await expect(page).toHaveURL(/\/purchase-requests\/mine/);
+    await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
+    await page.getByTestId('nav-item-status').click();
+    await page.getByRole('tab', { name: 'คำขอจัดซื้อของฉัน' }).click();
+    await expect(page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(page.getByTestId('purchase-table')).toContainText('ปากกาเลเซอร์พอยเตอร์');
   });
 
@@ -58,8 +69,9 @@ test.describe('F2 purchase request → F6 stock receipt → close request', () =
     await expect(page.getByTestId('mark-done')).toHaveCount(0);
 
     const r = await loginInNewContext(browser, USERS.requester1);
+    await chooseRoom(r.page);
     await openNotification(r.page, 'กระดาษ A4');
-    await expect(r.page).toHaveURL(/\/purchase-requests\/mine/);
+    await expect(r.page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(r.page.getByTestId('purchase-row').first()).toHaveAttribute('data-status', 'DONE');
     await r.page.goto('/requisitions/new');
     const pp001 = await findMaterial(r.page, 'PP-001', 'กระดาษ A4');

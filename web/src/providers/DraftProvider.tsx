@@ -1,5 +1,6 @@
 "use client";
 
+import { FEEDBACK_TEXT } from "@/constants/feedback";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Material } from "@/api/types";
 import {
@@ -21,7 +22,7 @@ export interface DraftState {
 }
 
 export const EMPTY_DRAFT: DraftState = {
-  header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "", purpose: "" },
+  header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" },
   lines: [],
 };
 
@@ -41,7 +42,10 @@ function load(): DraftState {
     const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DraftState;
-      if (parsed?.header && Array.isArray(parsed.lines)) return parsed;
+      if (parsed?.header && Array.isArray(parsed.lines)) {
+        const { type, room, otherLocation, officialTask } = parsed.header;
+        return { header: { type, room, otherLocation, officialTask }, lines: parsed.lines };
+      }
     }
   } catch {
     /* ignore */
@@ -104,6 +108,6 @@ export function DraftProvider({ children }: { children: ReactNode }) {
 
 export function useDraft(): DraftApi {
   const ctx = useContext(DraftContext);
-  if (!ctx) throw new Error("useDraft must be used within DraftProvider");
+  if (!ctx) throw new Error(FEEDBACK_TEXT.missingDraftProvider);
   return ctx;
 }

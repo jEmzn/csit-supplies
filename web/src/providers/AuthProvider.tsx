@@ -1,5 +1,6 @@
 "use client";
 
+import { FEEDBACK_TEXT } from "@/constants/feedback";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -90,6 +91,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) throw new Error(FEEDBACK_TEXT.missingAuthProvider);
   return ctx;
 }

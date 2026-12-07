@@ -1,3 +1,4 @@
+import { LAYOUT_TEXT } from "@/constants/layout";
 import type { Metadata, Viewport } from "next";
 import { Sarabun } from "next/font/google";
 import "./globals.css";
@@ -11,8 +12,8 @@ const sarabun = Sarabun({
 });
 
 export const metadata: Metadata = {
-  title: "ระบบจัดการวัสดุ | CSIT",
-  description: "ระบบจัดการวัสดุ ภาควิชาวิทยาการคอมพิวเตอร์และเทคโนโลยีสารสนเทศ มหาวิทยาลัยนเรศวร (Demo)",
+  title: LAYOUT_TEXT.pageTitle,
+  description: LAYOUT_TEXT.pageDescription,
 };
 
 export const viewport: Viewport = {
@@ -27,9 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-md focus:bg-accent-500 focus:px-3 focus:py-2 focus:font-semibold focus:text-primary-900"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-70 focus:rounded-md focus:bg-accent-500 focus:px-3 focus:py-2 focus:font-semibold focus:text-primary-900"
         >
-          ข้ามไปยังเนื้อหา
+          {LAYOUT_TEXT.skipToMain}
         </a>
         <Providers>{children}</Providers>
       </body>

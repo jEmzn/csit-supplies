@@ -7,14 +7,28 @@ import {
 } from '../common/validation/common-schemas';
 import { bangkokDateString, isValidDateOnly } from '../common/time/bangkok';
 
-/** POST /purchase-requests (BR-2, BR-10; neededDate not in the past, Bangkok date). */
-export const createPurchaseRequestSchema = z
+const purchaseItemSchema = z
   .object({
     materialId: idInt().nullable().optional(),
     materialName: optionalText(200),
     spec: optionalText(500),
     unit: optionalText(50),
     quantity: positiveInt(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.materialId == null && !v.materialName) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['materialName'],
+        message: 'กรุณาเลือกวัสดุที่มีในระบบ หรือระบุชื่อวัสดุที่ต้องการ',
+      });
+    }
+  });
+
+/** POST /purchase-requests (BR-2, BR-10; neededDate not in the past, Bangkok date). */
+export const createPurchaseRequestSchema = purchaseItemSchema
+  .safeExtend({
+    additionalItems: z.array(purchaseItemSchema).max(49).default([]),
     reason: z
       .string({ error: 'กรุณาระบุเหตุผลการขอจัดซื้อ' })
       .trim()
@@ -25,13 +39,6 @@ export const createPurchaseRequestSchema = z
       .refine(isValidDateOnly, { error: 'วันที่ต้องการรับต้องอยู่ในรูปแบบ YYYY-MM-DD' }),
   })
   .superRefine((v, ctx) => {
-    if ((v.materialId === undefined || v.materialId === null) && !v.materialName) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['materialName'],
-        message: 'กรุณาเลือกวัสดุที่มีในระบบ หรือระบุชื่อวัสดุที่ต้องการ',
-      });
-    }
     if (isValidDateOnly(v.neededDate) && v.neededDate < bangkokDateString(new Date())) {
       ctx.addIssue({ code: 'custom', path: ['neededDate'], message: 'วันที่ต้องการรับต้องไม่เป็นวันในอดีต' });
     }

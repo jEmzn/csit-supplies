@@ -1,11 +1,13 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { PURCHASE_TEXT } from "@/constants/purchase";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import type { Material } from "@/api/types";
 import { useDebouncedValue } from "@/lib/hooks";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/cn";
 
 interface Props {
@@ -40,18 +42,18 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
   if (selected) {
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-ink">วัสดุ</span>
+        <span className="text-sm font-semibold text-ink">{COMMON_TEXT.material}</span>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary-300 bg-primary-50 px-3 py-2" data-testid="selected-material">
           <span>
             <span className="font-semibold" data-testid="selected-material-name">
               {selected.name}
             </span>
             <span className="block text-sm text-muted">
-              {selected.code} · หน่วย {selected.unit} · ยอดที่เบิกได้ {selected.available}
+              {PURCHASE_TEXT.selectedMaterialSummary(selected.code, selected.unit, selected.available)}
             </span>
           </span>
-          <Button variant="secondary" size="sm" onClick={() => onSelect(null)} data-testid="clear-material">
-            เปลี่ยนวัสดุ
+          <Button variant="outline" size="sm" onClick={() => onSelect(null)} data-testid="clear-material">
+            {PURCHASE_TEXT.changeMaterial}
           </Button>
         </div>
       </div>
@@ -61,7 +63,7 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
   return (
     <div className="relative flex flex-col gap-1">
       <label htmlFor={`${uid}-input`} className="text-sm font-semibold text-ink">
-        ค้นหาวัสดุ<span className="ml-0.5 text-danger-600" aria-hidden>*</span>
+        {COMMON_TEXT.searchMaterials}<span className="ml-0.5 text-danger-600" aria-hidden>{COMMON_TEXT.requiredMark}</span>
       </label>
       <input
         id={`${uid}-input`}
@@ -72,7 +74,7 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
         aria-invalid={error ? true : undefined}
         aria-activedescendant={active >= 0 ? `${uid}-opt-${active}` : undefined}
         autoComplete="off"
-        placeholder="พิมพ์ชื่อหรือรหัสวัสดุ เช่น กระดาษ"
+        placeholder={PURCHASE_TEXT.materialSearchExample}
         value={text}
         data-testid="material-autocomplete"
         onChange={(e) => {
@@ -103,15 +105,15 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
         <ul
           id={listId}
           role="listbox"
-          aria-label="ผลการค้นหาวัสดุ"
+          aria-label={PURCHASE_TEXT.materialResults}
           className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-line bg-surface shadow-pop"
           data-testid="autocomplete-list"
         >
           {results.isLoading ? (
-            <li className="px-3 py-2 text-muted">กำลังค้นหา...</li>
+            <li className="px-3 py-2 text-muted">{PURCHASE_TEXT.searching}</li>
           ) : items.length === 0 ? (
             <li className="px-3 py-2 text-muted" data-testid="autocomplete-empty">
-              ไม่พบวัสดุ (ถ้าไม่มีในระบบ เลือก &ldquo;วัสดุที่ไม่มีในระบบ&rdquo;)
+              {PURCHASE_TEXT.noMaterialResults}
             </li>
           ) : (
             items.map((m, i) => (
@@ -130,8 +132,8 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
               >
                 <span className="font-semibold">{m.name}</span>
                 <span className="block text-sm text-muted">
-                  {m.code} · {m.unit}
-                  {m.available <= 0 ? " · หมด" : ""}
+                  {m.code}{COMMON_TEXT.middleDot}{m.unit}
+                  {m.available <= 0 ? PURCHASE_TEXT.outOfStockSuffix : ""}
                 </span>
               </li>
             ))

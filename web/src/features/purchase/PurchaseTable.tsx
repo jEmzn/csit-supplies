@@ -1,63 +1,88 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { PURCHASE_TEXT } from "@/constants/purchase";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PurchaseRequest } from "@/api/types";
+import { TableViewport } from "@/components/patterns/TableViewport";
 import { formatThaiDate } from "@/lib/date";
-import { Pill, StatusBadge } from "@/components/ui/StatusBadge";
+import { StatusBadge } from "@/components/patterns/StatusBadge";
+import { purchaseMaterials } from "./purchase-materials";
 
 interface Props {
   items: PurchaseRequest[];
-  /** When set, rows are clickable and open `${detailBase}/${id}` (officer). */
+  /** When set, rows and their detail link open the request. */
   detailBase?: string;
   showRequester?: boolean;
+  showRequestNumber?: boolean;
 }
 
 /** Table shared by S-06 (mine) and S-08 (officer list). */
-export function PurchaseTable({ items, detailBase, showRequester }: Props) {
+export function PurchaseTable({ items, detailBase, showRequester, showRequestNumber }: Props) {
   const router = useRouter();
   return (
-    <table className="rtable" data-testid="purchase-table">
-      <thead>
-        <tr>
-          {showRequester && <th>ผู้แจ้ง</th>}
-          <th>วัสดุ</th>
-          <th className="num">จำนวน</th>
-          <th>วันที่แจ้ง</th>
-          <th>วันที่ต้องการรับ</th>
-          <th>สถานะ</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((p) => (
-          <tr
-            key={p.id}
-            data-testid="purchase-row"
-            data-status={p.status}
-            onClick={detailBase ? () => router.push(`${detailBase}/${p.id}`) : undefined}
-            className={detailBase ? "cursor-pointer hover:bg-primary-50" : undefined}
-          >
-            {showRequester && <td data-label="ผู้แจ้ง">{p.requester.name}</td>}
-            <td data-label="วัสดุ">
-              <span className="font-semibold">{p.materialName}</span>
-              {p.spec && <span className="block text-sm text-muted">{p.spec}</span>}
-              <span className="mt-0.5 block">
-                <Pill tone={p.materialId ? "info" : "neutral"}>{p.materialId ? "มีในระบบ" : "ไม่มีในระบบ"}</Pill>
-              </span>
-            </td>
-            <td className="num" data-label="จำนวน">
-              {p.quantity} {p.unit ?? ""}
-            </td>
-            <td data-label="วันที่แจ้ง">{formatThaiDate(p.createdAt)}</td>
-            <td data-label="วันที่ต้องการรับ">{formatThaiDate(p.neededDate)}</td>
-            <td data-label="สถานะ">
-              <StatusBadge kind="purchase" status={p.status} />
-              {p.status === "DONE" && p.completedAt && (
-                <span className="mt-1 block text-sm text-muted">เสร็จเมื่อ {formatThaiDate(p.completedAt)}</span>
-              )}
-            </td>
+    <TableViewport label={PURCHASE_TEXT.requestList}>
+      <table className="rtable" data-testid="purchase-table">
+        <thead>
+          <tr>
+            {showRequester && <th>{PURCHASE_TEXT.requester}</th>}
+            {showRequestNumber && <th>{PURCHASE_TEXT.requestNumber}</th>}
+            <th>{COMMON_TEXT.material}</th>
+            <th className="num">{COMMON_TEXT.quantity}</th>
+            <th>{PURCHASE_TEXT.requestedOn}</th>
+            <th>{PURCHASE_TEXT.neededDate}</th>
+            <th>{COMMON_TEXT.status}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {items.map((p) => {
+            const materials = purchaseMaterials(p);
+            const [first] = materials;
+            const code = PURCHASE_TEXT.requestCode(p.id);
+            const href = detailBase ? `${detailBase}/${p.id}` : undefined;
+            const material = (
+              <span>
+                <span className="font-semibold">{first.materialName}</span>{" "}
+                <span className="text-sm text-muted">{COMMON_TEXT.inParentheses(first.materialId ? PURCHASE_TEXT.inCatalogue : PURCHASE_TEXT.outsideCatalogue)}</span>
+              </span>
+            );
+            return (
+              <tr
+                key={p.id}
+                data-testid="purchase-row"
+                data-status={p.status}
+                onClick={href ? () => router.push(href) : undefined}
+                className={href ? "cursor-pointer hover:bg-primary-50" : undefined}
+              >
+                {showRequester && <td data-label={PURCHASE_TEXT.requester}>{p.requester.name}</td>}
+                {showRequestNumber && href && (
+                  <td data-label={PURCHASE_TEXT.requestNumber}>
+                    <Link href={href} onClick={(event) => event.stopPropagation()} className="font-semibold text-primary-700 hover:underline">{code}</Link>
+                  </td>
+                )}
+                <td data-label={COMMON_TEXT.material}>
+                  {href && !showRequestNumber ? <Link href={href} onClick={(event) => event.stopPropagation()} className="hover:underline">{material}</Link> : material}
+                  {materials.length > 1
+                    ? <span className="block text-sm text-muted">{PURCHASE_TEXT.moreMaterials(materials.length - 1)}</span>
+                    : first.spec && <span className="block text-sm text-muted">{first.spec}</span>}
+                </td>
+                <td className="num" data-label={COMMON_TEXT.quantity}>
+                  {materials.length > 1 ? PURCHASE_TEXT.materialCount(materials.length) : `${first.quantity} ${first.unit ?? ""}`.trim()}
+                </td>
+                <td data-label={PURCHASE_TEXT.requestedOn}>{formatThaiDate(p.createdAt)}</td>
+                <td data-label={PURCHASE_TEXT.neededDate}>{formatThaiDate(p.neededDate)}</td>
+                <td data-label={COMMON_TEXT.status}>
+                  <StatusBadge kind="purchase" status={p.status} />
+                  {p.status === "DONE" && p.completedAt && (
+                    <span className="mt-1 block text-sm text-muted">{PURCHASE_TEXT.completedSince(formatThaiDate(p.completedAt))}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </TableViewport>
   );
 }

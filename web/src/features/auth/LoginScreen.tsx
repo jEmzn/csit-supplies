@@ -1,20 +1,17 @@
 "use client";
 
+import { AUTH_TEXT, DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/constants/auth";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/providers/AuthProvider";
 import { ApiError, errorMessage } from "@/api/client";
 import { homePathFor } from "@/lib/nav";
-import { Wordmark } from "@/components/AppShell";
-import { Button } from "@/components/ui/Button";
-import { TextField } from "@/components/ui/Field";
-import { Alert, Spinner } from "@/components/ui/Feedback";
-
-const DEMO_ACCOUNTS = [
-  { label: "ผู้เบิก (อ.สมชาย)", email: "requester1@demo.local" },
-  { label: "ผู้เบิก (อ.สมหญิง)", email: "requester2@demo.local" },
-  { label: "เจ้าหน้าที่พัสดุ", email: "officer@demo.local" },
-];
+import { Wordmark } from "@/components/layout/Wordmark";
+import { Button } from "@/components/ui/shadcn/button";
+import { Card } from "@/components/ui/shadcn/card";
+import { TextField } from "@/components/patterns/FormFields";
+import { Alert } from "@/components/ui/shadcn/alert";
+import { LoadingState } from "@/components/patterns/AsyncState";
 
 /** S-01 เข้าสู่ระบบ */
 export function LoginScreen() {
@@ -34,8 +31,8 @@ export function LoginScreen() {
     e.preventDefault();
     setFormError(null);
     const errs: typeof fieldErrors = {};
-    if (!email.trim()) errs.email = "กรุณากรอกอีเมล";
-    if (!password) errs.password = "กรุณากรอกรหัสผ่าน";
+    if (!email.trim()) errs.email = AUTH_TEXT.emailRequired;
+    if (!password) errs.password = AUTH_TEXT.passwordRequired;
     setFieldErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -53,7 +50,7 @@ export function LoginScreen() {
     }
   }
 
-  if (status === "loading") return <Spinner />;
+  if (status === "loading") return <LoadingState />;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
@@ -64,13 +61,13 @@ export function LoginScreen() {
         <div className="mt-4 h-1 bg-accent-500" aria-hidden />
       </header>
       <main id="main" className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
-        <div className="rounded-lg border border-line bg-surface p-6 shadow-card">
-          <h1 className="text-2xl font-bold text-primary-800">เข้าสู่ระบบ</h1>
-          <p className="mb-5 mt-1 text-muted">ระบบจัดการวัสดุภาควิชา สำหรับผู้เบิกและเจ้าหน้าที่พัสดุ</p>
+        <Card className="block p-6">
+          <h1 className="text-2xl font-bold text-primary-800">{AUTH_TEXT.signIn}</h1>
+          <p className="mb-5 mt-1 text-muted">{AUTH_TEXT.description}</p>
 
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="login-form">
             <TextField
-              label="อีเมล"
+              label={AUTH_TEXT.email}
               type="email"
               autoComplete="username"
               inputMode="email"
@@ -81,7 +78,7 @@ export function LoginScreen() {
               id="login-email"
             />
             <TextField
-              label="รหัสผ่าน"
+              label={AUTH_TEXT.password}
               type="password"
               autoComplete="current-password"
               value={password}
@@ -91,18 +88,18 @@ export function LoginScreen() {
               id="login-password"
             />
             {formError && (
-              <Alert tone="error" testId="login-error">
+              <Alert variant="destructive" data-testid="login-error">
                 {formError}
               </Alert>
             )}
-            <Button type="submit" variant="primary" loading={submitting} data-testid="login-submit" className="w-full">
-              เข้าสู่ระบบ
+            <Button type="submit" variant="default" loading={submitting} data-testid="login-submit" className="w-full">
+              {AUTH_TEXT.signIn}
             </Button>
           </form>
-        </div>
+        </Card>
 
-        <section className="mt-6 rounded-lg border border-dashed border-primary-300 bg-primary-50/70 p-4" aria-label="บัญชีสำหรับทดสอบ">
-          <h2 className="text-sm font-bold text-primary-800">บัญชีสำหรับทดสอบ (รหัสผ่าน demo1234)</h2>
+        <section className="mt-6 rounded-lg border border-dashed border-primary-300 bg-primary-50/70 p-4" aria-label={AUTH_TEXT.demoAccounts}>
+          <h2 className="text-sm font-bold text-primary-800">{AUTH_TEXT.demoAccountsHeading}</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             {DEMO_ACCOUNTS.map((a) => (
               <button
@@ -111,7 +108,7 @@ export function LoginScreen() {
                 data-testid={`demo-account-${a.email.split("@")[0]}`}
                 onClick={() => {
                   setEmail(a.email);
-                  setPassword("demo1234");
+                  setPassword(DEMO_PASSWORD);
                   setFormError(null);
                   setFieldErrors({});
                 }}

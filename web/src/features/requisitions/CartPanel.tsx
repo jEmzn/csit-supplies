@@ -1,87 +1,43 @@
 "use client";
 
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { useState } from "react";
-import type { CartLine } from "@/lib/cart";
-import { cartTotalQty, parseQty } from "@/lib/cart";
-import { Button } from "@/components/ui/Button";
+import { Trash2 } from "lucide-react";
+import { cartTotalQty, type CartLine } from "@/lib/cart";
+import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/cn";
-import type { UpdateResult } from "@/lib/cart";
 
 interface RowProps {
   line: CartLine;
-  onSetQty: (materialId: number, qty: string) => UpdateResult;
   onRemove: (materialId: number) => void;
 }
 
-export function CartRow({ line, onSetQty, onRemove }: RowProps) {
-  // `typed` is what the user is currently typing; null means "show the cart value"
-  const [typed, setTyped] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const text = typed ?? String(line.qty);
-
+function CartRow({ line, onRemove }: RowProps) {
   return (
-    <li className="py-3" data-testid="cart-line" data-material-id={line.materialId}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-semibold leading-snug">{line.name}</p>
-          <p className="text-sm text-muted">
-            {line.code} · เบิกได้ {line.available} {line.unit}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onRemove(line.materialId)}
-          aria-label={`ลบ ${line.name} ออกจากตะกร้า`}
-          data-testid={`cart-remove-${line.materialId}`}
-          className="-mr-1 min-h-9 shrink-0 rounded-md px-2 text-sm font-semibold text-danger-600 hover:bg-danger-50"
-        >
-          ลบ
-        </button>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2 py-2.5" data-testid="cart-line" data-material-id={line.materialId}>
+      <div className="min-w-0">
+        <p className="leading-snug break-words">{line.name}</p>
+        <p className="text-xs text-muted">{line.code}</p>
       </div>
-      <div className="mt-2 flex items-center gap-2">
-        <label htmlFor={`cart-qty-${line.materialId}`} className="text-sm text-muted">
-          จำนวน
-        </label>
-        <input
-          id={`cart-qty-${line.materialId}`}
-          data-testid={`cart-qty-${line.materialId}`}
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          value={text}
-          onChange={(e) => {
-            const v = e.target.value;
-            setTyped(v);
-            if (parseQty(v) === null) {
-              setError("จำนวนต้องเป็นจำนวนเต็มบวก");
-              return;
-            }
-            const res = onSetQty(line.materialId, v);
-            setError(res.ok ? null : res.message);
-          }}
-          onBlur={() => {
-            // go back to the cart value (restores the last valid quantity when the typed one was rejected)
-            setTyped(null);
-            setError(null);
-          }}
-          aria-invalid={error ? true : undefined}
-          className={cn("min-h-10 w-20 rounded-md border bg-surface px-2 text-center", error ? "border-danger-600" : "border-line")}
-        />
-        <span className="text-sm text-muted">{line.unit}</span>
-      </div>
-      {error && (
-        <p role="alert" className="mt-1 text-sm font-medium text-danger-600" data-testid="cart-line-error">
-          {error}
-        </p>
-      )}
+      <p className="max-w-20 text-right text-sm leading-snug tabular-nums" data-testid={`cart-qty-${line.materialId}`}>
+        {line.qty} {line.unit}
+      </p>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="-my-2 -mr-2 text-danger-700 hover:bg-danger-50 hover:text-danger-700"
+        onClick={() => onRemove(line.materialId)}
+        aria-label={REQUISITIONS_TEXT.removeFromCart(line.name)}
+        data-testid={`cart-remove-${line.materialId}`}
+      >
+        <Trash2 aria-hidden />
+      </Button>
     </li>
   );
 }
 
 interface PanelProps {
   lines: CartLine[];
-  onSetQty: (materialId: number, qty: string) => UpdateResult;
   onRemove: (materialId: number) => void;
   onContinue: () => void;
   formError?: string | null;
@@ -90,17 +46,17 @@ interface PanelProps {
 /**
  * Cart. A single DOM instance: a sticky sidebar on >= lg, a collapsible bottom sheet on phones.
  */
-export function CartPanel({ lines, onSetQty, onRemove, onContinue, formError }: PanelProps) {
+export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps) {
   const [expanded, setExpanded] = useState(false);
   const total = cartTotalQty(lines);
 
   return (
     <aside
-      aria-label="ตะกร้าใบเบิก"
+      aria-label={REQUISITIONS_TEXT.cartTitle}
       data-testid="cart"
       className={cn(
         "fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface shadow-pop",
-        "lg:sticky lg:inset-auto lg:top-4 lg:z-auto lg:self-start lg:rounded-lg lg:border lg:shadow-card",
+        "lg:sticky lg:inset-auto lg:top-6 lg:z-auto lg:self-start lg:rounded-lg lg:border lg:shadow-card",
       )}
     >
       <button
@@ -111,39 +67,42 @@ export function CartPanel({ lines, onSetQty, onRemove, onContinue, formError }: 
         className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left lg:hidden"
       >
         <span className="font-bold text-primary-800">
-          ตะกร้า <span data-testid="cart-count-mobile">({lines.length} รายการ)</span>
+          {REQUISITIONS_TEXT.mobileCartTitle} <span data-testid="cart-count-mobile">{REQUISITIONS_TEXT.cartCount(lines.length)}</span>
         </span>
-        <span className="text-sm font-semibold text-accent-700">{expanded ? "ซ่อน" : "ดูตะกร้า"}</span>
+        <span className="text-sm font-semibold text-accent-700">{expanded ? REQUISITIONS_TEXT.hideCart : REQUISITIONS_TEXT.showCart}</span>
       </button>
 
-      <div className={cn("max-h-[70vh] overflow-y-auto px-4 pb-4", expanded ? "block" : "hidden", "lg:block lg:max-h-[calc(100vh-8rem)] lg:pt-4")}>
-        <h2 className="mb-1 hidden text-lg font-bold text-primary-800 lg:block">
-          ตะกร้าใบเบิก <span className="text-base font-medium text-muted" data-testid="cart-count">({lines.length} รายการ)</span>
+      <div className={cn("max-h-[70dvh] flex-col", expanded ? "flex" : "hidden", "lg:flex lg:max-h-(--requisition-panel-height)")}>
+        <h2 className="hidden shrink-0 px-4 pb-2 pt-4 text-lg font-bold text-primary-800 lg:block">
+          {REQUISITIONS_TEXT.cartTitle} <span className="text-base font-medium text-muted" data-testid="cart-count">{REQUISITIONS_TEXT.cartCount(lines.length)}</span>
         </h2>
-        {lines.length === 0 ? (
-          <p className="py-6 text-center text-muted" data-testid="cart-empty">
-            ยังไม่มีรายการ เลือกวัสดุแล้วกด &ldquo;เพิ่ม&rdquo;
-          </p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {lines.map((l) => (
-              <CartRow key={l.materialId} line={l} onSetQty={onSetQty} onRemove={onRemove} />
-            ))}
-          </ul>
-        )}
-        {lines.length > 0 && (
-          <p className="mt-2 text-sm text-muted" data-testid="cart-total">
-            รวมทั้งหมด {total} หน่วย
-          </p>
-        )}
-        {formError && (
-          <p role="alert" className="mt-2 text-sm font-medium text-danger-600" data-testid="cart-form-error">
-            {formError}
-          </p>
-        )}
-        <Button variant="primary" className="mt-3 w-full" onClick={onContinue} data-testid="go-review">
-          ตรวจทานใบเบิก
-        </Button>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4" data-testid="cart-items">
+          {lines.length === 0 ? (
+            <p className="py-6 text-center text-muted" data-testid="cart-empty">
+              {REQUISITIONS_TEXT.emptyCart}
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {lines.map((line) => <CartRow key={line.materialId} line={line} onRemove={onRemove} />)}
+            </ul>
+          )}
+        </div>
+        <div className="grid shrink-0 gap-2 border-t border-line px-4 py-3">
+          {lines.length > 0 && (
+            <p className="flex justify-between gap-2 text-sm text-muted" data-testid="cart-total">
+              <span>{REQUISITIONS_TEXT.cartTotal}</span>
+              <span className="font-semibold tabular-nums text-ink">{REQUISITIONS_TEXT.totalUnits(total)}</span>
+            </p>
+          )}
+          {formError && (
+            <p role="alert" className="text-sm font-medium text-danger-600" data-testid="cart-form-error">
+              {formError}
+            </p>
+          )}
+          <Button variant="default" className="w-full" onClick={onContinue} data-testid="go-review">
+            {REQUISITIONS_TEXT.reviewTitle}
+          </Button>
+        </div>
       </div>
     </aside>
   );

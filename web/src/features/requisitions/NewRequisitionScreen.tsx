@@ -1,249 +1,275 @@
 "use client";
 
-import { useState } from "react";
+import { COMMON_TEXT } from "@/constants/common";
+import { MATERIALS_TEXT } from "@/constants/materials";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeftRight, BriefcaseBusiness, DoorOpen, SlidersHorizontal } from "lucide-react";
 import { api } from "@/api/endpoints";
-import type { Material, RequisitionType } from "@/api/types";
+import type { Material } from "@/api/types";
 import { useDraft } from "@/providers/DraftProvider";
 import { useToast } from "@/providers/ToastProvider";
-import { OTHER_LOCATION, validateRequisitionDraft, type HeaderErrors } from "@/lib/cart";
+import { validateRequisitionDraft, validateRequisitionHeader } from "@/lib/cart";
+import { homePathFor } from "@/lib/nav";
 import { useDebouncedValue } from "@/lib/hooks";
 import { REQUISITION_TYPE_LABEL } from "@/lib/labels";
-import { MaterialCard } from "@/components/MaterialCard";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { SelectField, TextField } from "@/components/ui/Field";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { Pagination } from "@/components/ui/Pagination";
-import { cn } from "@/lib/cn";
+import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { RequesterNavigation } from "@/components/layout/RequesterNavigation";
+import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { Pagination } from "@/components/patterns/ListPagination";
+import { Button } from "@/components/ui/shadcn/button";
+import { Input } from "@/components/ui/shadcn/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
+import { PurchaseRequestDialog } from "@/features/purchase/PurchaseRequestDialog";
 import { CartPanel } from "./CartPanel";
+import { MaterialCard } from "./MaterialCard";
+import { MaterialFilterOptions, type MaterialSort } from "./MaterialFilterOptions";
+import { RequisitionTypeDialog } from "./RequisitionTypeDialog";
 
 const PAGE_SIZE = 24;
+const CATALOGUE_BATCH_SIZE = 100;
 
-function TypeRadio({ value, checked, onChange }: { value: RequisitionType; checked: boolean; onChange: () => void }) {
-  return (
-    <label
-      className={cn(
-        "flex min-h-12 flex-1 cursor-pointer items-center gap-3 rounded-md border px-4 py-2 font-semibold",
-        checked ? "border-primary-800 bg-primary-50 text-primary-800" : "border-line bg-surface hover:border-primary-300",
-      )}
-    >
-      <input
-        type="radio"
-        name="requisition-type"
-        value={value}
-        checked={checked}
-        onChange={onChange}
-        data-testid={value === "ROOM_ACTIVITY" ? "type-room" : "type-official"}
-        className="h-5 w-5 accent-primary-800"
-      />
-      {REQUISITION_TYPE_LABEL[value]}
-    </label>
-  );
+async function loadSortedCatalogue(q: string, sort: MaterialSort, signal: AbortSignal) {
+  const filters = { q, sort, pageSize: CATALOGUE_BATCH_SIZE };
+  const first = await api.materials(filters, signal);
+  const items = [...first.items];
+  // Use the server's order, including the requester's issue frequency.
+  for (let page = 2; page <= Math.ceil(first.total / first.pageSize); page++) {
+    const result = await api.materials({ ...filters, page }, signal);
+    items.push(...result.items);
+  }
+  return { ...first, items };
 }
 
 /** S-02 สร้างใบเบิก: เลือกประเภท + ค้นหาวัสดุ + ตะกร้า */
-export function NewRequisitionScreen() {
+export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: string }) {
   const router = useRouter();
   const toast = useToast();
   const draft = useDraft();
   const { header } = draft;
+  const ready = Object.keys(validateRequisitionHeader(header)).length === 0;
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const materialList = useRef<HTMLUListElement>(null);
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [cartError, setCartError] = useState<string>();
+  const [purchase, setPurchase] = useState<{ material?: Material; linkedMaterialId?: number | null } | null>(() => {
+    if (!initialPurchase) return null;
+    const id = Number(initialPurchase);
+    return { linkedMaterialId: Number.isSafeInteger(id) && id > 0 ? id : null };
+  });
 
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search.trim(), 300);
-  const [categoryId, setCategoryId] = useState<string>("");
-  const [sort, setSort] = useState<"name" | "frequency">("name");
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+  const [sort, setSort] = useState<MaterialSort>("name");
   const [page, setPage] = useState(1);
-  const [errors, setErrors] = useState<HeaderErrors>({});
+  const multipleCategories = categoryIds.length > 1;
+  const source = multipleCategories ? "full" : "page";
 
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms, staleTime: 5 * 60_000 });
-  const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: 5 * 60_000 });
+  const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: 5 * 60_000, enabled: ready });
   const materials = useQuery({
-    queryKey: ["materials", "catalogue", { q, categoryId, sort, page }],
-    queryFn: () =>
-      api.materials({ q, categoryId: categoryId ? Number(categoryId) : undefined, sort, page, pageSize: PAGE_SIZE }),
-    placeholderData: (prev) => prev,
+    queryKey: ["materials", "catalogue", source, multipleCategories ? { q, sort } : { q, sort, categoryId: categoryIds[0], page }],
+    queryFn: ({ signal }) => multipleCategories
+      ? loadSortedCatalogue(q, sort, signal)
+      : api.materials({ q, categoryId: categoryIds[0], sort, page, pageSize: PAGE_SIZE }, signal),
+    placeholderData: (previous, query) => query?.queryKey[2] === source ? previous : undefined,
+    enabled: ready,
   });
+  const matchingMaterials = multipleCategories ? materials.data?.items.filter((item) => categoryIds.includes(item.categoryId)) : undefined;
+  const filteredPage = matchingMaterials ? Math.min(page, Math.max(1, Math.ceil(matchingMaterials.length / PAGE_SIZE))) : page;
+  const visiblePage = matchingMaterials
+    ? {
+        items: matchingMaterials.slice((filteredPage - 1) * PAGE_SIZE, filteredPage * PAGE_SIZE),
+        page: filteredPage,
+        pageSize: PAGE_SIZE,
+        total: matchingMaterials.length,
+      }
+    : materials.data;
 
-  function handleAdd(material: Material, qty: string) {
-    const res = draft.addMaterial(material, qty);
-    if (res.ok) toast.success(`เพิ่ม ${material.name} ลงในใบเบิกแล้ว`);
+  const filterOptions = {
+    categories: categories.data ?? [],
+    selectedCategories: categoryIds,
+    onToggleCategory: (id: number) => {
+      setCategoryIds((previous) => previous.includes(id) ? previous.filter((category) => category !== id) : [...previous, id]);
+      setPage(1);
+    },
+    sort,
+    onSort: (value: MaterialSort) => {
+      setSort(value);
+      setPage(1);
+    },
+  };
+
+  function handleAdd(material: Material) {
+    const res = draft.addMaterial(material, 1);
+    if (res.ok) {
+      setCartError(undefined);
+      toast.success(MATERIALS_TEXT.materialAdded(material.name));
+    }
     return res;
   }
 
   function goReview() {
-    const errs = validateRequisitionDraft(header, draft.lines);
-    setErrors(errs);
-    if (Object.keys(errs).length > 0) {
-      if (errs.room || errs.otherLocation || errs.officialTask) {
-        document.getElementById("requisition-header")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-      }
-      return;
-    }
-    router.push("/requisitions/new/review");
+    const errors = validateRequisitionDraft(header, draft.lines);
+    setCartError(errors.items);
+    if (Object.keys(errors).length === 0) router.push("/requisitions/new/review");
   }
 
-  const cartQty = (id: number) => draft.lines.find((l) => l.materialId === id)?.qty ?? 0;
-  const roomValue = header.room === null ? "" : String(header.room);
+  const TypeIcon = header.type === "OFFICIAL" ? BriefcaseBusiness : DoorOpen;
+  const context = header.type === "OFFICIAL"
+    ? header.officialTask
+    : typeof header.room === "number"
+      ? rooms.data?.find((room) => room.id === header.room)?.name ?? COMMON_TEXT.roomFallback(header.room)
+      : header.otherLocation;
 
   return (
-    <div className="pb-24 lg:pb-0">
-      <PageHeader title="เบิกวัสดุ" subtitle="เลือกประเภทการเบิก ค้นหาวัสดุ แล้วเพิ่มลงในใบเบิก" />
+    <div className="flex min-w-0 flex-1 flex-col">
+      <PageHeader title={COMMON_TEXT.newRequisition} />
+      {purchase && (
+        <PurchaseRequestDialog
+          initialMaterial={purchase.material}
+          initialMaterialId={purchase.linkedMaterialId}
+          onClose={() => {
+            setPurchase(null);
+            if (initialPurchase) router.replace(homePathFor("REQUESTER"), { scroll: false });
+          }}
+        />
+      )}
+      {!purchase && (!ready || editingHeader) && (
+        <RequisitionTypeDialog
+          header={header}
+          rooms={rooms}
+          required={!ready}
+          changeButton={changeButton}
+          onCancel={() => setEditingHeader(false)}
+          onConfirm={(selection) => {
+            draft.setHeader(selection);
+            setEditingHeader(false);
+          }}
+        />
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section id="requisition-header" aria-label="ประเภทการเบิก" className="scroll-mt-4">
-            <CardSection title="1. ประเภทการเบิก">
-              <fieldset className="flex flex-col gap-2 sm:flex-row">
-                <legend className="sr-only">ประเภทการเบิก</legend>
-                <TypeRadio value="ROOM_ACTIVITY" checked={header.type === "ROOM_ACTIVITY"} onChange={() => draft.setHeader({ type: "ROOM_ACTIVITY" })} />
-                <TypeRadio value="OFFICIAL" checked={header.type === "OFFICIAL"} onChange={() => draft.setHeader({ type: "OFFICIAL" })} />
-              </fieldset>
+      <div className="flex flex-col gap-3 lg:grid lg:flex-1 lg:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)_16rem] lg:gap-5 lg:[--requisition-panel-height:calc(100dvh-var(--app-header-height)-3rem)] xl:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)_17rem]">
+        <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:max-h-(--requisition-panel-height) lg:self-start lg:overflow-y-auto">
+          <RequesterNavigation />
+          {ready && (
+            <>
+              <CardSection title={COMMON_TEXT.requisitionType} className="shrink-0 p-3 sm:p-4">
+                <div className="flex items-start gap-2.5">
+                  <TypeIcon className="mt-0.5 size-5 shrink-0 text-primary-700" aria-hidden />
+                  <div className="min-w-0 flex-1" data-testid="requisition-type-summary">
+                    <p className="text-sm font-semibold text-ink">{REQUISITION_TYPE_LABEL[header.type]}</p>
+                    <p className="text-xs break-words text-muted">{context}</p>
+                  </div>
+                  <Button
+                    ref={changeButton}
+                    variant="ghost"
+                    size="icon"
+                    className="-mr-1 -mt-1 size-9 text-primary-800"
+                    aria-label={MATERIALS_TEXT.changeRequisitionType}
+                    title={MATERIALS_TEXT.changeRequisitionType}
+                    onClick={() => setEditingHeader(true)}
+                    data-testid="change-requisition-type"
+                  >
+                    <ArrowLeftRight aria-hidden />
+                  </Button>
+                </div>
+              </CardSection>
 
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                {header.type === "ROOM_ACTIVITY" ? (
-                  <>
-                    <SelectField
-                      label="ห้องที่ใช้งาน"
-                      required
-                      value={roomValue}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        draft.setHeader({ room: v === "" ? null : v === OTHER_LOCATION ? OTHER_LOCATION : Number(v) });
-                        setErrors((x) => ({ ...x, room: undefined }));
-                      }}
-                      error={errors.room}
-                      data-testid="room-select"
-                      id="room-select"
-                    >
-                      <option value="">-- เลือกห้อง --</option>
-                      {(rooms.data ?? []).map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                      <option value={OTHER_LOCATION}>สถานที่อื่น (สำหรับกิจกรรม)</option>
-                    </SelectField>
-                    {header.room === OTHER_LOCATION && (
-                      <TextField
-                        label="สถานที่จัดกิจกรรม"
-                        required
-                        maxLength={200}
-                        placeholder="เช่น ลานกิจกรรมหน้าคณะวิทยาศาสตร์"
-                        value={header.otherLocation}
-                        onChange={(e) => {
-                          draft.setHeader({ otherLocation: e.target.value });
-                          setErrors((x) => ({ ...x, otherLocation: undefined }));
-                        }}
-                        error={errors.otherLocation}
-                        data-testid="other-location"
-                        id="other-location"
-                      />
-                    )}
-                  </>
-                ) : (
-                  <TextField
-                    label="งานราชการที่จะใช้"
-                    required
-                    maxLength={200}
-                    placeholder="เช่น งานประชุมกรรมการภาควิชา"
-                    value={header.officialTask}
+              <CardSection className="shrink-0 p-3 sm:p-4">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-1">
+                  <Input
+                    aria-label={COMMON_TEXT.searchMaterials}
+                    type="search"
+                    placeholder={COMMON_TEXT.searchByNameOrCode}
+                    value={search}
                     onChange={(e) => {
-                      draft.setHeader({ officialTask: e.target.value });
-                      setErrors((x) => ({ ...x, officialTask: undefined }));
+                      setSearch(e.target.value);
+                      setPage(1);
                     }}
-                    error={errors.officialTask}
-                    wrapperClassName="sm:col-span-2"
-                    data-testid="official-task"
-                    id="official-task"
+                    data-testid="material-search"
+                    id="material-search"
                   />
-                )}
-              </div>
-            </CardSection>
-          </section>
-
-          <section aria-label="ค้นหาวัสดุ">
-            <CardSection title="2. เลือกวัสดุ">
-              <div className="grid gap-3 sm:grid-cols-[1fr_200px_180px]">
-                <TextField
-                  label="ค้นหา"
-                  type="search"
-                  placeholder="ชื่อหรือรหัสวัสดุ เช่น ปากกา"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  data-testid="material-search"
-                  id="material-search"
-                />
-                <SelectField
-                  label="หมวดหมู่"
-                  value={categoryId}
-                  onChange={(e) => {
-                    setCategoryId(e.target.value);
-                    setPage(1);
-                  }}
-                  data-testid="category-select"
-                  id="category-select"
-                >
-                  <option value="">ทุกหมวดหมู่</option>
-                  {(categories.data ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField
-                  label="เรียงตาม"
-                  value={sort}
-                  onChange={(e) => {
-                    setSort(e.target.value as "name" | "frequency");
-                    setPage(1);
-                  }}
-                  data-testid="sort-select"
-                  id="sort-select"
-                >
-                  <option value="name">ชื่อ ก–ฮ</option>
-                  <option value="frequency">เบิกบ่อย</option>
-                </SelectField>
-              </div>
-
-              <div className="mt-4">
-                {materials.isLoading ? (
-                  <Spinner />
-                ) : materials.isError ? (
-                  <ErrorState error={materials.error} onRetry={() => materials.refetch()} />
-                ) : materials.data && materials.data.items.length === 0 ? (
-                  <EmptyState title="ไม่พบวัสดุที่ค้นหา" description="ลองเปลี่ยนคำค้นหาหรือหมวดหมู่" testId="materials-empty" />
-                ) : (
-                  <>
-                    <ul className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-3" data-testid="material-list">
-                      {materials.data?.items.map((m) => (
-                        <li key={m.id} className="flex">
-                          <div className="flex w-full">
-                            <MaterialCard material={m} inCartQty={cartQty(m.id)} onAdd={handleAdd} />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                    {materials.data && (
-                      <Pagination page={materials.data.page} pageSize={materials.data.pageSize} total={materials.data.total} onPage={setPage} />
-                    )}
-                  </>
-                )}
-              </div>
-            </CardSection>
-          </section>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant={categoryIds.length || sort !== "name" ? "secondary" : "outline"}
+                        size="icon"
+                        className="md:hidden"
+                        aria-label={MATERIALS_TEXT.filter}
+                        title={MATERIALS_TEXT.filters}
+                        data-testid="material-filters"
+                      >
+                        <SlidersHorizontal aria-hidden />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" aria-label={MATERIALS_TEXT.filters} className="w-60 md:hidden">
+                      <MaterialFilterOptions {...filterOptions} />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                <div className="mt-3 hidden md:block" data-testid="desktop-material-filters">
+                  <MaterialFilterOptions {...filterOptions} />
+                </div>
+              </CardSection>
+            </>
+          )}
         </div>
 
-        <CartPanel
-          lines={draft.lines}
-          onSetQty={(id, qty) => draft.setQty(id, qty)}
-          onRemove={draft.remove}
-          onContinue={goReview}
-          formError={errors.items ?? (errors.room || errors.otherLocation || errors.officialTask ? "กรุณากรอกข้อมูลประเภทการเบิกให้ครบ" : null)}
-        />
+        {ready && (
+          <>
+            <CardSection
+              title={COMMON_TEXT.materialList}
+              actions={<Button variant="outline" size="sm" className="ml-auto" onClick={() => setPurchase({})} data-testid="open-purchase-request">{COMMON_TEXT.requestPurchase}</Button>}
+              className="@container/catalogue min-w-0 p-3 sm:p-5"
+            >
+              {materials.isLoading ? (
+                <LoadingState />
+              ) : materials.isError ? (
+                <ErrorState error={materials.error} onRetry={() => materials.refetch()} />
+              ) : visiblePage?.items.length === 0 ? (
+                <EmptyState title={MATERIALS_TEXT.noMatchingMaterials} description={MATERIALS_TEXT.noMatchingMaterialsDetails} testId="materials-empty" />
+              ) : (
+                <>
+                  <ul
+                    ref={materialList}
+                    aria-label={COMMON_TEXT.materialList}
+                    className="grid scroll-mt-6 grid-cols-2 gap-2.5 sm:gap-3 @min-[36rem]/catalogue:grid-cols-3"
+                    data-testid="material-list"
+                  >
+                    {visiblePage?.items.map((m) => (
+                      <li key={m.id} className="flex min-w-0">
+                        <MaterialCard
+                          material={m}
+                          inCartQty={draft.lines.find((line) => line.materialId === m.id)?.qty ?? 0}
+                          onAdd={() => handleAdd(m)}
+                          onSetQty={(qty) => draft.setQty(m.id, qty, m.available)}
+                          onRemove={() => draft.remove(m.id)}
+                          onRequestPurchase={() => setPurchase({ material: m })}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  {visiblePage && (
+                    <Pagination
+                      page={visiblePage.page}
+                      pageSize={visiblePage.pageSize}
+                      total={visiblePage.total}
+                      onPage={(nextPage) => {
+                        setPage(nextPage);
+                        materialList.current?.scrollIntoView({ block: "start" });
+                      }}
+                    />
+                  )}
+                </>
+              )}
+            </CardSection>
+
+            <CartPanel lines={draft.lines} onRemove={draft.remove} onContinue={goReview} formError={cartError} />
+          </>
+        )}
       </div>
     </div>
   );

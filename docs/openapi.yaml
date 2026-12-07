@@ -394,6 +394,7 @@ paths:
         Role: REQUESTER
         ส่ง `materialId` (วัสดุที่มีในระบบ) หรือ `materialName` (วัสดุที่ไม่มีในระบบ) อย่างใดอย่างหนึ่ง
         ถ้าส่ง materialId, BE เติม materialName และ unit จากข้อมูลวัสดุเอง
+        ส่ง additionalItems เพื่อเพิ่มวัสดุในคำขอเดียวกัน โดยทุกวัสดุใช้ reason และ neededDate ร่วมกัน
         BE สร้าง Notification `NEW_PURCHASE_REQUEST` ให้ OFFICER ทุกคน
       requestBody:
         required: true
@@ -1131,9 +1132,9 @@ components:
         pageSize: 20
 
     # ---------- Purchase Requests ----------
-    CreatePurchaseRequestRequest:
+    CreatePurchaseRequestItem:
       type: object
-      required: [quantity, reason, neededDate]
+      required: [quantity]
       description: ต้องมี materialId หรือ materialName อย่างใดอย่างหนึ่ง
       properties:
         materialId:
@@ -1156,8 +1157,28 @@ components:
           maxLength: 50
           description: หน่วยนับ (ใช้เมื่อไม่มี materialId)
         quantity: { type: integer, minimum: 1 }
-        reason: { type: string, maxLength: 500 }
-        neededDate: { type: string, format: date, description: 'วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต' }
+    CreatePurchaseRequestRequest:
+      allOf:
+        - $ref: '#/components/schemas/CreatePurchaseRequestItem'
+        - type: object
+          required: [reason, neededDate]
+          properties:
+            reason: { type: string, maxLength: 500 }
+            neededDate: { type: string, format: date, description: 'วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต' }
+            additionalItems:
+              type: array
+              maxItems: 49
+              items:
+                $ref: '#/components/schemas/CreatePurchaseRequestItem'
+    PurchaseRequestItem:
+      type: object
+      required: [materialId, materialName, spec, unit, quantity]
+      properties:
+        materialId: { type: integer, nullable: true }
+        materialName: { type: string }
+        spec: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        quantity: { type: integer }
     PurchaseRequest:
       type: object
       required: [id, requester, materialName, quantity, reason, neededDate, status, createdAt]
@@ -1170,6 +1191,12 @@ components:
         spec: { type: string, nullable: true }
         unit: { type: string, nullable: true }
         quantity: { type: integer }
+        items:
+          type: array
+          minItems: 1
+          description: วัสดุทั้งหมดในคำขอ รวมวัสดุบรรทัดแรกที่แสดงในฟิลด์ด้านบน
+          items:
+            $ref: '#/components/schemas/PurchaseRequestItem'
         reason: { type: string }
         neededDate: { type: string, format: date }
         status:

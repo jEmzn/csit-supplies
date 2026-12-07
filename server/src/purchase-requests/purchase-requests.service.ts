@@ -15,6 +15,10 @@ import type {
 const include = {
   requester: { select: { id: true, name: true } },
   completedBy: { select: { id: true, name: true } },
+  additionalItems: {
+    orderBy: { id: 'asc' },
+    select: { materialId: true, materialName: true, spec: true, unit: true, quantity: true },
+  },
 } satisfies Prisma.PurchaseRequestInclude;
 type PurchaseRequestRow = Prisma.PurchaseRequestGetPayload<{ include: typeof include }>;
 
@@ -28,6 +32,16 @@ export function toPurchaseRequestDto(p: PurchaseRequestRow) {
     spec: p.spec,
     unit: p.unit,
     quantity: p.quantity,
+    items: [
+      {
+        materialId: p.materialId,
+        materialName: p.materialName,
+        spec: p.spec,
+        unit: p.unit,
+        quantity: p.quantity,
+      },
+      ...p.additionalItems,
+    ],
     reason: p.reason,
     neededDate: p.neededDate,
     status: p.status,
@@ -47,26 +61,37 @@ export class PurchaseRequestsService {
 
   /** BR-10: materialId (fills name/unit from the material) or materialName; BR-8: status PENDING. */
   async create(user: AuthUser, input: CreatePurchaseRequestInput): Promise<PurchaseRequestDto> {
-    let materialId: number | null = null;
-    let materialName = input.materialName ?? '';
-    let unit = input.unit;
-    if (input.materialId !== undefined && input.materialId !== null) {
-      const material = await this.prisma.material.findUnique({ where: { id: input.materialId } });
-      if (!material) throw AppException.field('materialId', 'ไม่พบวัสดุนี้ในระบบ');
-      materialId = material.id;
-      materialName = material.name;
-      unit = material.unit;
-    }
-
     const created = await this.prisma.$transaction(async (tx) => {
+      const lines = [input, ...input.additionalItems];
+      const materialIds = lines.flatMap((line) =>
+        line.materialId == null ? [] : [line.materialId],
+      );
+      const materials = materialIds.length
+        ? await tx.material.findMany({
+            where: { id: { in: materialIds } },
+            select: { id: true, name: true, unit: true },
+          })
+        : [];
+      const byId = new Map(materials.map((material) => [material.id, material]));
+      const [primary, ...additional] = lines.map((line, index) => {
+        const material = line.materialId == null ? undefined : byId.get(line.materialId);
+        if (line.materialId != null && !material) {
+          const field = index === 0 ? 'materialId' : `additionalItems[${index - 1}].materialId`;
+          throw AppException.field(field, 'ไม่พบวัสดุนี้ในระบบ');
+        }
+        return {
+          materialId: material?.id ?? null,
+          materialName: material?.name ?? line.materialName ?? '',
+          spec: line.spec,
+          unit: material?.unit ?? line.unit,
+          quantity: line.quantity,
+        };
+      });
       const pr = await tx.purchaseRequest.create({
         data: {
           requesterId: user.id,
-          materialId,
-          materialName,
-          spec: input.spec,
-          unit,
-          quantity: input.quantity,
+          ...primary,
+          additionalItems: { create: additional },
           reason: input.reason,
           neededDate: input.neededDate,
           status: 'PENDING',
@@ -77,11 +102,7 @@ export class PurchaseRequestsService {
         type: 'NEW_PURCHASE_REQUEST',
         refType: 'PURCHASE_REQUEST',
         refId: pr.id,
-        message: NotificationMessages.newPurchaseRequest(user.name, {
-          materialName,
-          quantity: input.quantity,
-          unit,
-        }),
+        message: NotificationMessages.newPurchaseRequest(user.name, primary, additional.length),
       });
       return pr;
     });
@@ -140,7 +161,10 @@ export class PurchaseRequestsService {
 
   /** PATCH /purchase-requests/{id}/status — PENDING -> DONE only; DONE again -> 409. */
   async markDone(user: AuthUser, id: number): Promise<PurchaseRequestDto> {
-    const pr = await this.prisma.purchaseRequest.findUnique({ where: { id } });
+    const pr = await this.prisma.purchaseRequest.findUnique({
+      where: { id },
+      include: { _count: { select: { additionalItems: true } } },
+    });
     if (!pr) throw AppException.notFound();
     const alreadyDone = () => AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
     if (pr.status !== 'PENDING') throw alreadyDone();
@@ -155,11 +179,7 @@ export class PurchaseRequestsService {
         type: 'PURCHASE_REQUEST_DONE',
         refType: 'PURCHASE_REQUEST',
         refId: id,
-        message: NotificationMessages.purchaseRequestDone({
-          materialName: pr.materialName,
-          quantity: pr.quantity,
-          unit: pr.unit,
-        }),
+        message: NotificationMessages.purchaseRequestDone(pr, pr._count.additionalItems),
       });
       return tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
     });

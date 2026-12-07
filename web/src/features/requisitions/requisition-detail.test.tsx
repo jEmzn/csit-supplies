@@ -7,6 +7,7 @@ import { mockFetch, renderWithProviders } from "@/test/utils";
 import { material, officer, requester, requisition } from "@/test/fixtures";
 import { navState } from "@/test/navigation-mock";
 import type { RequisitionStatus } from "@/api/types";
+import { AppShell } from "@/components/layout/AppShell";
 
 const materials = { items: [material({ id: 1, balance: 30, available: 28 }), material({ id: 4, code: "ST-004", name: "แปรงลบกระดานไวท์บอร์ด", unit: "อัน", balance: 8, available: 8 })], total: 2, page: 1, pageSize: 100 };
 
@@ -26,6 +27,7 @@ function withStatus(status: RequisitionStatus) {
 function routes(status: RequisitionStatus) {
   navState.params = { id: "7" };
   return mockFetch({
+    "GET /notifications": { body: { items: [], unreadCount: 0 } },
     "GET /requisitions/7": { body: withStatus(status) },
     "GET /materials": { body: materials },
   });
@@ -57,7 +59,7 @@ describe("requester detail (S-04): button visibility per status", () => {
     expect(screen.getByTestId("timeline-ack")).toHaveTextContent("6 ธ.ค. 2569 09:45 น. · คุณมานี มีของ");
     expect(screen.getByTestId("timeline-ack")).toHaveAttribute("data-tone", "done");
     expect(screen.getByTestId("timeline-prepared")).toHaveAttribute("data-tone", "todo");
-    expect(screen.getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว (กำลังจัดเตรียม)");
+    expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม");
   });
 
   it("PENDING: issued quantity is shown as 'รอรับทราบ' (null), never as a raw value", async () => {
@@ -67,11 +69,17 @@ describe("requester detail (S-04): button visibility per status", () => {
     expect(within(rows[0]).getByTestId("issued-qty")).toHaveTextContent("รอรับทราบ");
   });
 
-  it("CANCELLED timeline shows the cancellation step", async () => {
+  it("shows cancellation details with an icon link back to the list and no page navigation toggle", async () => {
     routes("CANCELLED");
-    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    navState.pathname = "/requisitions/7";
+    renderWithProviders(<AppShell><MyRequisitionDetailScreen /></AppShell>, { user: requester });
     expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิก");
     expect(screen.queryByTestId("timeline-ack")).toBeNull();
+    expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
+    const back = screen.getByRole("link", { name: "กลับไปใบเบิกของฉัน" });
+    expect(back).toHaveAttribute("href", "/requisitions/status");
+    expect(back.textContent).toBe("");
+    expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
   });
 
   it("cancel flow: confirm modal -> POST cancel -> status becomes cancelled", async () => {
@@ -89,7 +97,7 @@ describe("requester detail (S-04): button visibility per status", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกใบเบิก REQ-202612-0002?");
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/requisitions/7/cancel")).toBe(true));
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิกแล้ว"));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
     expect(screen.getByTestId("toast")).toHaveTextContent("ยกเลิกใบเบิก REQ-202612-0002 เรียบร้อย");
   });
@@ -108,7 +116,7 @@ describe("requester detail (S-04): button visibility per status", () => {
     await userEvent.click(await screen.findByTestId("cancel-requisition"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("cancel-notice")).toHaveTextContent("ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว");
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว"));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม"));
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
   });
 
@@ -184,7 +192,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     expect(screen.getByTestId("ack-summary")).toHaveTextContent("1 / 2 ด้าม");
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
 
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("รับทราบแล้ว"));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions/7/acknowledge");
     expect(post?.body).toEqual({ items: [{ materialId: 1, issuedQty: 1 }, { materialId: 4, issuedQty: 1 }] });
     expect(await screen.findByTestId("prepare")).toBeInTheDocument();
@@ -206,7 +214,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     await userEvent.click(await screen.findByTestId("acknowledge"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกนี้แล้ว");
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิกแล้ว"));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
     expect(screen.queryByTestId("acknowledge")).toBeNull();
   });
 

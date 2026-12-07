@@ -1,3 +1,5 @@
+import { COMMON_TEXT } from "@/constants/common";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import type { CreateRequisitionRequest, Material, RequisitionType } from "@/api/types";
 
 /* ---------- cart ---------- */
@@ -27,8 +29,8 @@ export function parseQty(value: string | number | null | undefined): number | nu
 }
 
 export function exceedsMessage(max: number, unit: string, inCart = 0): string {
-  const base = `เบิกได้สูงสุด ${max} ${unit}`;
-  return inCart > 0 ? `${base} (ในตะกร้ามีแล้ว ${inCart})` : base;
+  const base = REQUISITIONS_TEXT.maxAvailable(max, unit);
+  return inCart > 0 ? REQUISITIONS_TEXT.maxAvailableWithCart(base, inCart) : base;
 }
 
 /**
@@ -38,10 +40,10 @@ export function exceedsMessage(max: number, unit: string, inCart = 0): string {
 export function addToCart(cart: CartLine[], material: Material, qty: number | string): AddResult {
   const n = parseQty(qty);
   if (n === null) {
-    return { ok: false, reason: "INVALID_QTY", message: "จำนวนต้องเป็นจำนวนเต็มบวก", max: material.available };
+    return { ok: false, reason: "INVALID_QTY", message: COMMON_TEXT.positiveIntegerRequired, max: material.available };
   }
   if (material.available <= 0) {
-    return { ok: false, reason: "OUT_OF_STOCK", message: "วัสดุหมด ไม่สามารถเบิกได้", max: 0 };
+    return { ok: false, reason: "OUT_OF_STOCK", message: REQUISITIONS_TEXT.outOfStock, max: 0 };
   }
   const existing = cart.find((l) => l.materialId === material.id);
   const inCart = existing?.qty ?? 0;
@@ -88,7 +90,7 @@ export function setLineQty(cart: CartLine[], materialId: number, qty: number | s
   const line = cart.find((l) => l.materialId === materialId);
   if (!line) return { ok: true, cart };
   const n = parseQty(qty);
-  if (n === null) return { ok: false, message: "จำนวนต้องเป็นจำนวนเต็มบวก", max: availableOverride ?? line.available };
+  if (n === null) return { ok: false, message: COMMON_TEXT.positiveIntegerRequired, max: availableOverride ?? line.available };
   const max = availableOverride ?? line.available;
   if (n > max) return { ok: false, message: exceedsMessage(max, line.unit), max };
   return { ok: true, cart: cart.map((l) => (l.materialId === materialId ? { ...l, qty: n, available: max } : l)) };
@@ -117,42 +119,45 @@ export interface RequisitionDraftHeader {
   room: number | typeof OTHER_LOCATION | null;
   otherLocation: string;
   officialTask: string;
-  purpose: string;
 }
 
-export type HeaderErrors = Partial<Record<"room" | "otherLocation" | "officialTask" | "items", string>>;
+export type HeaderErrors = Partial<Record<"room" | "otherLocation" | "officialTask", string>>;
+type DraftErrors = HeaderErrors & { items?: string };
 
-export function validateRequisitionDraft(header: RequisitionDraftHeader, cart: CartLine[]): HeaderErrors {
+export function validateRequisitionHeader(header: RequisitionDraftHeader): HeaderErrors {
   const errors: HeaderErrors = {};
   if (header.type === "ROOM_ACTIVITY") {
     if (header.room === null) {
-      errors.room = "กรุณาเลือกห้องหรือสถานที่อื่น";
+      errors.room = REQUISITIONS_TEXT.roomRequired;
     } else if (header.room === OTHER_LOCATION && !header.otherLocation.trim()) {
-      errors.otherLocation = "กรุณาระบุสถานที่จัดกิจกรรม";
+      errors.otherLocation = REQUISITIONS_TEXT.locationRequired;
     }
   } else if (!header.officialTask.trim()) {
-    errors.officialTask = "กรุณาระบุงานราชการที่จะใช้";
+    errors.officialTask = REQUISITIONS_TEXT.officialTaskRequired;
   }
-  if (cart.length === 0) errors.items = "กรุณาเพิ่มรายการวัสดุอย่างน้อย 1 รายการ";
-  else if (cart.some((l) => parseQty(l.qty) === null)) errors.items = "จำนวนต้องเป็นจำนวนเต็มบวก";
+  return errors;
+}
+
+export function validateRequisitionDraft(header: RequisitionDraftHeader, cart: CartLine[]): DraftErrors {
+  const errors: DraftErrors = validateRequisitionHeader(header);
+  if (cart.length === 0) errors.items = REQUISITIONS_TEXT.itemsRequired;
+  else if (cart.some((l) => parseQty(l.qty) === null)) errors.items = COMMON_TEXT.positiveIntegerRequired;
   return errors;
 }
 
 export function buildCreateRequisitionBody(header: RequisitionDraftHeader, cart: CartLine[]): CreateRequisitionRequest {
-  const purpose = header.purpose.trim() || null;
   const items = cart.map((l) => ({ materialId: l.materialId, requestedQty: l.qty }));
   if (header.type === "OFFICIAL") {
-    return { type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: header.officialTask.trim(), purpose, items };
+    return { type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: header.officialTask.trim(), items };
   }
   if (typeof header.room === "number") {
-    return { type: "ROOM_ACTIVITY", roomId: header.room, otherLocation: null, officialTask: null, purpose, items };
+    return { type: "ROOM_ACTIVITY", roomId: header.room, otherLocation: null, officialTask: null, items };
   }
   return {
     type: "ROOM_ACTIVITY",
     roomId: null,
     otherLocation: header.otherLocation.trim(),
     officialTask: null,
-    purpose,
     items,
   };
 }

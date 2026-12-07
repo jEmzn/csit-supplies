@@ -53,8 +53,8 @@ export const api = {
   /* master */
   categories: () => apiFetch<Category[]>("/categories"),
   rooms: () => apiFetch<Room[]>("/rooms"),
-  materials: (q: MaterialQuery = {}) =>
-    apiFetch<MaterialPage>("/materials", { query: { ...q } }),
+  materials: (q: MaterialQuery = {}, signal?: AbortSignal) =>
+    apiFetch<MaterialPage>("/materials", { query: { ...q }, signal }),
   /** Convenience: every material (the demo has a small catalogue). */
   allMaterials: async (): Promise<Material[]> => {
     const page = await apiFetch<MaterialPage>("/materials", { query: { pageSize: 100 } });

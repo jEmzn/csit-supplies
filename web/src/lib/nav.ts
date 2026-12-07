@@ -1,3 +1,4 @@
+import { COMMON_TEXT } from "@/constants/common";
 import type { Notification, Role } from "@/api/types";
 
 export const HOME_BY_ROLE: Record<Role, string> = {
@@ -6,6 +7,15 @@ export const HOME_BY_ROLE: Record<Role, string> = {
 };
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
+export const REQUESTER_STATUS_PATH = "/requisitions/status";
+
+export function requesterStatusPath(tab: "requisitions" | "purchases" = "requisitions") {
+  return tab === "purchases" ? `${REQUESTER_STATUS_PATH}?tab=purchases` : REQUESTER_STATUS_PATH;
+}
+
+export function purchaseRequestFormPath(materialId?: string) {
+  return `${HOME_BY_ROLE.REQUESTER}?purchase=${encodeURIComponent(materialId || "new")}`;
+}
 
 export interface MenuItem {
   href: string;
@@ -20,16 +30,14 @@ export interface MenuItem {
 
 export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
   REQUESTER: [
-    { href: "/requisitions/new", label: "เบิกวัสดุ", testId: "nav-new-requisition", match: ["/requisitions/new"] },
-    { href: "/requisitions/mine", label: "ใบเบิกของฉัน", testId: "nav-my-requisitions", match: ["/requisitions"], exclude: ["/requisitions/new"] },
-    { href: "/purchase-requests/new", label: "แจ้งจัดซื้อเพิ่ม", testId: "nav-new-purchase" },
-    { href: "/purchase-requests/mine", label: "คำขอจัดซื้อของฉัน", testId: "nav-my-purchases" },
+    { href: "/requisitions/new", label: COMMON_TEXT.newRequisition, testId: "nav-new-requisition", match: ["/requisitions/new"] },
+    { href: REQUESTER_STATUS_PATH, label: COMMON_TEXT.itemStatus, testId: "nav-item-status", match: ["/requisitions", "/purchase-requests"], exclude: ["/requisitions/new", "/purchase-requests/new"] },
   ],
   OFFICER: [
-    { href: "/officer/requisitions", label: "ใบเบิกวัสดุ", testId: "nav-officer-requisitions", badgeKey: "pendingRequisitions" },
-    { href: "/officer/purchase-requests", label: "คำขอจัดซื้อเพิ่ม", testId: "nav-officer-purchases" },
-    { href: "/officer/stock", label: "ยอดคงเหลือ / รับเข้า", testId: "nav-officer-stock" },
-    { href: "/officer/reports/monthly", label: "รายงานรายเดือน", testId: "nav-officer-report" },
+    { href: "/officer/reports/monthly", label: COMMON_TEXT.monthlyReport, testId: "nav-officer-report" },
+    { href: "/officer/requisitions", label: COMMON_TEXT.officerRequisitions, testId: "nav-officer-requisitions", badgeKey: "pendingRequisitions" },
+    { href: "/officer/purchase-requests", label: COMMON_TEXT.purchaseRequests, testId: "nav-officer-purchases" },
+    { href: "/officer/stock", label: COMMON_TEXT.stock, testId: "nav-officer-stock" },
   ],
 };
 
@@ -58,7 +66,7 @@ export function notificationHref(n: Pick<Notification, "type" | "refId">): strin
     case "NEW_PURCHASE_REQUEST":
       return `/officer/purchase-requests/${n.refId}`;
     case "PURCHASE_REQUEST_DONE":
-      return "/purchase-requests/mine";
+      return requesterStatusPath("purchases");
     default:
       return "/";
   }

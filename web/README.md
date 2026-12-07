@@ -60,22 +60,24 @@ web/
    │  ├─ types.ts            friendly aliases of the schema types
    │  ├─ client.ts           central fetch wrapper: base URL, Bearer token, 401 handling, {error:{code,message}} parsing, ApiError
    │  └─ endpoints.ts        one typed function per API endpoint (`api.materials(...)`, ...)
+   ├─ constants/             UI text and status labels
    ├─ lib/                   pure, unit-tested logic
-   │  ├─ labels.ts           enum -> Thai labels (the ONLY place enums become text)
+   │  ├─ labels.ts           lookups for Thai labels
    │  ├─ date.ts             Buddhist-era formatting, Bangkok time, relative time, month helpers
    │  ├─ cart.ts             cart rules (BR-2..BR-5), requisition header rules (BR-3), request body builder
    │  ├─ validation.ts       purchase request (BR-10, no past date), stock receipt (BR-14), issued qty (BR-11)
    │  ├─ nav.ts              role menus, route guard rule, notification -> route map
    │  └─ hooks.ts, cn.ts
    ├─ providers/             QueryProvider, AuthProvider, ToastProvider, DraftProvider (cart), Providers
-   ├─ components/
-   │  ├─ ui/                 Button, Field (TextField/SelectField/TextAreaField), Card, StatusBadge, Modal+ConfirmModal, Tabs, Pagination, Feedback (Spinner/EmptyState/ErrorState/Alert)
-   │  ├─ AppShell.tsx        header, role menu, mobile menu, logout
-   │  ├─ AuthGate.tsx        route guard
-   │  ├─ NotificationBell.tsx   C-01
-   │  └─ MaterialCard.tsx
-   ├─ features/              screens (client components), one folder per area
-   │  ├─ auth/ (S-01)  requisitions/ (S-02, S-03, S-04, S-07)  purchase/ (S-05, S-06, S-08)  stock/ (S-10)  reports/ (S-09)
+   ├─ components/            shared components
+   │  ├─ layout/             AppShell, header, footer, account menu, officer sidebar
+   │  ├─ patterns/           forms, dialogs, status badges, pagination, and other shared patterns
+   │  └─ ui/shadcn/           UI primitives
+   ├─ features/              screens, feature components, and their tests
+   │  ├─ auth/               login and AuthGate
+   │  ├─ notifications/      NotificationBell (C-01)
+   │  ├─ requisitions/       requisition screens, MaterialCard, and cart
+   │  └─ purchase/, stock/, reports/
    ├─ app/                   Next routes — thin pages that render a feature screen
    │  ├─ layout.tsx, page.tsx, not-found.tsx, login/
    │  └─ (app)/…             authenticated routes (AuthGate + AppShell + DraftProvider in (app)/layout.tsx)
@@ -90,10 +92,9 @@ web/
 | `/login` | public | S-01 `LoginScreen` | `POST /auth/login`; `GET /auth/me` (on load) |
 | `/requisitions/new` | REQUESTER | S-02 `NewRequisitionScreen` | `GET /rooms`, `/categories`, `/materials?q&categoryId&sort&page&pageSize` |
 | `/requisitions/new/review` | REQUESTER | S-03 `ReviewScreen` | `GET /rooms`, `POST /requisitions` |
-| `/requisitions/mine` | REQUESTER | S-04 `MyRequisitionsScreen` | `GET /requisitions/mine` |
+| `/requisitions/status[?tab=purchases]` | REQUESTER | `RequesterStatusScreen`, S-04 and S-06 | `GET /requisitions/mine`, `GET /purchase-requests/mine` |
 | `/requisitions/{id}` | REQUESTER | S-04 `MyRequisitionDetailScreen` | `GET /requisitions/{id}`, `POST /requisitions/{id}/cancel` |
-| `/purchase-requests/new[?materialId=]` | REQUESTER | S-05 `PurchaseRequestFormScreen` | `GET /materials`, `POST /purchase-requests` |
-| `/purchase-requests/mine` | REQUESTER | S-06 `MyPurchaseRequestsScreen` | `GET /purchase-requests/mine` |
+| `/requisitions/new` (dialog) | REQUESTER | S-05 `PurchaseRequestDialog` | `GET /materials`, `POST /purchase-requests` |
 | `/officer/requisitions` | OFFICER | S-07 `OfficerRequisitionsScreen` | `GET /requisitions?month&requester&location&number&status` |
 | `/officer/requisitions/{id}` | OFFICER | S-07 `OfficerRequisitionDetailScreen` | `GET /requisitions/{id}`, `GET /materials`, `POST …/acknowledge`, `POST …/prepare` |
 | `/officer/purchase-requests` | OFFICER | S-08 `OfficerPurchaseRequestsScreen` | `GET /purchase-requests?status` |

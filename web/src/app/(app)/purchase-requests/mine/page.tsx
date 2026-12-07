@@ -1,5 +1,6 @@
-import { MyPurchaseRequestsScreen } from "@/features/purchase/MyPurchaseRequestsScreen";
+import { redirect } from "next/navigation";
+import { requesterStatusPath } from "@/lib/nav";
 
 export default function Page() {
-  return <MyPurchaseRequestsScreen />;
+  redirect(requesterStatusPath("purchases"));
 }

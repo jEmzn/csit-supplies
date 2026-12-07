@@ -636,6 +636,7 @@ export interface paths {
          * @description Role: REQUESTER
          *     ส่ง `materialId` (วัสดุที่มีในระบบ) หรือ `materialName` (วัสดุที่ไม่มีในระบบ) อย่างใดอย่างหนึ่ง
          *     ถ้าส่ง materialId, BE เติม materialName และ unit จากข้อมูลวัสดุเอง
+         *     ส่ง additionalItems เพื่อเพิ่มวัสดุในคำขอเดียวกัน โดยทุกวัสดุใช้ reason และ neededDate ร่วมกัน
          *     BE สร้าง Notification `NEW_PURCHASE_REQUEST` ให้ OFFICER ทุกคน
          */
         post: {
@@ -1392,7 +1393,7 @@ export interface components {
             pageSize: number;
         };
         /** @description ต้องมี materialId หรือ materialName อย่างใดอย่างหนึ่ง */
-        CreatePurchaseRequestRequest: {
+        CreatePurchaseRequestItem: {
             /** @description วัสดุที่มีในระบบ */
             materialId?: number | null;
             /** @description วัสดุที่ไม่มีในระบบ (บังคับถ้าไม่มี materialId) */
@@ -1402,12 +1403,22 @@ export interface components {
             /** @description หน่วยนับ (ใช้เมื่อไม่มี materialId) */
             unit?: string | null;
             quantity: number;
+        };
+        CreatePurchaseRequestRequest: components["schemas"]["CreatePurchaseRequestItem"] & {
             reason: string;
             /**
              * Format: date
              * @description วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต
              */
             neededDate: string;
+            additionalItems?: components["schemas"]["CreatePurchaseRequestItem"][];
+        };
+        PurchaseRequestItem: {
+            materialId: number | null;
+            materialName: string;
+            spec: string | null;
+            unit: string | null;
+            quantity: number;
         };
         /**
          * @example {
@@ -1438,6 +1449,8 @@ export interface components {
             spec?: string | null;
             unit?: string | null;
             quantity: number;
+            /** @description วัสดุทั้งหมดในคำขอ รวมวัสดุบรรทัดแรกที่แสดงในฟิลด์ด้านบน */
+            items?: components["schemas"]["PurchaseRequestItem"][];
             reason: string;
             /** Format: date */
             neededDate: string;

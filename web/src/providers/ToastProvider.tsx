@@ -1,88 +1,67 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import { COMMON_TEXT } from "@/constants/common";
+import { FEEDBACK_TEXT } from "@/constants/feedback";
+import { createContext, useContext, useId, useMemo, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Alert } from "@/components/ui/shadcn/alert";
+import { Button } from "@/components/ui/shadcn/button";
+import { Toaster } from "@/components/ui/shadcn/sonner";
 
 type ToastKind = "success" | "error" | "info";
-interface ToastItem {
-  id: number;
-  kind: ToastKind;
-  message: string;
-}
-interface ToastApi {
-  success: (message: string) => void;
-  error: (message: string) => void;
-  info: (message: string) => void;
-}
+type ToastApi = Record<ToastKind, (message: string) => void>;
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-const KIND_STYLE: Record<ToastKind, string> = {
-  success: "border-st-done-bd bg-success-50 text-st-done-fg",
-  error: "border-danger-600/40 bg-danger-50 text-danger-700",
-  info: "border-st-ack-bd bg-st-ack-bg text-st-ack-fg",
-};
+const variants = {
+  success: "success",
+  error: "destructive",
+  info: "default",
+} as const;
 
 export function ToastProvider({ children, duration = 5000 }: { children: ReactNode; duration?: number }) {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const nextId = useRef(1);
-
-  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
-  const push = useCallback(
-    (kind: ToastKind, message: string) => {
-      const id = nextId.current++;
-      setToasts((t) => [...t, { id, kind, message }]);
-      if (duration > 0) setTimeout(() => dismiss(id), duration);
-    },
-    [dismiss, duration],
-  );
-
-  const api = useMemo<ToastApi>(
-    () => ({
-      success: (m) => push("success", m),
-      error: (m) => push("error", m),
-      info: (m) => push("info", m),
-    }),
-    [push],
-  );
+  const toasterId = useId();
+  const api = useMemo<ToastApi>(() => {
+    const show = (kind: ToastKind, message: string) => {
+      toast.custom((id) => (
+        <Alert
+          variant={variants[kind]}
+          role={kind === "error" ? "alert" : "status"}
+          data-testid="toast"
+          data-kind={kind}
+          className="flex w-full items-start gap-3 shadow-pop"
+        >
+          <span className="flex-1">{message}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-m-1 min-h-0 px-1 py-1 text-inherit underline-offset-2 hover:bg-transparent hover:underline"
+            aria-label={FEEDBACK_TEXT.dismissToast}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => toast.dismiss(id)}
+          >
+            {COMMON_TEXT.close}
+          </Button>
+        </Alert>
+      ), { toasterId, duration: duration > 0 ? duration : Infinity, unstyled: true });
+    };
+    return {
+      success: (message) => show("success", message),
+      error: (message) => show("error", message),
+      info: (message) => show("info", message),
+    };
+  }, [duration, toasterId]);
 
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div
-        className="pointer-events-none fixed inset-x-0 bottom-16 z-[60] flex flex-col items-center gap-2 p-3 sm:bottom-0 sm:items-end sm:p-4"
-        aria-live="polite"
-        data-testid="toast-region"
-      >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            role={t.kind === "error" ? "alert" : "status"}
-            data-testid="toast"
-            data-kind={t.kind}
-            className={cn(
-              "pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-md border px-4 py-3 text-sm shadow-pop",
-              KIND_STYLE[t.kind],
-            )}
-          >
-            <span className="flex-1">{t.message}</span>
-            <button
-              type="button"
-              onClick={() => dismiss(t.id)}
-              className="-m-1 rounded p-1 font-semibold underline-offset-2 hover:underline"
-              aria-label="ปิดข้อความ"
-            >
-              ปิด
-            </button>
-          </div>
-        ))}
-      </div>
+      <Toaster id={toasterId} />
     </ToastContext.Provider>
   );
 }
 
 export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error("useToast must be used within ToastProvider");
+  if (!ctx) throw new Error(FEEDBACK_TEXT.missingToastProvider);
   return ctx;
 }

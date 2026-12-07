@@ -1,4 +1,6 @@
-import type { CreatePurchaseRequestRequest, CreateStockReceiptRequest } from "@/api/types";
+import { COMMON_TEXT } from "@/constants/common";
+import { VALIDATION_TEXT } from "@/constants/validation";
+import type { CreatePurchaseRequestItem, CreatePurchaseRequestRequest, CreateStockReceiptRequest } from "@/api/types";
 import { isPastDate, todayBangkok } from "./date";
 import { parseQty } from "./cart";
 
@@ -23,30 +25,32 @@ export type PurchaseErrors = Partial<
 export function validatePurchaseForm(v: PurchaseFormValues, today: string = todayBangkok()): PurchaseErrors {
   const e: PurchaseErrors = {};
   if (v.mode === "existing") {
-    if (v.materialId === null) e.materialId = "กรุณาเลือกวัสดุจากรายการ";
+    if (v.materialId === null) e.materialId = VALIDATION_TEXT.selectMaterialFromList;
   } else if (!v.materialName.trim()) {
-    e.materialName = "กรุณากรอกชื่อวัสดุที่ต้องการ";
+    e.materialName = VALIDATION_TEXT.materialNameRequired;
   }
-  if (parseQty(v.quantity) === null) e.quantity = "จำนวนต้องเป็นจำนวนเต็มบวก";
-  if (!v.reason.trim()) e.reason = "กรุณาระบุเหตุผล";
-  if (!v.neededDate) e.neededDate = "กรุณาระบุวันที่ต้องการรับ";
-  else if (isPastDate(v.neededDate, today)) e.neededDate = "วันที่ต้องการรับต้องไม่เป็นวันที่ผ่านมาแล้ว";
+  if (parseQty(v.quantity) === null) e.quantity = COMMON_TEXT.positiveIntegerRequired;
+  if (!v.reason.trim()) e.reason = VALIDATION_TEXT.reasonRequired;
+  if (!v.neededDate) e.neededDate = VALIDATION_TEXT.neededDateRequired;
+  else if (isPastDate(v.neededDate, today)) e.neededDate = VALIDATION_TEXT.neededDateInPast;
   return e;
 }
 
-export function buildPurchaseBody(v: PurchaseFormValues): CreatePurchaseRequestRequest {
+export function buildPurchaseItem(v: PurchaseFormValues): CreatePurchaseRequestItem {
   const quantity = parseQty(v.quantity) ?? 0;
   if (v.mode === "existing") {
-    return { materialId: v.materialId, quantity, reason: v.reason.trim(), neededDate: v.neededDate };
+    return { materialId: v.materialId, quantity };
   }
   return {
     materialName: v.materialName.trim(),
     spec: v.spec.trim() || null,
     unit: v.unit.trim() || null,
     quantity,
-    reason: v.reason.trim(),
-    neededDate: v.neededDate,
   };
+}
+
+export function buildPurchaseBody(v: PurchaseFormValues): CreatePurchaseRequestRequest {
+  return { ...buildPurchaseItem(v), reason: v.reason.trim(), neededDate: v.neededDate };
 }
 
 /* ---------- stock receipt (BR-14) ---------- */
@@ -60,10 +64,10 @@ export type ReceiptErrors = Partial<Record<"materialId" | "quantity" | "received
 
 export function validateReceiptForm(v: ReceiptFormValues, today: string = todayBangkok()): ReceiptErrors {
   const e: ReceiptErrors = {};
-  if (v.materialId === null) e.materialId = "กรุณาเลือกวัสดุ";
-  if (parseQty(v.quantity) === null) e.quantity = "จำนวนต้องเป็นจำนวนเต็มบวก";
-  if (!v.receivedDate) e.receivedDate = "กรุณาระบุวันที่รับเข้า";
-  else if (v.receivedDate > today) e.receivedDate = "วันที่รับเข้าต้องไม่เป็นวันในอนาคต";
+  if (v.materialId === null) e.materialId = VALIDATION_TEXT.materialRequired;
+  if (parseQty(v.quantity) === null) e.quantity = COMMON_TEXT.positiveIntegerRequired;
+  if (!v.receivedDate) e.receivedDate = VALIDATION_TEXT.receivedDateRequired;
+  else if (v.receivedDate > today) e.receivedDate = VALIDATION_TEXT.receivedDateInFuture;
   return e;
 }
 
@@ -79,8 +83,8 @@ export function buildReceiptBody(v: ReceiptFormValues, today: string = todayBang
 
 /* ---------- acknowledge (BR-11) ---------- */
 export function validateIssuedQty(raw: string, requestedQty: number): string | undefined {
-  if (!/^\d+$/.test(raw.trim())) return "กรอกจำนวนเต็มตั้งแต่ 0";
+  if (!/^\d+$/.test(raw.trim())) return VALIDATION_TEXT.nonNegativeQuantityRequired;
   const n = Number(raw);
-  if (n > requestedQty) return `ไม่เกินจำนวนที่ขอ (${requestedQty})`;
+  if (n > requestedQty) return VALIDATION_TEXT.issuedQuantityTooHigh(requestedQty);
   return undefined;
 }

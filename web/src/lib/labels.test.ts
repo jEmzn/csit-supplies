@@ -8,7 +8,6 @@ import {
   notificationTypeLabel,
   purchaseStatusLabel,
   requisitionStatusLabel,
-  requisitionStatusShortLabel,
   requisitionTypeLabel,
   roleLabel,
 } from "./labels";
@@ -25,15 +24,14 @@ describe("enum -> Thai label mapping (01-domain.md section 2)", () => {
   });
 
   it("maps RequisitionStatus", () => {
-    expect(requisitionStatusLabel("PENDING")).toBe("รอรับทราบ");
-    expect(requisitionStatusLabel("ACKNOWLEDGED")).toBe("รับทราบแล้ว (กำลังจัดเตรียม)");
-    expect(requisitionStatusLabel("PREPARED")).toBe("จัดเตรียมเสร็จสิ้น (มารับของได้)");
-    expect(requisitionStatusLabel("CANCELLED")).toBe("ยกเลิกแล้ว");
-    expect(requisitionStatusShortLabel("ACKNOWLEDGED")).toBe("รับทราบแล้ว");
+    expect(requisitionStatusLabel("PENDING")).toBe("ยังไม่ได้จัดเตรียม");
+    expect(requisitionStatusLabel("ACKNOWLEDGED")).toBe("กำลังจัดเตรียม");
+    expect(requisitionStatusLabel("PREPARED")).toBe("จัดเตรียมเสร็จสิ้น");
+    expect(requisitionStatusLabel("CANCELLED")).toBe("ยกเลิก");
   });
 
   it("maps PurchaseRequestStatus", () => {
-    expect(purchaseStatusLabel("PENDING")).toBe("รอดำเนินการ");
+    expect(purchaseStatusLabel("PENDING")).toBe("ยังไม่ได้ดำเนินการ");
     expect(purchaseStatusLabel("DONE")).toBe("ดำเนินการเสร็จสิ้น");
   });
 

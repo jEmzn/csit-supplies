@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AuthGate } from "@/components/AuthGate";
-import { AppShell } from "@/components/AppShell";
+import { AuthGate } from "@/features/auth/AuthGate";
+import { AppShell } from "@/components/layout/AppShell";
 import { DraftProvider } from "@/providers/DraftProvider";
 
 export default function AppLayout({ children }: { children: ReactNode }) {

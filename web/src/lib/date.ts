@@ -1,14 +1,10 @@
+import { COMMON_TEXT } from "@/constants/common";
+import { DATE_TEXT, THAI_MONTHS_FULL, THAI_MONTHS_SHORT } from "@/constants/date";
 /**
  * Date helpers. The API always sends Gregorian ISO strings; the UI shows Buddhist-era dates
  * such as `6 ธ.ค. 2569` in Thailand time (Asia/Bangkok, UTC+7, no DST).
  */
-export const THAI_MONTHS_SHORT = [
-  "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
-];
-export const THAI_MONTHS_FULL = [
-  "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
-  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
-];
+export { THAI_MONTHS_FULL, THAI_MONTHS_SHORT };
 
 const BKK_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -48,39 +44,39 @@ function parseDateOnly(s: string): { year: number; month: number; day: number } 
 
 /** `2026-12-06` or `2026-12-06T09:30:00+07:00` -> `6 ธ.ค. 2569`. */
 export function formatThaiDate(input: string | Date | null | undefined): string {
-  if (!input) return "-";
+  if (!input) return COMMON_TEXT.unavailable;
   const parts = typeof input === "string" && DATE_ONLY.test(input) ? parseDateOnly(input) : bangkokParts(input);
-  if (!parts) return "-";
-  return `${parts.day} ${THAI_MONTHS_SHORT[parts.month - 1]} ${toBuddhistYear(parts.year)}`;
+  if (!parts) return COMMON_TEXT.unavailable;
+  return DATE_TEXT.date(parts.day, THAI_MONTHS_SHORT[parts.month - 1], toBuddhistYear(parts.year));
 }
 
 /** `6 ธ.ค. 2569 09:30 น.` */
 export function formatThaiDateTime(input: string | Date | null | undefined): string {
-  if (!input) return "-";
+  if (!input) return COMMON_TEXT.unavailable;
   const p = bangkokParts(input);
-  if (!p) return "-";
+  if (!p) return COMMON_TEXT.unavailable;
   const hh = String(p.hour).padStart(2, "0");
   const mm = String(p.minute).padStart(2, "0");
-  return `${p.day} ${THAI_MONTHS_SHORT[p.month - 1]} ${toBuddhistYear(p.year)} ${hh}:${mm} น.`;
+  return DATE_TEXT.dateTime(p.day, THAI_MONTHS_SHORT[p.month - 1], toBuddhistYear(p.year), hh, mm);
 }
 
 /** `ธันวาคม 2569` */
 export function formatThaiMonthYear(year: number, month: number): string {
-  return `${THAI_MONTHS_FULL[month - 1]} ${toBuddhistYear(year)}`;
+  return DATE_TEXT.monthYear(THAI_MONTHS_FULL[month - 1], toBuddhistYear(year));
 }
 
 /** Relative time in Thai: "เมื่อสักครู่", "5 นาทีที่แล้ว", "3 ชั่วโมงที่แล้ว", "2 วันที่แล้ว", else a date. */
 export function formatRelativeThai(input: string | Date, now: Date = new Date()): string {
   const date = input instanceof Date ? input : new Date(input);
-  if (Number.isNaN(date.getTime())) return "-";
+  if (Number.isNaN(date.getTime())) return COMMON_TEXT.unavailable;
   const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
-  if (diffSec < 60) return "เมื่อสักครู่";
+  if (diffSec < 60) return DATE_TEXT.justNow;
   const min = Math.floor(diffSec / 60);
-  if (min < 60) return `${min} นาทีที่แล้ว`;
+  if (min < 60) return DATE_TEXT.minutesAgo(min);
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} ชั่วโมงที่แล้ว`;
+  if (hr < 24) return DATE_TEXT.hoursAgo(hr);
   const day = Math.floor(hr / 24);
-  if (day < 7) return `${day} วันที่แล้ว`;
+  if (day < 7) return DATE_TEXT.daysAgo(day);
   return formatThaiDate(date);
 }
 

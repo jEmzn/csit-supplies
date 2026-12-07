@@ -1,5 +1,8 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
+import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,11 +12,13 @@ import type { Material, Requisition } from "@/api/types";
 import { useToast } from "@/providers/ToastProvider";
 import { validateIssuedQty } from "@/lib/validation";
 import { cn } from "@/lib/cn";
-import { Button, LinkButton } from "@/components/ui/Button";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { Alert, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { ConfirmModal } from "@/components/ui/Modal";
-import { Pill } from "@/components/ui/StatusBadge";
+import { Button } from "@/components/ui/shadcn/button";
+import { TableViewport } from "@/components/patterns/TableViewport";
+import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { Alert } from "@/components/ui/shadcn/alert";
+import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { ConfirmModal } from "@/components/patterns/AppDialog";
+import { Pill } from "@/components/patterns/StatusBadge";
 import { RequisitionInfo, RequisitionTimeline } from "./RequisitionParts";
 
 interface BodyProps {
@@ -59,7 +64,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       setNotice(null);
       queryClient.setQueryData(["requisitions", "detail", r.id], updated);
       refreshAfter();
-      toast.success(`รับทราบใบเบิก ${updated.number} แล้ว ยอดคงเหลือถูกตัดตามจำนวนที่จ่ายจริง`);
+      toast.success(REQUISITIONS_TEXT.acknowledgmentSuccess(updated.number));
     },
     onError: (err) => {
       if (onConflict(err)) return;
@@ -86,7 +91,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       setNotice(null);
       queryClient.setQueryData(["requisitions", "detail", r.id], updated);
       refreshAfter();
-      toast.success(`ใบเบิก ${updated.number} จัดเตรียมเสร็จสิ้น แจ้งผู้เบิกแล้ว`);
+      toast.success(REQUISITIONS_TEXT.preparationSuccess(updated.number));
     },
     onError: (err) => {
       if (!onConflict(err)) {
@@ -110,22 +115,24 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   const anyShort = r.items.some((it) => editable && Number(issued[it.materialId]) < it.requestedQty);
 
   return (
-    <div>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader
-        title={`ใบเบิก ${r.number}`}
+        title={REQUISITIONS_TEXT.requisitionTitle(r.number)}
         actions={
           <>
-            <LinkButton href="/officer/requisitions" variant="secondary">
-              กลับไปรายการใบเบิก
-            </LinkButton>
+            <Button asChild variant="outline">
+              <Link href="/officer/requisitions">
+                {REQUISITIONS_TEXT.backToOfficerList}
+              </Link>
+            </Button>
             {r.status === "PENDING" && (
               <Button variant="accent" onClick={requestAcknowledge} data-testid="acknowledge">
-                รับทราบใบเบิก
+                {REQUISITIONS_TEXT.acknowledge}
               </Button>
             )}
             {r.status === "ACKNOWLEDGED" && (
               <Button variant="accent" onClick={() => setConfirm("prepare")} data-testid="prepare">
-                จัดเตรียมเสร็จสิ้น
+                {REQUISITIONS_TEXT.prepared}
               </Button>
             )}
           </>
@@ -133,106 +140,108 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       />
 
       {notice && (
-        <Alert tone="error" className="mb-4" testId="status-notice">
+        <Alert variant="destructive" className="mb-4" data-testid="status-notice">
           {notice}
         </Alert>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-5">
-          <CardSection title="ข้อมูลใบเบิก">
+      <div className="grid min-h-0 flex-1 gap-5 @min-[60rem]/officer:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-5">
+          <CardSection title={REQUISITIONS_TEXT.requisitionInfo}>
             <RequisitionInfo requisition={r} />
           </CardSection>
 
-          <CardSection title={editable ? "รายการวัสดุ และจำนวนที่จ่ายจริง" : "รายการวัสดุ"}>
+          <CardSection title={editable ? REQUISITIONS_TEXT.issuePanelTitle : COMMON_TEXT.materialList} className="flex min-h-0 min-w-0 flex-1 flex-col">
             {editable && (
               <p className="mb-3 text-sm text-muted">
-                ค่าเริ่มต้นคือจำนวนที่ขอ ลดได้ตั้งแต่ 0 ถึงจำนวนที่ขอ หากของไม่พอหรือจ่ายไม่ครบ ยอดคงเหลือจะลดตามจำนวนที่จ่ายจริงเมื่อกดรับทราบ
+                {REQUISITIONS_TEXT.issueInstructions}
               </p>
             )}
-            <table className="rtable" data-testid="items-table">
-              <thead>
-                <tr>
-                  <th>วัสดุ</th>
-                  <th className="num">ยอดคงเหลือปัจจุบัน</th>
-                  <th className="num">จำนวนที่ขอ</th>
-                  <th className="num">จำนวนที่จ่ายจริง</th>
-                  <th>หน่วย</th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.items.map((it) => {
-                  const m = matById.get(it.materialId);
-                  const value = issued[it.materialId] ?? "";
-                  const short = editable && value !== "" && Number(value) < it.requestedQty;
-                  const err = rowErrors[it.materialId];
-                  return (
-                    <tr key={it.materialId} data-testid="item-row" data-material-id={it.materialId} data-short={short ? "true" : "false"} className={cn(short && "bg-accent-100/60")}>
-                      <td data-label="วัสดุ">
-                        <span className="font-semibold">{it.materialName}</span>
-                        <span className="block text-sm text-muted">
-                          {it.materialCode}
-                          {it.model ? ` · ${it.model}` : ""}
-                        </span>
-                      </td>
-                      <td className="num" data-label="ยอดคงเหลือปัจจุบัน" data-testid="current-balance">
-                        {m ? m.balance : "-"}
-                      </td>
-                      <td className="num" data-label="จำนวนที่ขอ" data-testid="requested-qty">
-                        {it.requestedQty}
-                      </td>
-                      <td className="num" data-label="จำนวนที่จ่ายจริง">
-                        {editable ? (
-                          <div className="flex flex-col items-end gap-1">
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              max={it.requestedQty}
-                              step={1}
-                              value={value}
-                              onChange={(e) => {
-                                setIssued((s) => ({ ...s, [it.materialId]: e.target.value }));
-                                setRowErrors((x) => {
-                                  const { [it.materialId]: _removed, ...rest } = x;
-                                  void _removed;
-                                  return rest;
-                                });
-                              }}
-                              aria-label={`จำนวนที่จ่ายจริง ${it.materialName}`}
-                              aria-invalid={err ? true : undefined}
-                              data-testid={`issued-qty-${it.materialId}`}
-                              className={cn("min-h-10 w-24 rounded-md border bg-surface px-2 text-center", err ? "border-danger-600" : "border-line")}
-                            />
-                            {short && <Pill tone="warn">จ่ายน้อยกว่าที่ขอ</Pill>}
-                            {err && (
-                              <span role="alert" className="text-sm font-medium text-danger-600" data-testid="issued-qty-error">
-                                {err}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span data-testid="issued-qty">{it.issuedQty ?? "-"}</span>
-                        )}
-                      </td>
-                      <td data-label="หน่วย">{it.unit}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <TableViewport label={REQUISITIONS_TEXT.issueListLabel} className="max-h-[65dvh] overscroll-auto">
+              <table className="rtable" data-testid="items-table">
+                <thead>
+                  <tr>
+                    <th>{COMMON_TEXT.material}</th>
+                    <th className="num">{REQUISITIONS_TEXT.currentBalance}</th>
+                    <th className="num">{REQUISITIONS_TEXT.requestedQty}</th>
+                    <th className="num">{REQUISITIONS_TEXT.issuedQty}</th>
+                    <th>{COMMON_TEXT.unit}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.items.map((it) => {
+                    const m = matById.get(it.materialId);
+                    const value = issued[it.materialId] ?? "";
+                    const short = editable && value !== "" && Number(value) < it.requestedQty;
+                    const err = rowErrors[it.materialId];
+                    return (
+                      <tr key={it.materialId} data-testid="item-row" data-material-id={it.materialId} data-short={short ? "true" : "false"} className={cn(short && "bg-accent-100/60")}>
+                        <td data-label={COMMON_TEXT.material}>
+                          <span className="font-semibold">{it.materialName}</span>
+                          <span className="block text-sm text-muted">
+                            {it.materialCode}
+                            {COMMON_TEXT.detailSuffix(it.model)}
+                          </span>
+                        </td>
+                        <td className="num" data-label={REQUISITIONS_TEXT.currentBalance} data-testid="current-balance">
+                          {m ? m.balance : COMMON_TEXT.unavailable}
+                        </td>
+                        <td className="num" data-label={REQUISITIONS_TEXT.requestedQty} data-testid="requested-qty">
+                          {it.requestedQty}
+                        </td>
+                        <td className="num" data-label={REQUISITIONS_TEXT.issuedQty}>
+                          {editable ? (
+                            <div className="flex flex-col items-end gap-1">
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={it.requestedQty}
+                                step={1}
+                                value={value}
+                                onChange={(e) => {
+                                  setIssued((s) => ({ ...s, [it.materialId]: e.target.value }));
+                                  setRowErrors((x) => {
+                                    const { [it.materialId]: _removed, ...rest } = x;
+                                    void _removed;
+                                    return rest;
+                                  });
+                                }}
+                                aria-label={REQUISITIONS_TEXT.issuedQtyLabel(it.materialName)}
+                                aria-invalid={err ? true : undefined}
+                                data-testid={`issued-qty-${it.materialId}`}
+                                className={cn("min-h-10 w-24 rounded-md border bg-surface px-2 text-center", err ? "border-danger-600" : "border-line")}
+                              />
+                              {short && <Pill tone="warn">{REQUISITIONS_TEXT.partialIssue}</Pill>}
+                              {err && (
+                                <span role="alert" className="text-sm font-medium text-danger-600" data-testid="issued-qty-error">
+                                  {err}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span data-testid="issued-qty">{it.issuedQty ?? "-"}</span>
+                          )}
+                        </td>
+                        <td data-label={COMMON_TEXT.unit}>{it.unit}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableViewport>
           </CardSection>
         </div>
-        <CardSection title="ติดตามสถานะ" className="self-start">
+        <CardSection title={REQUISITIONS_TEXT.trackStatus} className="self-start">
           <RequisitionTimeline requisition={r} />
         </CardSection>
       </div>
 
       <ConfirmModal
         open={confirm === "ack"}
-        title="ยืนยันการรับทราบใบเบิก"
-        message={`รับทราบใบเบิก ${r.number} และบันทึกจำนวนที่จ่ายจริง? ยอดคงเหลือจะถูกตัดทันที`}
-        confirmLabel="ยืนยันรับทราบ"
+        title={REQUISITIONS_TEXT.acknowledgeConfirmationTitle}
+        message={REQUISITIONS_TEXT.acknowledgeConfirmationBody(r.number)}
+        confirmLabel={REQUISITIONS_TEXT.confirmAcknowledgment}
         loading={acknowledge.isPending}
         onConfirm={() => acknowledge.mutate()}
         onCancel={() => setConfirm(null)}
@@ -242,19 +251,19 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
             <li key={it.materialId} className="flex justify-between gap-3 px-3 py-2">
               <span>{it.materialName}</span>
               <span className="whitespace-nowrap font-semibold">
-                {issued[it.materialId]} / {it.requestedQty} {it.unit}
+                {issued[it.materialId]}{COMMON_TEXT.slashSeparator}{it.requestedQty} {it.unit}
               </span>
             </li>
           ))}
         </ul>
-        {anyShort && <p className="mt-2 text-sm text-st-pending-fg">มีรายการที่จ่ายน้อยกว่าที่ขอ ส่วนต่างจะกลับมาอยู่ในยอดที่เบิกได้</p>}
+        {anyShort && <p className="mt-2 text-sm text-st-pending-fg">{REQUISITIONS_TEXT.partialIssueNotice}</p>}
       </ConfirmModal>
 
       <ConfirmModal
         open={confirm === "prepare"}
-        title="ยืนยันการจัดเตรียมเสร็จสิ้น"
-        message={`จัดเตรียมวัสดุตามใบเบิก ${r.number} เสร็จแล้ว และแจ้งผู้เบิกให้มารับของ?`}
-        confirmLabel="ยืนยันจัดเตรียมเสร็จสิ้น"
+        title={REQUISITIONS_TEXT.prepareConfirmationTitle}
+        message={REQUISITIONS_TEXT.prepareConfirmationBody(r.number)}
+        confirmLabel={REQUISITIONS_TEXT.confirmPreparation}
         loading={prepare.isPending}
         onConfirm={() => prepare.mutate()}
         onCancel={() => setConfirm(null)}
@@ -270,7 +279,7 @@ export function OfficerRequisitionDetailScreen() {
   const q = useQuery({ queryKey: ["requisitions", "detail", id], queryFn: () => api.requisition(id), enabled: Number.isFinite(id) });
   const materials = useQuery({ queryKey: ["materials", "all"], queryFn: api.allMaterials });
 
-  if (q.isLoading) return <Spinner />;
+  if (q.isLoading) return <LoadingState />;
   if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   return <OfficerRequisitionBody key={q.data.id} requisition={q.data} materials={materials.data} />;
 }

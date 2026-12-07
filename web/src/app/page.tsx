@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/providers/AuthProvider";
 import { homePathFor } from "@/lib/nav";
-import { Spinner } from "@/components/ui/Feedback";
+import { LoadingState } from "@/components/patterns/AsyncState";
 
 /** `/` -> role home page, or /login when signed out. */
 export default function IndexPage() {
@@ -14,5 +14,5 @@ export default function IndexPage() {
     if (status === "anon") router.replace("/login");
     else if (status === "authed" && user) router.replace(homePathFor(user.role));
   }, [status, user, router]);
-  return <Spinner />;
+  return <LoadingState />;
 }

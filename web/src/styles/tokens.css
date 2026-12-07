@@ -1,0 +1,84 @@
+/* CSIT palette, typography, radii, and shadows. See web/DESIGN.md. */
+@theme {
+  /* brand: deep indigo */
+  --color-primary-50: #f6f4fb;
+  --color-primary-100: #ece8f7;
+  --color-primary-200: #d9d0ee;
+  --color-primary-300: #b9a9de;
+  --color-primary-500: #5b44a8;
+  --color-primary-600: #4a3590;
+  --color-primary-700: #3a2776;
+  --color-primary-800: #26164f;
+  --color-primary-900: #1a0f38;
+
+  /* secondary: navy */
+  --color-navy-50: #e8eef5;
+  --color-navy-100: #cfdcea;
+  --color-navy-700: #0a3a6b;
+  --color-navy-800: #002954;
+
+  /* accent: orange */
+  --color-accent-100: #ffe9d6;
+  --color-accent-300: #fdb97f;
+  --color-accent-500: #fd9543;
+  --color-accent-600: #f07a1a;
+  --color-accent-700: #b4540a;
+
+  /* neutrals */
+  --color-ink: #1f1b2e;
+  --color-muted: #5b5670;
+  --color-line: #ddd9e8;
+  --color-surface: #ffffff;
+  --color-canvas: #f6f5fa;
+
+  /* semantic */
+  --color-danger-50: #fdecec;
+  --color-danger-600: #b91c1c;
+  --color-danger-700: #991b1b;
+  --color-success-50: #e7f6ec;
+  --color-success-700: #166534;
+  --color-warning-50: #fff6dd;
+  --color-warning-700: #8a5300;
+
+  /* status badges (01-domain.md section 2): yellow / blue / green / grey */
+  --color-st-pending-bg: #fef3c7;
+  --color-st-pending-fg: #6b4200;
+  --color-st-pending-bd: #f2cf6b;
+  --color-st-ack-bg: #dbeafe;
+  --color-st-ack-fg: #17337c;
+  --color-st-ack-bd: #93b8f5;
+  --color-st-done-bg: #dcfce7;
+  --color-st-done-fg: #14532d;
+  --color-st-done-bd: #86d6a0;
+  --color-st-cancel-bg: #e5e7eb;
+  --color-st-cancel-fg: #374151;
+  --color-st-cancel-bd: #c3c7cf;
+
+  --font-sans: var(--font-sarabun), "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-card: 0 1px 2px rgb(38 22 79 / 0.06), 0 1px 3px rgb(38 22 79 / 0.08);
+  --shadow-pop: 0 10px 30px rgb(26 15 56 / 0.18), 0 2px 6px rgb(26 15 56 / 0.1);
+}
+
+/* Semantic aliases for the shadcn components. */
+@theme inline {
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-ink);
+  --color-primary: var(--color-primary-800);
+  --color-primary-foreground: var(--color-surface);
+  --color-secondary: var(--color-primary-50);
+  --color-secondary-foreground: var(--color-primary-800);
+  --color-accent: var(--color-accent-500);
+  --color-accent-foreground: var(--color-primary-900);
+  --color-muted-foreground: var(--color-muted);
+  --color-destructive: var(--color-danger-600);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-accent-500);
+}

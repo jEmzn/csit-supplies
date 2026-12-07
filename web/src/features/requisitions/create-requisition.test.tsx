@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { pickDate, pickOption } from "@/test/controls";
+import { todayBangkok } from "@/lib/date";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewRequisitionScreen } from "./NewRequisitionScreen";
 import { ReviewScreen } from "./ReviewScreen";
 import { mockFetch, renderWithProviders } from "@/test/utils";
-import { material, requester, requisition } from "@/test/fixtures";
+import { material, purchaseRequest, requester, requisition } from "@/test/fixtures";
 import { router } from "@/test/navigation-mock";
 import { DRAFT_STORAGE_KEY, type DraftState } from "@/providers/DraftProvider";
 
@@ -18,28 +20,68 @@ const baseRoutes = () => ({
   "GET /materials": { body: { items: [pen, brush, paper], total: 3, page: 1, pageSize: 24 } },
 });
 
+async function confirmRoom(room = "SC2-201") {
+  await userEvent.click(screen.getByTestId("type-room"));
+  await pickOption("room-select", room);
+  await userEvent.click(screen.getByTestId("confirm-requisition-type"));
+}
+
 describe("NewRequisitionScreen (S-02)", () => {
-  it("renders material cards with balance AND available, out-of-stock badge and purchase link", async () => {
+  it("renders material cards and opens the purchase dialog with the out-of-stock item prefilled", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await confirmRoom();
     const cards = await screen.findAllByTestId("material-card");
     expect(cards).toHaveLength(3);
+    expect(screen.getByRole("heading", { name: "รายการวัสดุ" })).toBeInTheDocument();
+    const requesterNav = screen.getByTestId("main-nav");
+    expect(requesterNav.parentElement).toContainElement(screen.getByTestId("requisition-type-summary"));
+    expect(within(requesterNav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "รายการ"]);
     expect(within(cards[0]).getByTestId("material-balance")).toHaveTextContent("30");
     expect(within(cards[0]).getByTestId("material-available")).toHaveTextContent("28");
     expect(within(cards[2]).getByTestId("out-of-stock-badge")).toBeInTheDocument();
-    expect(within(cards[2]).getByTestId("add-to-cart")).toBeDisabled();
-    expect(within(cards[2]).getByTestId("purchase-link")).toHaveAttribute("href", "/purchase-requests/new?materialId=3");
+    expect(within(cards[2]).queryByTestId("add-to-cart")).not.toBeInTheDocument();
+    await userEvent.click(within(cards[2]).getByTestId("purchase-request-material"));
+    expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
+    expect(screen.getByTestId("selected-material-name")).toHaveTextContent(paper.name);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("submits a new material from the catalogue dialog without navigating or clearing the cart", async () => {
+    const { calls } = mockFetch({ ...baseRoutes(), "POST /purchase-requests": { status: 201, body: purchaseRequest({ materialId: null }) } });
+    renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await confirmRoom();
+    const [card] = await screen.findAllByTestId("material-card");
+    await userEvent.click(within(card).getByTestId("add-to-cart"));
+    await userEvent.click(screen.getByTestId("open-purchase-request"));
+    await userEvent.click(screen.getByTestId("mode-new"));
+    await userEvent.type(screen.getByTestId("pr-material-name"), "ปากกาเลเซอร์");
+    await userEvent.type(screen.getByTestId("pr-reason"), "ใช้สอน");
+    await pickDate("pr-needed-date", todayBangkok());
+    await userEvent.click(screen.getByTestId("pr-submit"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("purchase-request-dialog")).not.toBeInTheDocument());
+    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ materialName: "ปากกาเลเซอร์", quantity: 1 });
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("1 ด้าม");
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("type selection: room dropdown with 'สถานที่อื่น', free-text appears only for other location; official shows task field", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
-    await screen.findAllByTestId("material-card");
-    const select = screen.getByTestId("room-select") as HTMLSelectElement;
-    const labels = Array.from(select.options).map((o) => o.textContent);
+    const dialog = screen.getByRole("dialog", { name: "เลือกประเภทการเบิก" });
+    expect(screen.queryByTestId("material-list")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "ปิดหน้าต่าง" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("confirm-requisition-type"));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("กรุณาเลือกประเภทการเบิก");
+    await userEvent.click(screen.getByTestId("type-room"));
+    await userEvent.click(screen.getByTestId("room-select"));
+    const labels = (await screen.findAllByRole("option")).map((option) => option.textContent);
     expect(labels).toEqual(["-- เลือกห้อง --", "SC2-201", "SC2-305", "สถานที่อื่น (สำหรับกิจกรรม)"]);
     expect(screen.queryByTestId("other-location")).toBeNull();
-    await userEvent.selectOptions(select, "OTHER");
+    await userEvent.click(screen.getByRole("option", { name: "สถานที่อื่น (สำหรับกิจกรรม)" }));
     expect(screen.getByTestId("other-location")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("type-official"));
     expect(screen.queryByTestId("room-select")).toBeNull();
@@ -49,10 +91,12 @@ describe("NewRequisitionScreen (S-02)", () => {
   it("search is debounced and sent with category and sort", async () => {
     const { calls } = mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await confirmRoom();
     await screen.findAllByTestId("material-card");
     await userEvent.type(screen.getByTestId("material-search"), "ปากกา");
-    await userEvent.selectOptions(screen.getByTestId("category-select"), "1");
-    await userEvent.selectOptions(screen.getByTestId("sort-select"), "frequency");
+    const desktopFilters = within(screen.getByTestId("desktop-material-filters"));
+    await userEvent.click(desktopFilters.getByRole("checkbox", { name: "เครื่องเขียน" }));
+    await userEvent.click(desktopFilters.getByRole("radio", { name: "เบิกบ่อย" }));
     await waitFor(() => {
       const last = calls.filter((c) => c.path === "/materials").at(-1)!;
       const sp = new URLSearchParams(last.search);
@@ -63,76 +107,136 @@ describe("NewRequisitionScreen (S-02)", () => {
     // debounce: not one request per keystroke
     const withQ = calls.filter((c) => c.path === "/materials" && new URLSearchParams(c.search).get("q"));
     expect(withQ.length).toBeLessThanOrEqual(2);
+
+    await userEvent.click(screen.getByRole("button", { name: "กรอง" }));
+    const mobileFilters = within(screen.getByRole("dialog", { name: "กรองวัสดุ" }));
+    expect(mobileFilters.getByRole("checkbox", { name: "เครื่องเขียน" })).toBeChecked();
+    expect(mobileFilters.getByRole("radio", { name: "เบิกบ่อย" })).toBeChecked();
+    await userEvent.click(mobileFilters.getByRole("checkbox", { name: "เครื่องเขียน" }));
+    expect(desktopFilters.getByRole("checkbox", { name: "เครื่องเขียน" })).not.toBeChecked();
   });
 
-  it("cart: adds, merges duplicates (BR-4), caps at available (BR-5) and removes lines", async () => {
+  it("combines checked categories across API pages while keeping the server's order", async () => {
+    const other = material({ id: 5, code: "IT-001", categoryId: 3, categoryName: "ไอที" });
+    const sorted = [paper, other, pen, brush];
+    mockFetch({
+      ...baseRoutes(),
+      "GET /materials": ({ url }) => {
+        const page = Number(url.searchParams.get("page") ?? 1);
+        const categoryId = Number(url.searchParams.get("categoryId"));
+        if (url.searchParams.get("pageSize") === "100") {
+          return { body: { items: sorted.slice((page - 1) * 2, page * 2), total: sorted.length, page, pageSize: 2 } };
+        }
+        const items = categoryId ? sorted.filter((item) => item.categoryId === categoryId) : sorted;
+        return { body: { items, total: items.length, page, pageSize: 24 } };
+      },
+    });
+    renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await confirmRoom();
+    const desktopFilters = within(screen.getByTestId("desktop-material-filters"));
+    await userEvent.click(desktopFilters.getByRole("checkbox", { name: "เครื่องเขียน" }));
+    await userEvent.click(desktopFilters.getByRole("checkbox", { name: "กระดาษ" }));
+    await waitFor(() => {
+      const cards = screen.getAllByTestId("material-card");
+      expect(cards.map((card) => card.dataset.code)).toEqual([paper.code, pen.code, brush.code]);
+    });
+  });
+
+  it("keeps the material controls and cart in sync when incrementing, editing, or removing a line", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await confirmRoom();
     const cards = await screen.findAllByTestId("material-card");
-    const penQty = within(cards[0]).getByTestId("qty-input");
+    const penCard = within(cards[0]);
+    expect(penCard.queryByTestId("qty-input")).not.toBeInTheDocument();
+    await userEvent.click(penCard.getByTestId("add-to-cart"));
+    const penQty = penCard.getByTestId("qty-input");
+    expect(penQty).toHaveValue("1");
     await userEvent.clear(penQty);
     await userEvent.type(penQty, "3");
-    await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
     expect(screen.getAllByTestId("cart-line")).toHaveLength(1);
-    expect(screen.getByTestId("cart-qty-1")).toHaveValue(3);
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("3 ด้าม");
 
-    // add the same material again -> merged into one line
-    await userEvent.clear(penQty);
-    await userEvent.type(penQty, "2");
-    await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
+    await userEvent.click(penCard.getByTestId("add-to-cart"));
     expect(screen.getAllByTestId("cart-line")).toHaveLength(1);
-    expect(screen.getByTestId("cart-qty-1")).toHaveValue(5);
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("4 ด้าม");
+    await userEvent.click(penCard.getByTestId("decrease-cart-qty"));
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("3 ด้าม");
+    expect(penQty).toHaveValue("3");
 
-    // over the available amount for the brush (8)
-    const brushQty = within(cards[1]).getByTestId("qty-input");
+    const brushCard = within(cards[1]);
+    await userEvent.click(brushCard.getByTestId("add-to-cart"));
+    const brushQty = brushCard.getByTestId("qty-input");
     await userEvent.clear(brushQty);
     await userEvent.type(brushQty, "9");
-    await userEvent.click(within(cards[1]).getByTestId("add-to-cart"));
-    expect(within(cards[1]).getByTestId("qty-error")).toHaveTextContent("เบิกได้สูงสุด 8 อัน");
-    expect(screen.getAllByTestId("cart-line")).toHaveLength(1);
+    expect(brushCard.getByTestId("qty-error")).toHaveTextContent("เบิกได้สูงสุด 8 อัน");
+    expect(screen.getByTestId("cart-qty-4")).toHaveTextContent("1 อัน");
+    await userEvent.click(brushCard.getByTestId("decrease-cart-qty"));
+    expect(screen.queryByTestId("cart-qty-4")).not.toBeInTheDocument();
+    expect(brushCard.queryByTestId("qty-input")).not.toBeInTheDocument();
 
-    // editing a cart quantity above available is rejected
-    const cartQty = screen.getByTestId("cart-qty-1");
-    await userEvent.clear(cartQty);
-    await userEvent.type(cartQty, "29");
-    expect(screen.getByTestId("cart-line-error")).toHaveTextContent("เบิกได้สูงสุด 28 ด้าม");
-
-    await userEvent.click(screen.getByTestId("cart-remove-1"));
+    const cartItems = screen.getByTestId("cart-items");
+    expect(cartItems.querySelector("input")).toBeNull();
+    expect(cartItems).not.toContainElement(screen.getByTestId("go-review"));
+    await userEvent.click(within(cartItems).getByRole("button", { name: `ลบ ${pen.name} ออกจากตะกร้า` }));
     expect(screen.queryAllByTestId("cart-line")).toHaveLength(0);
+    expect(penCard.queryByTestId("qty-input")).not.toBeInTheDocument();
     expect(screen.getByTestId("cart-empty")).toBeInTheDocument();
   });
 
-  it("cannot go to review without a room / other location (BR-3) or with an empty cart", async () => {
+  it("requires details before opening the catalogue and items before opening review", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
-    const cards = await screen.findAllByTestId("material-card");
-    await userEvent.click(screen.getByTestId("go-review"));
-    expect(screen.getByTestId("cart-form-error")).toBeInTheDocument();
-
-    await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
-    await userEvent.click(screen.getByTestId("go-review"));
+    await userEvent.click(screen.getByTestId("type-room"));
+    await userEvent.click(screen.getByTestId("confirm-requisition-type"));
     expect(screen.getByTestId("error-room-select")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่อื่น");
     expect(router.push).not.toHaveBeenCalled();
 
-    await userEvent.selectOptions(screen.getByTestId("room-select"), "OTHER");
-    await userEvent.click(screen.getByTestId("go-review"));
+    await pickOption("room-select", "สถานที่อื่น (สำหรับกิจกรรม)");
+    await userEvent.click(screen.getByTestId("confirm-requisition-type"));
     expect(screen.getByTestId("error-other-location")).toBeInTheDocument();
     await userEvent.type(screen.getByTestId("other-location"), "ลานกิจกรรม");
+    await userEvent.click(screen.getByTestId("confirm-requisition-type"));
+    const cards = await screen.findAllByTestId("material-card");
+    expect(screen.getByTestId("requisition-type-summary")).toHaveTextContent("ลานกิจกรรม");
+    await userEvent.click(screen.getByTestId("go-review"));
+    expect(screen.getByTestId("cart-form-error")).toBeInTheDocument();
+    await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
     await userEvent.click(screen.getByTestId("go-review"));
     expect(router.push).toHaveBeenCalledWith("/requisitions/new/review");
   });
 
-  it("OFFICIAL needs the official task", async () => {
+  it("can change the draft type, validates the official task, and retains the cart", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await confirmRoom();
     const cards = await screen.findAllByTestId("material-card");
-    await userEvent.click(screen.getByTestId("type-official"));
     await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
-    await userEvent.click(screen.getByTestId("go-review"));
+    const changeButton = screen.getByTestId("change-requisition-type");
+    await userEvent.click(changeButton);
+    await userEvent.click(screen.getByTestId("type-official"));
+    await userEvent.click(screen.getByRole("button", { name: "ยกเลิก" }));
+    expect(screen.getByTestId("requisition-type-summary")).toHaveTextContent("SC2-201");
+    await waitFor(() => expect(changeButton).toHaveFocus());
+    await userEvent.click(changeButton);
+    await userEvent.click(screen.getByTestId("type-official"));
+    await userEvent.click(screen.getByTestId("confirm-requisition-type"));
     expect(screen.getByTestId("error-official-task")).toBeInTheDocument();
     await userEvent.type(screen.getByTestId("official-task"), "งานประชุม");
+    await userEvent.click(screen.getByTestId("confirm-requisition-type"));
+    expect(screen.getByTestId("requisition-type-summary")).toHaveTextContent("งานประชุม");
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("1 ด้าม");
     await userEvent.click(screen.getByTestId("go-review"));
     expect(router.push).toHaveBeenCalledWith("/requisitions/new/review");
+  });
+
+  it("opens the catalogue with a valid saved draft when returning from review", async () => {
+    mockFetch(baseRoutes());
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "จัดประชุม" }, lines: [line(pen, 2)] });
+    renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    expect(await screen.findByTestId("requisition-type-summary")).toHaveTextContent("จัดประชุม");
+    expect(screen.queryByTestId("requisition-type-dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("2 ด้าม");
   });
 });
 
@@ -148,8 +252,9 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getByTestId("review-empty")).toBeInTheDocument();
   });
 
-  it("shows type, room name, items and submits the right body; success clears the draft and opens the detail", async () => {
-    seedDraft({ header: { type: "ROOM_ACTIVITY", room: 1, otherLocation: "", officialTask: "", purpose: "" }, lines: [line(pen, 2), line(brush, 1)] });
+  it("reviews an existing draft, omits legacy purpose and submits the items", async () => {
+    const savedHeader = { type: "ROOM_ACTIVITY" as const, room: 1, otherLocation: "", officialTask: "", purpose: "ใช้สอน" };
+    seedDraft({ header: savedHeader, lines: [line(pen, 2), line(brush, 1)] });
     const { calls } = mockFetch({
       ...baseRoutes(),
       "POST /requisitions": { status: 201, body: requisition({ id: 8, number: "REQ-202612-0003" }) },
@@ -158,12 +263,13 @@ describe("ReviewScreen (S-03)", () => {
     expect(await screen.findByTestId("review-type")).toHaveTextContent("ใช้ในห้องและกิจกรรม");
     await waitFor(() => expect(screen.getByTestId("review-location")).toHaveTextContent("SC2-201"));
     expect(screen.getAllByTestId("review-row")).toHaveLength(2);
-    await userEvent.type(screen.getByTestId("review-purpose"), "ใช้สอน");
+    expect(screen.queryByRole("textbox", { name: /วัตถุประสงค์/ })).not.toBeInTheDocument();
+    expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).not.toContain("purpose");
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/8"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     expect(post.body).toEqual({
-      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null, purpose: "ใช้สอน",
+      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null,
       items: [{ materialId: 1, requestedQty: 2 }, { materialId: 4, requestedQty: 1 }],
     });
     expect(screen.getByTestId("toast")).toHaveTextContent("ส่งใบเบิก REQ-202612-0003 เรียบร้อย");
@@ -171,7 +277,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("409 INSUFFICIENT_AVAILABLE: stays on the page and highlights the rows with the latest available", async () => {
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม", purpose: "" }, lines: [line(pen, 2), line(brush, 3)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม" }, lines: [line(pen, 2), line(brush, 3)] });
     mockFetch({
       ...baseRoutes(),
       "POST /requisitions": {
@@ -204,7 +310,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("409: a conflicting row can be removed", async () => {
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม", purpose: "" }, lines: [line(pen, 2), line(brush, 3)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม" }, lines: [line(pen, 2), line(brush, 3)] });
     mockFetch({
       ...baseRoutes(),
       "POST /requisitions": {
@@ -220,7 +326,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("400: lists the server's validation messages", async () => {
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม", purpose: "" }, lines: [line(pen, 2)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม" }, lines: [line(pen, 2)] });
     mockFetch({
       ...baseRoutes(),
       "POST /requisitions": {
@@ -234,11 +340,13 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("incomplete header (e.g. no room) blocks submit and points back to edit", () => {
-    seedDraft({ header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "", purpose: "" }, lines: [line(pen, 2)] });
+    seedDraft({ header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" }, lines: [line(pen, 2)] });
     mockFetch(baseRoutes());
     renderWithProviders(<ReviewScreen />, { user: requester });
     expect(screen.getByTestId("review-local-errors")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่อื่น");
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     expect(screen.getByTestId("review-edit")).toHaveAttribute("href", "/requisitions/new");
+    expect(screen.getByTestId("review-edit")).toHaveAccessibleName("กลับไปเลือกวัสดุ");
+    expect(screen.getByTestId("review-edit").textContent).toBe("");
   });
 });

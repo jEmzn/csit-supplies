@@ -11,35 +11,65 @@ let reqNumber = '';
 test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
   test('F1: S-02 shows balance + available, out-of-stock and over-limit rules', async ({ page }) => {
     await login(page, USERS.requester1);
+    await chooseRoom(page);
+    await expect(page.getByTestId('material-card').first()).toBeVisible();
+    await expect(page.locator('main').getByTestId('main-nav').getByTestId('nav-new-requisition')).toHaveAttribute('aria-current', 'page');
+    const desktopFilters = page.getByTestId('desktop-material-filters');
+    await expect(desktopFilters.getByRole('checkbox').first()).toBeVisible();
+    await expect(desktopFilters.getByRole('radio', { name: 'ชื่อ ก–ฮ' })).toBeChecked();
+    await expect(page.getByTestId('material-filters')).toBeHidden();
+    const scroll = await page.locator('main').evaluate((main) => {
+      const workspace = main.parentElement!;
+      const footer = workspace.querySelector('footer')!;
+      const positions = () => ['requisition-type-summary', 'material-search', 'cart', 'material-list'].map(
+        (id) => main.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top,
+      );
+      const before = positions();
+      const footerBelowViewport = footer.getBoundingClientRect().top >= workspace.getBoundingClientRect().bottom;
+      workspace.scrollTop = 160;
+      const distance = workspace.scrollTop;
+      const deltas = positions().map((top, index) => top - before[index]);
+      workspace.scrollTop = workspace.scrollHeight;
+      const footerAtEnd = footer.getBoundingClientRect().bottom <= workspace.getBoundingClientRect().bottom + 1;
+      workspace.scrollTop = 0;
+      return { distance, deltas, footerBelowViewport, footerAtEnd };
+    });
+    expect(scroll.distance).toBeGreaterThan(0);
+    for (const delta of scroll.deltas.slice(0, 3)) expect(Math.abs(delta)).toBeLessThanOrEqual(1);
+    expect(scroll.deltas[3]).toBeLessThan(0);
+    expect(scroll.footerBelowViewport).toBe(true);
+    expect(scroll.footerAtEnd).toBe(true);
+
     const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
     await expect(st001.getByTestId('material-balance')).toContainText('30');
     await expect(st001.getByTestId('material-available')).toContainText('28');
 
     const pp001 = await findMaterial(page, 'PP-001', 'กระดาษ A4');
     await expect(pp001.getByTestId('out-of-stock-badge')).toBeVisible();
-    await expect(pp001.getByTestId('add-to-cart')).toBeDisabled();
-    await expect(pp001.getByTestId('purchase-link')).toBeVisible();
+    await expect(pp001.getByTestId('add-to-cart')).toHaveCount(0);
+    await expect(pp001.getByTestId('purchase-request-material')).toBeVisible();
 
     const st004 = await findMaterial(page, 'ST-004', 'แปรงลบ');
-    await st004.getByTestId('qty-input').fill('9');
     await st004.getByTestId('add-to-cart').click();
+    await st004.getByTestId('qty-input').fill('9');
     await expect(st004.getByTestId('qty-error')).toContainText('8');
   });
 
   test('F1: room is required, then submit with room SC2-201 succeeds', async ({ page }) => {
     await login(page, USERS.requester1);
     await page.getByTestId('type-room').click();
-    await addToCart(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน', 3);
-    await addToCart(page, 'ST-004', 'แปรงลบ', 1);
-    await page.getByTestId('go-review').click();
+    await page.getByTestId('confirm-requisition-type').click();
     await expect(page.getByTestId('error-room-select')).toBeVisible();
 
-    await chooseRoom(page, 'SC2-201');
+    await chooseRoom(page);
+    await addToCart(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน', 3);
+    await addToCart(page, 'ST-004', 'แปรงลบ', 1);
     reqNumber = await reviewAndSubmit(page);
     expect(reqNumber).toMatch(/^REQ-\d{6}-0002$/);
     await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PENDING');
 
     await page.goto('/requisitions/new');
+    await chooseRoom(page);
     const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
     await expect(st001.getByTestId('material-balance')).toContainText('30'); // balance unchanged
     await expect(st001.getByTestId('material-available')).toContainText('25'); // reserved 3 more
@@ -65,6 +95,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
     // requester sees both notifications and the final status
     const r = await loginInNewContext(browser, USERS.requester1);
+    await chooseRoom(r.page);
     await openNotification(r.page, reqNumber);
     await expect(r.page).toHaveURL(/\/requisitions\/\d+$/);
     await expect(r.page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PREPARED');
@@ -76,6 +107,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await login(page, USERS.requester1);
     await page.getByTestId('type-official').click();
     await page.getByTestId('official-task').fill('ประชุมกรรมการภาควิชา');
+    await page.getByTestId('confirm-requisition-type').click();
     await addToCart(page, 'ST-002', 'ปากกาไวท์บอร์ด สีแดง', 4);
     const number = await reviewAndSubmit(page);
     await expect(page.getByTestId('review-location').or(page.locator('body'))).toContainText('ประชุมกรรมการภาควิชา');
@@ -95,10 +127,9 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
   test('F5: requester cancels a pending requisition (other location) and available is restored', async ({ page, browser }) => {
     await login(page, USERS.requester1);
+    await chooseRoom(page, 'สถานที่อื่น', 'ลานกิจกรรมหน้าคณะ');
     const before = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
     const availableBefore = (await before.getByTestId('material-available').innerText()).match(/\d+/)![0];
-    await chooseRoom(page, 'สถานที่อื่น');
-    await page.getByTestId('other-location').fill('ลานกิจกรรมหน้าคณะ');
     await addToCart(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน', 2);
     const number = await reviewAndSubmit(page);
     await expect(page.locator('body')).toContainText('ลานกิจกรรมหน้าคณะ');
@@ -109,6 +140,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(page.getByTestId('cancel-requisition')).toHaveCount(0);
 
     await page.goto('/requisitions/new');
+    await chooseRoom(page);
     const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
     await expect(st001.getByTestId('material-available')).toContainText(availableBefore);
 

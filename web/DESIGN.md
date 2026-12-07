@@ -1,8 +1,8 @@
 # DESIGN.md — CSIT Supplies Management System (Demo front-end)
 
 > **Inspired by** the visual identity of the CSIT department website (https://csit.nu.ac.th/), **not a copy of it.**
-> No logos, images or text were copied from the site. The brand mark in this app is a plain text wordmark
-> (`CSIT` in an orange chip + "ระบบจัดการวัสดุ"). No emoji are used anywhere in the UI.
+> The app header uses the CSIT logo provided in `public/CSIT-logo.png` next to "ระบบจัดการวัสดุ".
+> The sign-in page uses the text wordmark. No emoji are used anywhere in the UI.
 
 ## 1. Where the theme comes from
 
@@ -30,11 +30,11 @@ Naresuan University's indigo + orange pairing was confirmed from the site, not a
 4. **Mobile is a first-class target** (360 px and up). Tables become stacked cards; the cart becomes a bottom sheet; touch targets are at least 44 px.
 5. **Never trap the user.** Destructive or state-changing actions go through an in-app confirm modal (never `alert`/`confirm`); errors are shown next to the thing that is wrong, in Thai, using the server's message.
 6. **Accessible by default.** WCAG 2.1 AA contrast, visible focus, labelled controls, keyboard-operable dialogs, `aria-live` for toasts.
-7. **One source of tokens.** Colours/spacing live in `src/app/globals.css` (`@theme`) so Tailwind classes and this document cannot drift.
+7. **One source of tokens.** Colours/spacing live in `src/styles/tokens.css` (`@theme`) so Tailwind classes and this document cannot drift.
 
 ## 3. Colour tokens
 
-Defined in `src/app/globals.css` under `@theme` (Tailwind v4 generates `bg-primary-800`, `text-muted`, …).
+Defined in `src/styles/tokens.css` under `@theme` and imported by `src/app/globals.css` (Tailwind v4 generates `bg-primary-800`, `text-muted`, …).
 
 ### 3.1 Brand
 
@@ -96,22 +96,11 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 
 ## 6. Layout
 
-```
-┌───────────────────────────────────────────────────────────────┐
-│ HEADER band  primary-800                                        │
-│  [CSIT]  ระบบจัดการวัสดุ            bell+badge  ชื่อ / บทบาท [ออกจากระบบ] │ 
-├───────────────────── 4px accent-500 line ─────────────────────┤
-│ NAV (white, ≥ md): เมนูตามบทบาท — active item: orange underline │
-├───────────────────────────────────────────────────────────────┤
-│ main  max-w-6xl                                                 │
-│ footer                                                          │
-└───────────────────────────────────────────────────────────────┘
-```
-
-* **Header** (`AppShell`): wordmark (links to the role's home), notification bell, user name + role label (≥ md), logout button (≥ md).
-* **Desktop nav** (≥ 768 px): horizontal bar under the header. Active item has a 3 px `accent-500` bottom border and `primary-800` text.
-  This mirrors the department site (logo row + horizontal menu) while staying a flat, single-level menu.
+* **Header** (`AppShell`): fixed to the top of the viewport, with the wordmark, notifications, and an account menu. Signing out requires confirmation.
+* **Requester desktop** (≥ 768 px): horizontal navigation beneath the header and content centered within `max-w-6xl`. The active link is underlined in orange.
+* **Officer desktop** (≥ 768 px): a fixed left sidebar beneath the header and a workspace that fills the remaining width. A light indigo background marks the active link.
 * **Mobile (< 768 px)**: header shows wordmark, bell, hamburger. The hamburger opens a full-width panel with the menu, the user's name/role and a logout button. Menu closes on navigation.
+* Scrollbars are visually hidden throughout the app. The page and overflowing areas can still scroll.
 * **Role menus** (FR-03):
   * Requester: เบิกวัสดุ · ใบเบิกของฉัน · แจ้งจัดซื้อเพิ่ม · คำขอจัดซื้อของฉัน
   * Officer: ใบเบิกวัสดุ (with orange count of pending requisitions) · คำขอจัดซื้อเพิ่ม · ยอดคงเหลือ / รับเข้า · รายงานรายเดือน
@@ -119,6 +108,9 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 * **Skip link** "ข้ามไปยังเนื้อหา" is the first focusable element.
 
 ## 7. Components (`src/components`, `src/components/ui`)
+
+Shared UI primitives live in `src/components/ui/shadcn` and use the CSIT tokens. Feature pages import the primitives directly or use the compositions in `src/components/patterns` for labeled fields, list pagination, localized feedback, and confirmation dialogs. Toasts use the shadcn Sonner component.
+Date and month fields open themed pickers and do not accept typed dates. Select fields open themed lists. App pages retain accessible headings and display their actions without a visible page title.
 
 | Component | Spec |
 |---|---|

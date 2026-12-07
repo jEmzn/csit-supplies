@@ -1,5 +1,6 @@
-import { MyRequisitionsScreen } from "@/features/requisitions/MyRequisitionsScreen";
+import { redirect } from "next/navigation";
+import { REQUESTER_STATUS_PATH } from "@/lib/nav";
 
 export default function Page() {
-  return <MyRequisitionsScreen />;
+  redirect(REQUESTER_STATUS_PATH);
 }

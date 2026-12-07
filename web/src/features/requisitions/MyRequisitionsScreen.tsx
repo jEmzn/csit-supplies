@@ -1,48 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { COMMON_TEXT } from "@/constants/common";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
+import Link from "next/link";
 import { api } from "@/api/endpoints";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { LinkButton } from "@/components/ui/Button";
-import { Pagination } from "@/components/ui/Pagination";
+import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { Button } from "@/components/ui/shadcn/button";
+import { Pagination } from "@/components/patterns/ListPagination";
 import { RequisitionTable } from "./RequisitionTable";
-
-const PAGE_SIZE = 20;
+import { REQUESTER_STATUS_TEXT } from "@/constants/requester-status";
+import { useRequesterHistory, type HistoryFilters } from "@/features/status/requester-history";
 
 /** S-04 ใบเบิกของฉัน (รายการ) */
-export function MyRequisitionsScreen() {
-  const [page, setPage] = useState(1);
-  const q = useQuery({
-    queryKey: ["requisitions", "mine", page],
-    queryFn: () => api.myRequisitions(page, PAGE_SIZE),
-    placeholderData: (p) => p,
+export function MyRequisitionsScreen({ filters }: { filters?: HistoryFilters }) {
+  const { query, data, setPage, filtered } = useRequesterHistory({
+    key: "requisitions",
+    load: api.myRequisitions,
+    filters,
+    getDate: (item) => item.requestedAt,
+    getSearchText: (item) => `${item.number} ${item.location}`,
   });
 
-  return (
-    <div>
-      <PageHeader
-        title="ใบเบิกของฉัน"
-        subtitle="ติดตามสถานะใบเบิกวัสดุที่ส่งไปแล้ว"
-        actions={<LinkButton href="/requisitions/new" variant="accent">เบิกวัสดุ</LinkButton>}
+  if (query.isLoading) return <LoadingState />;
+  if (query.isError || !data) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  if (data.items.length === 0) {
+    if (filtered) return <EmptyState title={REQUESTER_STATUS_TEXT.noMatches} />;
+    return (
+      <EmptyState
+        title={REQUISITIONS_TEXT.noMyRequisitions}
+        description={REQUISITIONS_TEXT.noMyRequisitionsDetails}
+        action={<Button asChild><Link href="/requisitions/new">{COMMON_TEXT.newRequisition}</Link></Button>}
       />
-      <CardSection>
-        {q.isLoading ? (
-          <Spinner />
-        ) : q.isError ? (
-          <ErrorState error={q.error} onRetry={() => q.refetch()} />
-        ) : q.data && q.data.items.length === 0 ? (
-          <EmptyState title="ยังไม่มีใบเบิก" description="เมื่อส่งใบเบิกแล้ว จะแสดงที่นี่" action={<LinkButton href="/requisitions/new">เบิกวัสดุ</LinkButton>} />
-        ) : (
-          q.data && (
-            <>
-              <RequisitionTable items={q.data.items} basePath="/requisitions" />
-              <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
-            </>
-          )
-        )}
-      </CardSection>
-    </div>
+    );
+  }
+
+  return (
+    <>
+      <RequisitionTable items={data.items} basePath="/requisitions" />
+      <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />
+    </>
   );
 }

@@ -123,7 +123,7 @@ describe("cart editing", () => {
 
 describe("requisition header (BR-3)", () => {
   const line: CartLine = { materialId: 1, code: "A", name: "A", model: null, unit: "อัน", qty: 1, available: 5 };
-  const base: RequisitionDraftHeader = { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "", purpose: "" };
+  const base: RequisitionDraftHeader = { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" };
 
   it("ROOM_ACTIVITY needs a room or an other-location", () => {
     expect(validateRequisitionDraft(base, [line]).room).toBeTruthy();
@@ -147,14 +147,14 @@ describe("requisition header (BR-3)", () => {
   });
 
   it("builds the three request body shapes (room / other location / official)", () => {
-    expect(buildCreateRequisitionBody({ ...base, room: 1, purpose: " สอน " }, [line])).toEqual({
-      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null, purpose: "สอน", items: [{ materialId: 1, requestedQty: 1 }],
+    expect(buildCreateRequisitionBody({ ...base, room: 1 }, [line])).toEqual({
+      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null, items: [{ materialId: 1, requestedQty: 1 }],
     });
     expect(buildCreateRequisitionBody({ ...base, room: "OTHER", otherLocation: " ลาน ", officialTask: "ignored" }, [line])).toEqual({
-      type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลาน", officialTask: null, purpose: null, items: [{ materialId: 1, requestedQty: 1 }],
+      type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลาน", officialTask: null, items: [{ materialId: 1, requestedQty: 1 }],
     });
     expect(buildCreateRequisitionBody({ ...base, type: "OFFICIAL", officialTask: "ประชุม", room: 2 }, [line])).toEqual({
-      type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "ประชุม", purpose: null, items: [{ materialId: 1, requestedQty: 1 }],
+      type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "ประชุม", items: [{ materialId: 1, requestedQty: 1 }],
     });
   });
 });

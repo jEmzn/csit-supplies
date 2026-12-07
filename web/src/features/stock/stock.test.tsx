@@ -5,7 +5,7 @@ import { StockScreen } from "./StockScreen";
 import { mockFetch, renderWithProviders } from "@/test/utils";
 import { material, officer } from "@/test/fixtures";
 import { navState } from "@/test/navigation-mock";
-import { todayBangkok } from "@/lib/date";
+import { formatThaiDate, todayBangkok } from "@/lib/date";
 
 const pen = material({ id: 1, balance: 30, available: 28 });
 const paper = material({ id: 3, code: "PP-001", name: "กระดาษ A4 80 แกรม", unit: "รีม", categoryId: 2, categoryName: "กระดาษ", balance: 0, available: 0 });
@@ -27,6 +27,10 @@ describe("StockScreen (S-10)", () => {
     expect(rows[0]).toHaveAttribute("data-zero", "false");
     expect(rows[1]).toHaveAttribute("data-zero", "true");
     expect(rows[1].className).toContain("bg-danger-50");
+    expect(screen.getByRole("heading", { name: "คลังวัสดุ", level: 1 })).toBeInTheDocument();
+    const tab = within(screen.getByRole("tabpanel", { name: "คลังวัสดุ" }));
+    await userEvent.click(tab.getByRole("button", { name: "บันทึกรับเข้า" }));
+    expect(await screen.findByRole("dialog", { name: "บันทึกรับเข้าวัสดุ" })).toBeInTheDocument();
   });
 
   it("receive flow: row button -> modal with material selected -> POST -> toast and reload", async () => {
@@ -39,10 +43,14 @@ describe("StockScreen (S-10)", () => {
     });
     renderWithProviders(<StockScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("receive-PP-001"));
-    expect(screen.getByTestId("receive-material")).toHaveValue("3");
+    expect(screen.getByTestId("receive-material")).toHaveTextContent("กระดาษ A4");
     expect(screen.getByTestId("receive-current")).toHaveTextContent("ยอดคงเหลือปัจจุบัน 0 รีม");
-    expect(screen.getByTestId("receive-date")).toHaveValue(todayBangkok());
-    expect(screen.getByTestId("receive-date")).toHaveAttribute("max", todayBangkok());
+    expect(screen.getByTestId("receive-date")).toHaveTextContent(formatThaiDate(todayBangkok()));
+    await userEvent.click(screen.getByTestId("receive-date"));
+    const picker = await screen.findByRole("dialog", { name: "ปฏิทินเลือกวันที่" });
+    expect(within(picker).getByRole("button", { name: "เดือนถัดไป" })).toBeDisabled();
+    await userEvent.click(within(picker).getByRole("button", { name: formatThaiDate(todayBangkok()) }));
+    expect(screen.getByTestId("receive-modal")).toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId("receive-submit"));
     expect(screen.getByTestId("error-receive-quantity")).toBeInTheDocument();
@@ -69,7 +77,7 @@ describe("StockScreen (S-10)", () => {
     mockFetch(base());
     renderWithProviders(<StockScreen />, { user: officer });
     expect(await screen.findByTestId("receive-modal")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("receive-material")).toHaveValue("3"));
+    await waitFor(() => expect(screen.getByTestId("receive-material")).toHaveTextContent("กระดาษ A4"));
   });
 
   it("history tab lists receipts", async () => {

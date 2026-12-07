@@ -1,60 +1,87 @@
 "use client";
 
+import { COMMON_TEXT } from "@/constants/common";
+import { PURCHASE_TEXT } from "@/constants/purchase";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { ClipboardCheck, ClipboardList, Clock3 } from "lucide-react";
 import { api } from "@/api/endpoints";
 import type { PurchaseRequestStatus } from "@/api/types";
-import { CardSection, PageHeader } from "@/components/ui/Card";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/Feedback";
-import { Pagination } from "@/components/ui/Pagination";
-import { Tabs, type TabItem } from "@/components/ui/Tabs";
+import { purchaseStatusLabel } from "@/lib/labels";
+import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
+import { Pagination } from "@/components/patterns/ListPagination";
+import { StatusTabsList } from "@/components/patterns/StatusTabsList";
+import { Tabs, TabsContent } from "@/components/ui/shadcn/tabs";
 import { PurchaseTable } from "./PurchaseTable";
 
-type TabValue = PurchaseRequestStatus | "ALL";
-const TABS: TabItem<TabValue>[] = [
-  { value: "PENDING", label: "รอดำเนินการ", testId: "tab-PENDING" },
-  { value: "ALL", label: "ทั้งหมด", testId: "tab-ALL" },
-];
+type TabValue = PurchaseRequestStatus | "IN_PROGRESS" | "CANCELLED" | "ALL";
+const WORKFLOW_TABS = [
+  { value: "PENDING", icon: Clock3, label: purchaseStatusLabel("PENDING") },
+  { value: "IN_PROGRESS", icon: ClipboardList, label: PURCHASE_TEXT.inProgress },
+  { value: "DONE", icon: ClipboardCheck, label: purchaseStatusLabel("DONE") },
+] as const;
+const TAB_VALUES: TabValue[] = [...WORKFLOW_TABS.map(({ value }) => value), "CANCELLED", "ALL"];
+const PAGE_SIZE = 20;
 
 /** S-08 รายการคำขอจัดซื้อ (เจ้าหน้าที่) */
 export function OfficerPurchaseRequestsScreen() {
   const [tab, setTab] = useState<TabValue>("PENDING");
   const [page, setPage] = useState(1);
+  const supported = tab === "PENDING" || tab === "DONE" || tab === "ALL";
   const q = useQuery({
     queryKey: ["purchase-requests", "officer-list", tab, page],
-    queryFn: () => api.purchaseRequests(tab === "ALL" ? "" : tab, page, 20),
-    placeholderData: (p) => p,
+    queryFn: supported ? () => api.purchaseRequests(tab === "ALL" ? undefined : tab, page, PAGE_SIZE) : skipToken,
+    placeholderData: (data, previous) => previous?.queryKey[2] === tab ? data : undefined,
   });
+  const [pending, done] = useQueries({
+    queries: (["PENDING", "DONE"] as const).map((status) => ({
+      queryKey: ["purchase-requests", "status-count", status],
+      queryFn: async () => (await api.purchaseRequests(status, 1, 1)).total,
+    })),
+  });
+  const counts = {
+    PENDING: pending.data,
+    DONE: done.data || undefined,
+    ALL: pending.data !== undefined && done.data !== undefined ? (pending.data + done.data || undefined) : undefined,
+  };
+
   return (
-    <div>
-      <PageHeader title="คำขอจัดซื้อเพิ่ม" subtitle="คำขอจัดซื้อวัสดุจากผู้เบิก" />
-      <CardSection>
-        <Tabs
-          items={TABS}
-          value={tab}
-          onChange={(v) => {
-            setTab(v);
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <PageHeader title={COMMON_TEXT.purchaseRequests} />
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          const selected = TAB_VALUES.find((status) => status === value);
+          if (selected) {
+            setTab(selected);
             setPage(1);
-          }}
-          label="กรองตามสถานะ"
-        />
-        <div className="mt-4">
-          {q.isLoading ? (
-            <Spinner />
-          ) : q.isError ? (
-            <ErrorState error={q.error} onRetry={() => q.refetch()} />
-          ) : q.data && q.data.items.length === 0 ? (
-            <EmptyState title="ไม่พบคำขอจัดซื้อ" description={tab === "PENDING" ? "ไม่มีคำขอที่รอดำเนินการ" : undefined} />
-          ) : (
-            q.data && (
-              <>
-                <PurchaseTable items={q.data.items} detailBase="/officer/purchase-requests" showRequester />
-                <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
-              </>
-            )
-          )}
-        </div>
-      </CardSection>
+          }
+        }}
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
+      >
+        <StatusTabsList workflow={WORKFLOW_TABS} cancelledLabel={COMMON_TEXT.cancel} counts={counts} />
+        {TAB_VALUES.map((value) => (
+          <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
+            {value === tab && (
+              <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
+                {q.isLoading ? (
+                  <LoadingState />
+                ) : q.isError ? (
+                  <ErrorState error={q.error} onRetry={() => q.refetch()} />
+                ) : !q.data?.items.length ? (
+                  <EmptyState title={PURCHASE_TEXT.noRequests} description={tab === "ALL" ? undefined : PURCHASE_TEXT.noRequestsForStatus} />
+                ) : (
+                  <>
+                    <PurchaseTable items={q.data.items} detailBase="/officer/purchase-requests" showRequester />
+                    <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
+                  </>
+                )}
+              </CardSection>
+            )}
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   );
 }

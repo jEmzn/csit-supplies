@@ -29,6 +29,15 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         spec: null,
         unit: 'รีม',
         quantity: 10,
+        items: [
+          {
+            materialId: 3,
+            materialName: 'กระดาษ A4 80 แกรม',
+            spec: null,
+            unit: 'รีม',
+            quantity: 10,
+          },
+        ],
         reason: 'ใช้ในงานสัมมนาปลายภาค',
         neededDate: daysFromNow(14),
         status: 'PENDING',
@@ -181,6 +190,36 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         ).body,
         'NOT_FOUND',
       );
+    });
+
+    it('creates a single request with multiple materials and returns all lines to its owner', async () => {
+      const payload = {
+        materialId: 3,
+        quantity: 2,
+        reason: 'เตรียมกิจกรรม',
+        neededDate: daysFromNow(1),
+        additionalItems: [{ materialName: 'กล่องเก็บเอกสาร', unit: 'ใบ', quantity: 4 }],
+      };
+      const result = await ctx.as('requester1').post('/purchase-requests', payload).expect(201);
+      const detail = await ctx
+        .as('requester1')
+        .get(`/purchase-requests/${result.body.id}`)
+        .expect(200);
+      expect(detail.body.items).toEqual([
+        { materialId: 3, materialName: 'กระดาษ A4 80 แกรม', spec: null, unit: 'รีม', quantity: 2 },
+        { materialId: null, materialName: 'กล่องเก็บเอกสาร', spec: null, unit: 'ใบ', quantity: 4 },
+      ]);
+      await ctx.as('requester2').get(`/purchase-requests/${result.body.id}`).expect(404);
+      const rejected = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          ...payload,
+          additionalItems: [{ materialId: 999, quantity: 1 }],
+        })
+        .expect(400);
+      expect(rejected.body.error.details[0].field).toBe('additionalItems[0].materialId');
+      const list = await ctx.as('requester1').get('/purchase-requests/mine').expect(200);
+      expect(list.body.total).toBe(4);
     });
   });
 
