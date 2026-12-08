@@ -46,13 +46,14 @@ export const createPurchaseRequestSchema = purchaseItemSchema
 export type CreatePurchaseRequestInput = z.output<typeof createPurchaseRequestSchema>;
 
 export const updatePurchaseRequestStatusSchema = z.object({
-  status: z.enum(['DONE'], { error: 'สถานะที่เปลี่ยนได้คือ DONE เท่านั้น' }),
+  status: z.enum(['IN_PROGRESS', 'DONE'], { error: 'สถานะที่เปลี่ยนได้คือ IN_PROGRESS หรือ DONE' }),
 });
+export type UpdatePurchaseRequestStatusInput = z.output<typeof updatePurchaseRequestStatusSchema>;
 
 export const listPurchaseRequestsSchema = z.object({
   status: z.preprocess(
     (v) => (v === '' ? undefined : v),
-    z.enum(['PENDING', 'DONE'], { error: 'ค่าที่ใช้ได้: PENDING, DONE' }).optional(),
+    z.enum(['PENDING', 'IN_PROGRESS', 'DONE'], { error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE' }).optional(),
   ),
   ...paginationShape,
 });

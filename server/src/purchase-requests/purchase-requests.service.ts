@@ -10,10 +10,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import type {
   CreatePurchaseRequestInput,
   ListPurchaseRequestsQuery,
+  UpdatePurchaseRequestStatusInput,
 } from './purchase-request.schemas';
 
 const include = {
   requester: { select: { id: true, name: true } },
+  startedBy: { select: { id: true, name: true } },
   completedBy: { select: { id: true, name: true } },
   additionalItems: {
     orderBy: { id: 'asc' },
@@ -46,6 +48,8 @@ export function toPurchaseRequestDto(p: PurchaseRequestRow) {
     neededDate: p.neededDate,
     status: p.status,
     createdAt: toBangkokIso(p.createdAt),
+    startedAt: toBangkokIsoOrNull(p.startedAt),
+    startedBy: p.startedBy,
     completedAt: toBangkokIsoOrNull(p.completedAt),
     completedBy: p.completedBy,
   };
@@ -129,10 +133,10 @@ export class PurchaseRequestsService {
     return { items: rows.map(toPurchaseRequestDto), total, page, pageSize };
   }
 
-  /** GET /purchase-requests (officer) — PENDING first, then createdAt newest first. */
+  /** GET /purchase-requests (officer) — workflow order, newest first within each status. */
   async listAll(query: ListPurchaseRequestsQuery): Promise<Page<PurchaseRequestDto>> {
     const where = query.status ? { status: query.status } : {};
-    // SQLite stores enums as TEXT: 'PENDING' > 'DONE', so descending status puts PENDING first.
+    // SQLite compares the enum strings in descending order: PENDING, IN_PROGRESS, DONE.
     const [rows, total] = await Promise.all([
       this.prisma.purchaseRequest.findMany({
         where,
@@ -159,29 +163,37 @@ export class PurchaseRequestsService {
     return toPurchaseRequestDto(pr);
   }
 
-  /** PATCH /purchase-requests/{id}/status — PENDING -> DONE only; DONE again -> 409. */
-  async markDone(user: AuthUser, id: number): Promise<PurchaseRequestDto> {
-    const pr = await this.prisma.purchaseRequest.findUnique({
-      where: { id },
-      include: { _count: { select: { additionalItems: true } } },
-    });
-    if (!pr) throw AppException.notFound();
-    const alreadyDone = () => AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
-    if (pr.status !== 'PENDING') throw alreadyDone();
-
+  /** PATCH /purchase-requests/{id}/status — PENDING -> IN_PROGRESS -> DONE. */
+  async updateStatus(user: AuthUser, id: number, status: UpdatePurchaseRequestStatusInput['status']): Promise<PurchaseRequestDto> {
+    const starting = status === 'IN_PROGRESS';
     const updated = await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
       const res = await tx.purchaseRequest.updateMany({
-        where: { id, status: 'PENDING' },
-        data: { status: 'DONE', completedAt: new Date(), completedById: user.id },
+        where: { id, status: starting ? 'PENDING' : 'IN_PROGRESS' },
+        data: starting
+          ? { status, startedAt: now, startedById: user.id }
+          : { status, completedAt: now, completedById: user.id },
       });
-      if (res.count === 0) throw alreadyDone();
-      await this.notifications.notifyUser(tx, pr.requesterId, {
-        type: 'PURCHASE_REQUEST_DONE',
-        refType: 'PURCHASE_REQUEST',
-        refId: id,
-        message: NotificationMessages.purchaseRequestDone(pr, pr._count.additionalItems),
-      });
-      return tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
+      if (res.count === 0) {
+        const current = await tx.purchaseRequest.findUnique({ where: { id }, select: { status: true } });
+        if (!current) throw AppException.notFound();
+        if (current.status === 'DONE') {
+          throw AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
+        }
+        throw AppException.invalidTransition(starting
+          ? 'คำขอจัดซื้อนี้เริ่มดำเนินการแล้ว'
+          : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น');
+      }
+      const request = await tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
+      if (!starting) {
+        await this.notifications.notifyUser(tx, request.requesterId, {
+          type: 'PURCHASE_REQUEST_DONE',
+          refType: 'PURCHASE_REQUEST',
+          refId: id,
+          message: NotificationMessages.purchaseRequestDone(request, request.additionalItems.length),
+        });
+      }
+      return request;
     });
     return toPurchaseRequestDto(updated);
   }

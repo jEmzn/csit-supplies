@@ -39,7 +39,7 @@ function CartRow({ line, onRemove }: RowProps) {
 interface PanelProps {
   lines: CartLine[];
   onRemove: (materialId: number) => void;
-  onContinue: () => void;
+  onContinue: () => "header-invalid" | void;
   formError?: string | null;
 }
 
@@ -99,7 +99,9 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
               {formError}
             </p>
           )}
-          <Button variant="default" className="w-full" onClick={onContinue} data-testid="go-review">
+          <Button variant="default" className="w-full" onClick={() => {
+            if (onContinue() === "header-invalid") setExpanded(false);
+          }} data-testid="go-review">
             {REQUISITIONS_TEXT.reviewTitle}
           </Button>
         </div>

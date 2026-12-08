@@ -84,10 +84,10 @@ export const api = {
   purchaseRequests: (status?: PurchaseRequestStatus | "", page = 1, pageSize = 50) =>
     apiFetch<PurchaseRequestPage>("/purchase-requests", { query: { status, page, pageSize } }),
   purchaseRequest: (id: number) => apiFetch<PurchaseRequest>(`/purchase-requests/${id}`),
-  completePurchaseRequest: (id: number) =>
+  updatePurchaseRequestStatus: (id: number, status: Exclude<PurchaseRequestStatus, "PENDING">) =>
     apiFetch<PurchaseRequest>(`/purchase-requests/${id}/status`, {
       method: "PATCH",
-      body: { status: "DONE" },
+      body: { status },
     }),
 
   /* stock */

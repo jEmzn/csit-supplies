@@ -22,7 +22,7 @@ export interface DraftState {
 }
 
 export const EMPTY_DRAFT: DraftState = {
-  header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" },
+  header: { type: null, room: null, otherLocation: "", officialTask: "" },
   lines: [],
 };
 

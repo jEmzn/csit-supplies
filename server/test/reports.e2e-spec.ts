@@ -7,6 +7,7 @@ type Row = {
   received: number;
   issued: number;
   closing: number;
+  requested: number;
 };
 const byCode = (summary: Row[]) =>
   Object.fromEntries(
@@ -48,6 +49,7 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
     expect(r.month).toBe(9);
     expect(r.summary).toHaveLength(15);
     expect(r.requisitions).toEqual([]);
+    expect(r.purchaseRequestCount).toBe(0);
     const rows = byCode(r.summary);
     for (const [code, qty] of Object.entries(OPENING)) {
       const received = code === 'PP-001' ? qty + 10 : qty;
@@ -70,6 +72,7 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
 
   it('Nov 2026: contract values and requisitions 3, 4, 5', async () => {
     const r = await report(2026, 11);
+    expect(r.purchaseRequestCount).toBe(1);
     const rows = byCode(r.summary);
     expect(rows['ST-001']).toEqual([36, 0, 6, 30]);
     expect(rows['PP-001']).toEqual([18, 0, 18, 0]);
@@ -134,12 +137,18 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
       received: 0,
       issued: 0,
       closing: 5,
+      requested: 0,
     });
   });
 
   it('Dec 2026 before the demo: carried over only, no requisitions (PENDING req 6 not counted)', async () => {
     const r = await report(2026, 12);
     expect(r.requisitions).toEqual([]);
+    expect(r.purchaseRequestCount).toBe(1);
+    expect(r.summary.find((row: Row) => row.materialCode === 'ST-001')).toMatchObject({
+      requested: 2,
+      issued: 0,
+    });
     const rows = byCode(r.summary);
     expect(rows['ST-001']).toEqual([30, 0, 0, 30]);
     expect(rows['PP-001']).toEqual([0, 0, 0, 0]);
@@ -178,6 +187,9 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
     expect(rows['PP-001'][1]).toBe(50);
     expect(rows['PP-001'][3]).toBe(50);
     expect(rows['ST-002'][2]).toBe(0);
+    expect(r.summary.find((row: Row) => row.materialCode === 'ST-002')).toMatchObject({
+      requested: 0,
+    });
     // Nov is unaffected
     expect(byCode((await report(2026, 11)).summary)['ST-001']).toEqual([36, 0, 6, 30]);
   });

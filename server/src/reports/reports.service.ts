@@ -9,41 +9,55 @@ import { computeMonthlySummary } from './monthly-report.calc';
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** GET /reports/monthly — Bangkok month boundaries; PENDING / CANCELLED requisitions never count. */
+  /** GET /reports/monthly uses Bangkok month boundaries for each movement and request date. */
   async monthly(year: number, month: number) {
     const range = bangkokMonthRange(year, month);
 
-    const [materials, openings, receipts, issuedItems, requisitions] = await Promise.all([
-      this.prisma.material.findMany({ select: { id: true, code: true, name: true, unit: true } }),
-      this.prisma.openingStock.findMany({ where: { recordedAt: { lt: range.end } } }),
-      this.prisma.stockReceipt.findMany({ where: { receivedAt: { lt: range.end } } }),
-      this.prisma.requisitionItem.findMany({
-        where: {
-          issuedQty: { not: null },
-          requisition: { status: { in: ISSUED_STATUSES }, acknowledgedAt: { lt: range.end } },
-        },
-        select: {
-          materialId: true,
-          issuedQty: true,
-          requisition: { select: { acknowledgedAt: true } },
-        },
-      }),
-      this.prisma.requisition.findMany({
-        where: {
-          status: { in: ISSUED_STATUSES },
-          acknowledgedAt: { gte: range.start, lt: range.end },
-        },
-        include: {
-          requester: { select: { id: true, name: true } },
-          room: { select: { name: true } },
-          items: {
-            include: { material: { select: { name: true, unit: true } } },
-            orderBy: { id: 'asc' },
+    const [materials, openings, receipts, issuedItems, requisitions, purchaseRequestCount, demand] =
+      await Promise.all([
+        this.prisma.material.findMany({ select: { id: true, code: true, name: true, unit: true } }),
+        this.prisma.openingStock.findMany({ where: { recordedAt: { lt: range.end } } }),
+        this.prisma.stockReceipt.findMany({ where: { receivedAt: { lt: range.end } } }),
+        this.prisma.requisitionItem.findMany({
+          where: {
+            issuedQty: { not: null },
+            requisition: { status: { in: ISSUED_STATUSES }, acknowledgedAt: { lt: range.end } },
           },
-        },
-        orderBy: [{ acknowledgedAt: 'asc' }, { id: 'asc' }],
-      }),
-    ]);
+          select: {
+            materialId: true,
+            issuedQty: true,
+            requisition: { select: { acknowledgedAt: true } },
+          },
+        }),
+        this.prisma.requisition.findMany({
+          where: {
+            status: { in: ISSUED_STATUSES },
+            acknowledgedAt: { gte: range.start, lt: range.end },
+          },
+          include: {
+            requester: { select: { id: true, name: true } },
+            room: { select: { name: true } },
+            items: {
+              include: { material: { select: { name: true, unit: true } } },
+              orderBy: { id: 'asc' },
+            },
+          },
+          orderBy: [{ acknowledgedAt: 'asc' }, { id: 'asc' }],
+        }),
+        this.prisma.purchaseRequest.count({
+          where: { createdAt: { gte: range.start, lt: range.end } },
+        }),
+        this.prisma.requisitionItem.groupBy({
+          by: ['materialId'],
+          where: {
+            requisition: {
+              requestedAt: { gte: range.start, lt: range.end },
+              status: { not: 'CANCELLED' },
+            },
+          },
+          _sum: { requestedQty: true },
+        }),
+      ]);
 
     const summary = computeMonthlySummary(
       materials,
@@ -67,10 +81,18 @@ export class ReportsService {
       range,
     );
 
+    const requestedByMaterial = new Map(
+      demand.map((item) => [item.materialId, item._sum.requestedQty ?? 0]),
+    );
+
     return {
       year,
       month,
-      summary,
+      purchaseRequestCount,
+      summary: summary.map((row) => ({
+        ...row,
+        requested: requestedByMaterial.get(row.materialId) ?? 0,
+      })),
       requisitions: requisitions.map((r) => ({
         requisitionId: r.id,
         number: r.number,

@@ -61,7 +61,7 @@
 | GET | `/purchase-requests/mine` | REQUESTER | F2 | ติดตามสถานะคำขอของฉัน |
 | GET | `/purchase-requests?status` | OFFICER | F2 | รายการคำขอทั้งหมด |
 | GET | `/purchase-requests/{id}` | OFFICER / เจ้าของ | F2 | รายละเอียดคำขอ |
-| PATCH | `/purchase-requests/{id}/status` | OFFICER | F2 | `PENDING → DONE` |
+| PATCH | `/purchase-requests/{id}/status` | OFFICER | F2 | `PENDING → IN_PROGRESS → DONE` |
 | POST | `/stock-receipts` | OFFICER | F6 | บันทึกรับเข้า |
 | GET | `/stock-receipts?materialId` | OFFICER | F6 | ประวัติรับเข้า |
 | GET | `/notifications?unread` | ทุก role | ทุก flow | แจ้งเตือน + `unreadCount` |
@@ -214,9 +214,10 @@ BE:
 ```json
 {
   "year": 2026, "month": 11,
+  "purchaseRequestCount": 1,
   "summary": [
     { "materialId": 1, "materialCode": "ST-001", "materialName": "ปากกาไวท์บอร์ด สีน้ำเงิน", "unit": "ด้าม",
-      "carriedOver": 36, "received": 0, "issued": 6, "closing": 30 }
+      "carriedOver": 36, "received": 0, "issued": 6, "closing": 30, "requested": 6 }
   ],
   "requisitions": [
     { "requisitionId": 4, "number": "REQ-202611-0002", "requester": { "id": 2, "name": "อ.สมหญิง รักเรียน" },
@@ -226,7 +227,9 @@ BE:
 }
 ```
 - `summary` มี **วัสดุทุกรายการ** เรียงตามชื่อ · `issuedAt` = `acknowledgedAt` ของใบเบิก
+- `summary[].requested` รวมจำนวนที่ขอเบิกตามวันที่ส่งใบเบิกในเดือนที่เลือกตามเวลาไทย โดยนับทั้งใบที่รอดำเนินการและใบที่จ่ายแล้ว ยกเว้นใบที่ยกเลิก
 - `requisitions` = ใบที่ `ACKNOWLEDGED` / `PREPARED` ซึ่ง `acknowledgedAt` อยู่ในเดือนนั้น · `[]` = FE แสดง "ไม่พบรายการเบิกในเดือนที่เลือก"
+- `purchaseRequestCount` นับจำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนที่เลือกตามเวลาไทย โดยรวมทุกสถานะ
 - ถ้า `month` ไม่อยู่ในช่วง 1–12 หรือไม่ได้ส่ง `year` ตอบ 400
 
 ## 4. TypeScript types สำหรับ FE

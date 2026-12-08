@@ -40,6 +40,7 @@ describe('createPurchaseRequestSchema (BR-10, BR-2)', () => {
 
   it('status update accepts only DONE', () => {
     expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'DONE' }).success).toBe(true);
+    expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'IN_PROGRESS' }).success).toBe(true);
     expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
   });
 });

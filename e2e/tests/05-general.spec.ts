@@ -25,8 +25,9 @@ test.describe('General checklist', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && /CORS|Failed to fetch/i.test(m.text())) errors.push(m.text()); });
     await login(page, USERS.requester1);
-    await expect(page.getByTestId('requisition-type-dialog')).toBeVisible();
-    expect(await page.getByTestId('requisition-type-dialog').evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('requisition-type-fields')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('material-card').first()).toBeVisible();
     await chooseRoom(page);
     await expect(page.getByTestId('material-card').first()).toBeVisible();
     const columns = await page.getByTestId('material-list').evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);

@@ -9,6 +9,7 @@ import {
   createPurchaseRequestSchema,
   ListPurchaseRequestsQuery,
   listPurchaseRequestsSchema,
+  UpdatePurchaseRequestStatusInput,
   updatePurchaseRequestStatusSchema,
 } from './purchase-request.schemas';
 import { PurchaseRequestsService } from './purchase-requests.service';
@@ -50,9 +51,9 @@ export class PurchaseRequestsController {
   @Roles('OFFICER')
   updateStatus(
     @Param('id', ParseIdPipe) id: number,
-    @Body(new ZodValidationPipe(updatePurchaseRequestStatusSchema)) _body: { status: 'DONE' },
+    @Body(new ZodValidationPipe(updatePurchaseRequestStatusSchema)) body: UpdatePurchaseRequestStatusInput,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.purchaseRequests.markDone(user, id);
+    return this.purchaseRequests.updateStatus(user, id, body.status);
   }
 }

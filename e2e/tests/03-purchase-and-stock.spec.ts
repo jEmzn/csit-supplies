@@ -64,6 +64,7 @@ test.describe('F2 purchase request → F6 stock receipt → close request', () =
     await expect(page.getByTestId('history-row').first()).toContainText('กระดาษ A4');
 
     await page.goto(detailUrl);
+    await page.getByTestId('mark-in-progress').click();
     await page.getByTestId('mark-done').click();
     await confirmModal(page);
     await expect(page.getByTestId('mark-done')).toHaveCount(0);

@@ -29,6 +29,7 @@ enum RequisitionStatus {
 
 enum PurchaseRequestStatus {
   PENDING
+  IN_PROGRESS
   DONE
 }
 
@@ -59,6 +60,7 @@ model User {
   acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
   preparedRequisitions     Requisition[]     @relation("RequisitionPreparedBy")
   purchaseRequests         PurchaseRequest[] @relation("PurchaseRequestRequester")
+  startedPurchaseReqs      PurchaseRequest[] @relation("PurchaseRequestStartedBy")
   completedPurchaseReqs    PurchaseRequest[] @relation("PurchaseRequestCompletedBy")
   stockReceipts            StockReceipt[]
   openingStocks            OpeningStock[]
@@ -171,6 +173,9 @@ model PurchaseRequest {
   neededDate    String // calendar date "YYYY-MM-DD" (no time / timezone)
   status        PurchaseRequestStatus @default(PENDING)
   createdAt     DateTime              @default(now())
+  startedAt     DateTime?
+  startedById   Int?
+  startedBy     User?                 @relation("PurchaseRequestStartedBy", fields: [startedById], references: [id])
   completedAt   DateTime?
   completedById Int?
   completedBy   User?                 @relation("PurchaseRequestCompletedBy", fields: [completedById], references: [id])

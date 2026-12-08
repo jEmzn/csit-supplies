@@ -435,7 +435,7 @@ paths:
     get:
       tags: [PurchaseRequests]
       summary: รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
-      description: 'Role: OFFICER เรียง PENDING ก่อน แล้วตาม createdAt ใหม่ → เก่า'
+      description: 'Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE แต่ละสถานะเรียงจากใหม่ไปเก่า'
       parameters:
         - name: status
           in: query
@@ -497,10 +497,11 @@ paths:
   /purchase-requests/{id}/status:
     patch:
       tags: [PurchaseRequests]
-      summary: อัปเดตสถานะคำขอจัดซื้อ (PENDING → DONE)
+      summary: อัปเดตสถานะคำขอจัดซื้อ (PENDING → IN_PROGRESS → DONE)
       description: |
         Role: OFFICER
-        BE บันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
+        เมื่อเริ่มดำเนินการจะบันทึก startedAt และ startedBy
+        เมื่อเสร็จจะบันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -743,7 +744,7 @@ components:
       enum: [PENDING, ACKNOWLEDGED, PREPARED, CANCELLED]
     PurchaseRequestStatus:
       type: string
-      enum: [PENDING, DONE]
+      enum: [PENDING, IN_PROGRESS, DONE]
     NotificationType:
       type: string
       enum:
@@ -1202,6 +1203,11 @@ components:
         status:
           $ref: '#/components/schemas/PurchaseRequestStatus'
         createdAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time, nullable: true }
+        startedBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
         completedAt: { type: string, format: date-time, nullable: true }
         completedBy:
           allOf:
@@ -1256,7 +1262,7 @@ components:
       properties:
         status:
           type: string
-          enum: [DONE]
+          enum: [IN_PROGRESS, DONE]
 
     # ---------- Stock Receipts ----------
     CreateStockReceiptRequest:
@@ -1352,15 +1358,16 @@ components:
     # ---------- Reports ----------
     MonthlyReport:
       type: object
-      required: [year, month, summary, requisitions]
+      required: [year, month, purchaseRequestCount, summary, requisitions]
       properties:
         year: { type: integer }
         month: { type: integer }
+        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ }
         summary:
           type: array
           items:
             type: object
-            required: [materialId, materialCode, materialName, unit, carriedOver, received, issued, closing]
+            required: [materialId, materialCode, materialName, unit, carriedOver, received, issued, closing, requested]
             properties:
               materialId: { type: integer }
               materialCode: { type: string }
@@ -1370,6 +1377,7 @@ components:
               received: { type: integer, description: รับเข้าในเดือน }
               issued: { type: integer, description: จ่ายจริงในเดือน }
               closing: { type: integer, description: คงเหลือปลายเดือน }
+              requested: { type: integer, minimum: 0, description: จำนวนที่ขอเบิกจากใบเบิกที่ส่งในเดือนนี้และยังมีผลอยู่ }
         requisitions:
           type: array
           description: ใบเบิกที่รับทราบ (จ่ายจริง) ในเดือนนี้ ([] = ไม่พบรายการ)
@@ -1395,6 +1403,7 @@ components:
       example:
         year: 2026
         month: 11
+        purchaseRequestCount: 1
         summary:
           - materialId: 3
             materialCode: PP-001
@@ -1404,6 +1413,7 @@ components:
             received: 0
             issued: 18
             closing: 0
+            requested: 18
           - materialId: 1
             materialCode: ST-001
             materialName: ปากกาไวท์บอร์ด สีน้ำเงิน
@@ -1412,6 +1422,7 @@ components:
             received: 0
             issued: 6
             closing: 30
+            requested: 6
         requisitions:
           - requisitionId: 4
             number: REQ-202611-0002

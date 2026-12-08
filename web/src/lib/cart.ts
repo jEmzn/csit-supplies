@@ -114,17 +114,18 @@ export function refreshAvailability(cart: CartLine[], latest: { materialId: numb
 export const OTHER_LOCATION = "OTHER" as const;
 
 export interface RequisitionDraftHeader {
-  type: RequisitionType;
+  type: RequisitionType | null;
   /** room id, or "OTHER" for "สถานที่อื่น", or null when nothing chosen. */
   room: number | typeof OTHER_LOCATION | null;
   otherLocation: string;
   officialTask: string;
 }
 
-export type HeaderErrors = Partial<Record<"room" | "otherLocation" | "officialTask", string>>;
+export type HeaderErrors = Partial<Record<"type" | "room" | "otherLocation" | "officialTask", string>>;
 type DraftErrors = HeaderErrors & { items?: string };
 
 export function validateRequisitionHeader(header: RequisitionDraftHeader): HeaderErrors {
+  if (!header.type) return { type: REQUISITIONS_TEXT.typeRequired };
   const errors: HeaderErrors = {};
   if (header.type === "ROOM_ACTIVITY") {
     if (header.room === null) {
@@ -146,6 +147,7 @@ export function validateRequisitionDraft(header: RequisitionDraftHeader, cart: C
 }
 
 export function buildCreateRequisitionBody(header: RequisitionDraftHeader, cart: CartLine[]): CreateRequisitionRequest {
+  if (!header.type) throw new Error(REQUISITIONS_TEXT.typeRequired);
   const items = cart.map((l) => ({ materialId: l.materialId, requestedQty: l.qty }));
   if (header.type === "OFFICIAL") {
     return { type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: header.officialTask.trim(), items };

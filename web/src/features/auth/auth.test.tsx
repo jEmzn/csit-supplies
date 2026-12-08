@@ -200,6 +200,14 @@ describe("AppShell menu by role (FR-03)", () => {
     expect(screen.getByTestId("nav-officer-requisitions")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${officer.name} เจ้าหน้าที่พัสดุ`);
     expect(await screen.findByTestId("pending-count")).toHaveTextContent("3");
+    const collapse = screen.getByRole("button", { name: "ย่อแถบด้านข้าง" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(collapse);
+    expect(screen.getByRole("button", { name: "ขยายแถบด้านข้าง" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(nav).getByRole("link", { name: "รายงานรายเดือน" })).toHaveAttribute("href", "/officer/reports/monthly");
+    expect(within(nav).getByTestId("pending-count")).toHaveTextContent("3");
+    await userEvent.click(screen.getByRole("button", { name: "ขยายแถบด้านข้าง" }));
+    expect(screen.getByRole("button", { name: "ย่อแถบด้านข้าง" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("confirms logout from the account menu without putting requester links in the mobile menu", async () => {

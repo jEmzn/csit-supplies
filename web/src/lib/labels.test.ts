@@ -31,7 +31,8 @@ describe("enum -> Thai label mapping (01-domain.md section 2)", () => {
   });
 
   it("maps PurchaseRequestStatus", () => {
-    expect(purchaseStatusLabel("PENDING")).toBe("ยังไม่ได้ดำเนินการ");
+    expect(purchaseStatusLabel("PENDING")).toBe("รอดำเนินการ");
+    expect(purchaseStatusLabel("IN_PROGRESS")).toBe("กำลังดำเนินการ");
     expect(purchaseStatusLabel("DONE")).toBe("ดำเนินการเสร็จสิ้น");
   });
 

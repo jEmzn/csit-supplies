@@ -26,7 +26,8 @@ export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
 };
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
-  PENDING: "ยังไม่ได้ดำเนินการ",
+  PENDING: "รอดำเนินการ",
+  IN_PROGRESS: "กำลังดำเนินการ",
   DONE: COMMON_TEXT.purchaseDone,
 };
 

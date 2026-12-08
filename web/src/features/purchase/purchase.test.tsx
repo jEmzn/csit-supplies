@@ -199,7 +199,7 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     });
     renderWithProviders(<MyPurchaseRequestsScreen />, { user: requester });
     const rows = await screen.findAllByTestId("purchase-row");
-    expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("ยังไม่ได้ดำเนินการ");
+    expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("รอดำเนินการ");
     expect(rows[0]).toHaveTextContent(`${purchaseRequest().materialName} (มีในระบบ)`);
     expect(within(rows[1]).getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
     expect(rows[1]).toHaveTextContent("เสร็จเมื่อ 25 พ.ย. 2569");
@@ -215,35 +215,35 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
 });
 
 describe("Officer purchase requests (S-08)", () => {
-  it("shows all tabs and loads only supported statuses from the API", async () => {
+  it("filters all three workflow statuses and counts each group", async () => {
     const pending = purchaseRequest();
+    const active = purchaseRequest({ id: 4, status: "IN_PROGRESS", materialName: "แฟ้มเก็บเอกสาร" });
     const done = purchaseRequest({ id: 3, status: "DONE", materialName: "ปากกาดำ" });
     const { calls } = mockFetch({
       "GET /purchase-requests": ({ url }) => {
         const query = url.searchParams;
         const status = query.get("status");
-        const items = status === "PENDING" ? [pending] : status === "DONE" ? [done] : [pending, done];
+        const items = [pending, active, done].filter((request) => !status || request.status === status);
         return { body: { items, total: items.length, page: 1, pageSize: Number(query.get("pageSize")) } };
       },
     });
     renderWithProviders(<OfficerPurchaseRequestsScreen />, { user: officer });
     await screen.findByTestId("purchase-row");
-    expect(screen.getByRole("tab", { name: "ยังไม่ได้ดำเนินการ", selected: true })).toBeInTheDocument();
-    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("2");
+    expect(screen.getByRole("tab", { name: "รอดำเนินการ", selected: true })).toBeInTheDocument();
+    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("3");
 
     await userEvent.click(screen.getByRole("tab", { name: "กำลังดำเนินการ" }));
-    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "ยกเลิก" }));
-    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+    expect(await screen.findByText("แฟ้มเก็บเอกสาร")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "ยกเลิก" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: "ดำเนินการเสร็จสิ้น" }));
     expect(await screen.findByText("ปากกาดำ")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("tab-ALL"));
-    expect(await screen.findAllByTestId("purchase-row")).toHaveLength(2);
+    expect(await screen.findAllByTestId("purchase-row")).toHaveLength(3);
     const listStatuses = calls.map(({ search }) => new URLSearchParams(search))
       .filter((query) => query.get("pageSize") === "20")
       .map((query) => query.get("status"));
-    expect(listStatuses).toEqual(["PENDING", "DONE", null]);
+    expect(listStatuses).toEqual(["PENDING", "IN_PROGRESS", "DONE", null]);
   });
 
   it("clicking a row opens the officer detail", async () => {
@@ -253,23 +253,32 @@ describe("Officer purchase requests (S-08)", () => {
     expect(router.push).toHaveBeenCalledWith("/officer/purchase-requests/2");
   });
 
-  it("detail (in-system, PENDING): shortcut to stock receipt + 'ดำเนินการเสร็จสิ้น' with confirm", async () => {
+  it("advances from pending to in progress to done using each timeline step", async () => {
     navState.params = { id: "2" };
-    let status: "PENDING" | "DONE" = "PENDING";
+    let record = purchaseRequest();
     const { calls } = mockFetch({
-      "GET /purchase-requests/2": () => ({ body: purchaseRequest({ status }) }),
-      "PATCH /purchase-requests/2/status": () => {
-        status = "DONE";
-        return { body: purchaseRequest({ status: "DONE", completedAt: "2026-12-06T12:00:00+07:00", completedBy: { id: 3, name: "คุณมานี มีของ" } }) };
+      "GET /purchase-requests/2": () => ({ body: record }),
+      "PATCH /purchase-requests/2/status": ({ body }) => {
+        const startedBy = { id: 3, name: "คุณมานี มีของ" };
+        record = (body as { status: string }).status === "IN_PROGRESS"
+          ? { ...record, status: "IN_PROGRESS", startedAt: "2026-12-06T11:00:00+07:00", startedBy }
+          : { ...record, status: "DONE", completedAt: "2026-12-06T12:00:00+07:00", completedBy: startedBy };
+        return { body: record };
       },
     });
     renderWithProviders(<OfficerPurchaseRequestDetailScreen />, { user: officer });
     expect(await screen.findByTestId("go-receive")).toHaveAttribute("href", "/officer/stock?receiveMaterialId=3");
     expect(screen.getByText("มีในระบบ")).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("mark-done"));
+    expect(screen.getByRole("link", { name: "กลับไปรายการ" }).textContent).toBe("");
+    expect(screen.queryByTestId("mark-done")).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId("timeline-IN_PROGRESS")).getByRole("button", { name: "เริ่มดำเนินการ" }));
+    const finish = await within(screen.getByTestId("timeline-DONE")).findByRole("button", { name: "ดำเนินการเสร็จสิ้น" });
+    expect(screen.getByTestId("timeline-IN_PROGRESS")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByTestId("timeline-IN_PROGRESS")).toHaveTextContent("คุณมานี มีของ");
+    await userEvent.click(finish);
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(screen.queryByTestId("mark-done")).toBeNull());
-    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ status: "DONE" });
+    expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ status: "IN_PROGRESS" }, { status: "DONE" }]);
     expect(screen.getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
   });
 
@@ -285,7 +294,7 @@ describe("Officer purchase requests (S-08)", () => {
 
   it("409 on mark-done: shows the message and reloads", async () => {
     navState.params = { id: "2" };
-    let status: "PENDING" | "DONE" = "PENDING";
+    let status: "IN_PROGRESS" | "DONE" = "IN_PROGRESS";
     mockFetch({
       "GET /purchase-requests/2": () => ({ body: purchaseRequest({ status }) }),
       "PATCH /purchase-requests/2/status": () => {

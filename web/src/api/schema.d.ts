@@ -602,7 +602,7 @@ export interface paths {
         };
         /**
          * รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
-         * @description Role: OFFICER เรียง PENDING ก่อน แล้วตาม createdAt ใหม่ → เก่า
+         * @description Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE แต่ละสถานะเรียงจากใหม่ไปเก่า
          */
         get: {
             parameters: {
@@ -773,9 +773,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * อัปเดตสถานะคำขอจัดซื้อ (PENDING → DONE)
+         * อัปเดตสถานะคำขอจัดซื้อ (PENDING → IN_PROGRESS → DONE)
          * @description Role: OFFICER
-         *     BE บันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
+         *     เมื่อเริ่มดำเนินการจะบันทึก startedAt และ startedBy
+         *     เมื่อเสร็จจะบันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
          */
         patch: {
             parameters: {
@@ -1043,7 +1044,7 @@ export interface components {
         /** @enum {string} */
         RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "CANCELLED";
         /** @enum {string} */
-        PurchaseRequestStatus: "PENDING" | "DONE";
+        PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE";
         /** @enum {string} */
         NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE";
         /** @enum {string} */
@@ -1458,6 +1459,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
+            startedAt?: string | null;
+            startedBy?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
             completedAt?: string | null;
             completedBy?: components["schemas"]["UserRef"] | null;
         };
@@ -1496,7 +1500,7 @@ export interface components {
         };
         UpdatePurchaseRequestStatusRequest: {
             /** @enum {string} */
-            status: "DONE";
+            status: "IN_PROGRESS" | "DONE";
         };
         CreateStockReceiptRequest: {
             materialId: number;
@@ -1589,6 +1593,7 @@ export interface components {
          * @example {
          *       "year": 2026,
          *       "month": 11,
+         *       "purchaseRequestCount": 1,
          *       "summary": [
          *         {
          *           "materialId": 3,
@@ -1598,7 +1603,8 @@ export interface components {
          *           "carriedOver": 18,
          *           "received": 0,
          *           "issued": 18,
-         *           "closing": 0
+         *           "closing": 0,
+         *           "requested": 18
          *         },
          *         {
          *           "materialId": 1,
@@ -1608,7 +1614,8 @@ export interface components {
          *           "carriedOver": 36,
          *           "received": 0,
          *           "issued": 6,
-         *           "closing": 30
+         *           "closing": 30,
+         *           "requested": 6
          *         }
          *       ],
          *       "requisitions": [
@@ -1640,6 +1647,8 @@ export interface components {
         MonthlyReport: {
             year: number;
             month: number;
+            /** @description จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ */
+            purchaseRequestCount: number;
             summary: {
                 materialId: number;
                 materialCode: string;
@@ -1653,6 +1662,8 @@ export interface components {
                 issued: number;
                 /** @description คงเหลือปลายเดือน */
                 closing: number;
+                /** @description จำนวนที่ขอเบิกจากใบเบิกที่ส่งในเดือนนี้และยังมีผลอยู่ */
+                requested: number;
             }[];
             /** @description ใบเบิกที่รับทราบ (จ่ายจริง) ในเดือนนี้ ([] = ไม่พบรายการ) */
             requisitions: {

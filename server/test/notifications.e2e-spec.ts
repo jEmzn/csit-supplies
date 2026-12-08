@@ -140,6 +140,7 @@ describe('Notifications (e2e) — all 6 types', () => {
   });
 
   it('PURCHASE_REQUEST_DONE -> requester (owner)', async () => {
+    await ctx.as('officer').patch('/purchase-requests/2/status', { status: 'IN_PROGRESS' }).expect(200);
     await ctx.as('officer').patch('/purchase-requests/2/status', { status: 'DONE' }).expect(200);
     expect(await latest('requester1')).toMatchObject({
       type: 'PURCHASE_REQUEST_DONE',

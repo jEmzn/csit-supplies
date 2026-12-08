@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { requisitionCountOptions } from "@/features/requisitions/status-counts";
@@ -18,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { id } = useParams<{ id?: string }>();
   const main = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const isOfficer = user?.role === "OFFICER";
   const footerScrolls = pathname === "/requisitions/new";
   const isRequisitionReview = pathname === "/requisitions/new/review";
@@ -37,14 +38,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!user) return null;
 
   return (
-    <div className="app-shell flex h-dvh flex-col overflow-hidden pt-(--app-header-height)">
+    <div className={cn(
+      "app-shell flex h-dvh flex-col overflow-hidden pt-(--app-header-height)",
+      sidebarCollapsed ? "[--officer-sidebar-width:4rem]" : "[--officer-sidebar-width:var(--app-sidebar-width)]",
+    )}>
       <AppHeader user={user} logout={logout} pendingCount={isOfficer ? pendingCount : 0} />
-      {isOfficer && <OfficerSidebar pendingCount={pendingCount} />}
+      {isOfficer && (
+        <OfficerSidebar pendingCount={pendingCount} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
+      )}
       <div
         ref={workspace}
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col",
-          isOfficer && "md:ml-(--app-sidebar-width)",
+          isOfficer && "md:ml-(--officer-sidebar-width)",
           footerScrolls && "overflow-auto overscroll-contain pb-14 lg:pb-0",
           mobilePageScrolls && "max-md:overflow-auto max-md:overscroll-contain",
         )}

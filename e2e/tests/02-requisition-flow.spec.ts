@@ -11,6 +11,8 @@ let reqNumber = '';
 test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
   test('F1: S-02 shows balance + available, out-of-stock and over-limit rules', async ({ page }) => {
     await login(page, USERS.requester1);
+    await expect(page.getByTestId('material-card').first()).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await chooseRoom(page);
     await expect(page.getByTestId('material-card').first()).toBeVisible();
     await expect(page.locator('main').getByTestId('main-nav').getByTestId('nav-new-requisition')).toHaveAttribute('aria-current', 'page');
@@ -21,7 +23,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     const scroll = await page.locator('main').evaluate((main) => {
       const workspace = main.parentElement!;
       const footer = workspace.querySelector('footer')!;
-      const positions = () => ['requisition-type-summary', 'material-search', 'cart', 'material-list'].map(
+      const positions = () => ['requisition-type-fields', 'material-search', 'cart', 'material-list'].map(
         (id) => main.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top,
       );
       const before = positions();
@@ -57,8 +59,8 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
   test('F1: room is required, then submit with room SC2-201 succeeds', async ({ page }) => {
     await login(page, USERS.requester1);
-    await page.getByTestId('type-room').click();
-    await page.getByTestId('confirm-requisition-type').click();
+    await page.getByRole('radio', { name: 'ใช้ในห้องและกิจกรรม' }).check();
+    await page.getByTestId('go-review').click();
     await expect(page.getByTestId('error-room-select')).toBeVisible();
 
     await chooseRoom(page);
@@ -105,9 +107,8 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
   test('F4: partial issue returns the difference to available', async ({ page, browser }) => {
     await login(page, USERS.requester1);
-    await page.getByTestId('type-official').click();
+    await page.getByRole('radio', { name: 'ใช้ในราชการ' }).check();
     await page.getByTestId('official-task').fill('ประชุมกรรมการภาควิชา');
-    await page.getByTestId('confirm-requisition-type').click();
     await addToCart(page, 'ST-002', 'ปากกาไวท์บอร์ด สีแดง', 4);
     const number = await reviewAndSubmit(page);
     await expect(page.getByTestId('review-location').or(page.locator('body'))).toContainText('ประชุมกรรมการภาควิชา');

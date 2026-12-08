@@ -121,8 +121,10 @@ erDiagram
 | quantity | int (≥ 1) | |
 | reason | string | |
 | neededDate | date | |
-| status | enum `PENDING` \| `DONE` | default `PENDING` |
+| status | enum `PENDING` \| `IN_PROGRESS` \| `DONE` | default `PENDING` |
 | createdAt | datetime | |
+| startedAt | datetime? | |
+| startedById | int? FK → User | |
 | completedAt | datetime? | |
 | completedById | int? FK → User | |
 

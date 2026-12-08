@@ -8,7 +8,6 @@ export const MATERIALS_TEXT = {
   sortByFrequency: "เบิกบ่อย",
   sortBy: "เรียงตาม",
   materialAdded: (materialName: string) => `เพิ่ม ${materialName} ลงในใบเบิกแล้ว`,
-  changeRequisitionType: "เปลี่ยนประเภทการเบิก",
   filter: "กรอง",
   filters: "กรองวัสดุ",
   noMatchingMaterials: "ไม่พบวัสดุที่ค้นหา",

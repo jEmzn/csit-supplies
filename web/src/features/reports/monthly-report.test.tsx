@@ -10,13 +10,15 @@ import { router } from "@/test/navigation-mock";
 import type { MonthlyReport } from "@/api/types";
 
 const summary = [
-  { materialId: 1, materialCode: "ST-001", materialName: "ปากกาไวท์บอร์ด สีน้ำเงิน", unit: "ด้าม", carriedOver: 36, received: 0, issued: 6, closing: 30 },
-  { materialId: 3, materialCode: "PP-001", materialName: "กระดาษ A4 80 แกรม", unit: "รีม", carriedOver: 18, received: 0, issued: 18, closing: 0 },
+  { materialId: 1, materialCode: "ST-001", materialName: "ปากกาไวท์บอร์ด สีน้ำเงิน", unit: "ด้าม", carriedOver: 36, received: 0, issued: 6, closing: 30, requested: 8 },
+  { materialId: 3, materialCode: "PP-001", materialName: "กระดาษ A4 80 แกรม", unit: "รีม", carriedOver: 18, received: 0, issued: 18, closing: 0, requested: 20 },
+  { materialId: 4, materialCode: "PP-002", materialName: "กระดาษ A3 80 แกรม", unit: "รีม", carriedOver: 12, received: 0, issued: 0, closing: 12, requested: 0 },
 ];
 
 const november: MonthlyReport = {
   year: 2026,
   month: 11,
+  purchaseRequestCount: 2,
   summary,
   requisitions: [
     {
@@ -29,17 +31,16 @@ const november: MonthlyReport = {
     },
   ],
 };
-const september: MonthlyReport = { year: 2026, month: 9, summary, requisitions: [] };
+const september: MonthlyReport = { year: 2026, month: 9, purchaseRequestCount: 0, summary, requisitions: [] };
 
 describe("MonthlyReportView (S-09)", () => {
   it("renders the summary table with carried over / received / issued / closing", () => {
     render(<MonthlyReportView report={november} mode="summary" />);
     const rows = screen.getAllByTestId("summary-row");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent("ST-001");
-    expect(rows[0].querySelector('[data-testid="carried-over"]')).toHaveTextContent("36");
-    expect(rows[0].querySelector('[data-testid="issued"]')).toHaveTextContent("6");
-    expect(rows[0].querySelector('[data-testid="closing"]')).toHaveTextContent("30");
+    expect(rows.map((row) => row.getAttribute("data-code"))).toEqual(["PP-001", "ST-001", "PP-002"]);
+    expect(within(rows[1]).getByTestId("carried-over")).toHaveTextContent("36");
+    expect(within(rows[1]).getByTestId("issued")).toHaveTextContent("6");
+    expect(within(rows[1]).getByTestId("closing")).toHaveTextContent("30");
     expect(screen.getByText("สรุปยอดวัสดุ พฤศจิกายน 2569")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "ยอดตั้งต้น" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "ยอดคงเหลือ" })).toBeInTheDocument();
@@ -84,6 +85,8 @@ describe("MonthlyReportScreen", () => {
     });
     renderWithProviders(<MonthlyReportScreen />, { user: officer });
     await screen.findByTestId("report-summary");
+    expect(screen.queryByTestId("month-select")).toBeNull();
+    await userEvent.click(screen.getByTestId("period-select"));
     await userEvent.click(screen.getByTestId("year-select"));
     const yearOptions = (await screen.findAllByRole("option")).map((o) => Number(o.textContent));
     expect(yearOptions.every((y) => y > 2500)).toBe(true);
@@ -95,6 +98,7 @@ describe("MonthlyReportScreen", () => {
     expect(screen.queryByTestId("report-summary")).toBeNull();
     expect(calls.at(-1)?.search).toContain("month=11");
 
+    await userEvent.click(screen.getByTestId("period-select"));
     await pickOption("month-select", "กันยายน");
     expect(await screen.findByTestId("report-empty")).toHaveTextContent("ไม่พบรายการเบิกในเดือนที่เลือก");
     await userEvent.click(screen.getByRole("tab", { name: "สรุปยอด" }));
@@ -106,6 +110,7 @@ describe("MonthlyReportScreen", () => {
     renderWithProviders(<MonthlyReportScreen />, { user: officer });
     await screen.findByTestId("report-summary");
     const start = new URLSearchParams(calls[0].search);
+    await userEvent.click(screen.getByTestId("period-select"));
     await userEvent.click(screen.getByTestId("month-next"));
     await waitFor(() => expect(calls.length).toBe(2));
     const next = new URLSearchParams(calls[1].search);
@@ -114,5 +119,44 @@ describe("MonthlyReportScreen", () => {
     await userEvent.click(screen.getByTestId("month-prev"));
     await waitFor(() => expect(calls.length).toBe(3));
     expect(idx(new URLSearchParams(calls[2].search))).toBe(idx(start));
+  });
+
+  it("shows monthly activity and low stock, and preserves the table tab when expanded and collapsed", async () => {
+    mockFetch({ "GET /reports/monthly": { body: november } });
+    renderWithProviders(<MonthlyReportScreen />, { user: officer });
+    const lowStock = await screen.findByRole("list", { name: "วัสดุใกล้หมด" });
+    expect(within(lowStock).getByText("0 รีม")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    const chart = screen.getByRole("list", { name: "ความต้องการวัสดุ" });
+    expect(within(chart).getAllByRole("button").map((item) => item.getAttribute("aria-label"))).toEqual([
+      "กระดาษ A4 80 แกรม 20 รีม",
+      "ปากกาไวท์บอร์ด สีน้ำเงิน 8 ด้าม",
+      "กระดาษ A3 80 แกรม 0 รีม",
+    ]);
+    expect(screen.getByText("ใบเบิกที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("คำขอจัดซื้อเพิ่ม").nextElementSibling).toHaveTextContent("2");
+
+    await userEvent.click(screen.getByRole("tab", { name: "รายการเบิก" }));
+    const expand = screen.getByRole("button", { name: "ขยายตาราง" });
+    expect(expand.textContent).toBe("");
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(expand);
+    expect(screen.queryByRole("list", { name: "วัสดุใกล้หมด" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("report-requisition-row")).toBeVisible();
+    expect(screen.getByTestId("period-select").closest('[data-slot="card"]')).toBe(screen.getByTestId("report-requisition-row").closest('[data-slot="card"]'));
+
+    const collapse = screen.getByRole("button", { name: "ย่อตาราง" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(collapse);
+    expect(screen.getByRole("list", { name: "วัสดุใกล้หมด" })).toBeVisible();
+    expect(screen.getByTestId("report-requisition-row")).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "ขยายกราฟ" }));
+    expect(screen.queryByTestId("report-requisition-row")).not.toBeInTheDocument();
+    expect(screen.getByTestId("period-select").closest('[data-slot="card"]')).toBe(
+      screen.getByRole("list", { name: "ความต้องการวัสดุ" }).closest('[data-slot="card"]'),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "ย่อกราฟ" }));
+    expect(screen.getByTestId("report-requisition-row")).toBeVisible();
   });
 });

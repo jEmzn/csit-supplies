@@ -18,7 +18,7 @@ import { StatusBadge } from "@/components/patterns/StatusBadge";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
-import { RequisitionInfo, RequisitionTimeline } from "./RequisitionParts";
+import { RequisitionStatusCard } from "./RequisitionParts";
 
 /** S-04 รายละเอียดใบเบิกของฉัน: timeline, ขอ/จ่ายจริง, ปุ่มยกเลิก (เฉพาะ PENDING) */
 export function MyRequisitionDetailScreen() {
@@ -92,15 +92,7 @@ export function MyRequisitionDetailScreen() {
         </Alert>
       )}
 
-      <CardSection className="grid gap-3 p-3 sm:p-4">
-        <section aria-label={REQUISITIONS_TEXT.requisitionInfo} className="min-w-0">
-          <RequisitionInfo requisition={r} compact />
-        </section>
-        <section className="min-w-0 border-t border-line pt-3">
-          <h2 className="mb-3 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
-          <RequisitionTimeline requisition={r} horizontal />
-        </section>
-      </CardSection>
+      <RequisitionStatusCard requisition={r} />
 
       <CardSection className="min-w-0 shrink-0 grow overflow-hidden p-2 md:p-0">
         <TableViewport label={REQUISITIONS_TEXT.requisitionItems} className="min-h-0 overscroll-auto">

@@ -141,6 +141,19 @@ describe("officer detail (S-07): button visibility per status", () => {
     expect(screen.queryByTestId("acknowledge") !== null).toBe(expected.acknowledge);
     expect(screen.queryByTestId("prepare") !== null).toBe(expected.prepare);
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
+    const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิก" });
+    expect(back).toHaveAttribute("href", "/officer/requisitions");
+    expect(back.textContent).toBe("");
+    if (expected.acknowledge) {
+      expect(screen.getByTestId("timeline-submitted")).toHaveAttribute("aria-current", "step");
+      const step = within(screen.getByTestId("timeline-ack"));
+      expect(step.getByText("กำลังจัดเตรียม")).toBeInTheDocument();
+      expect(step.getByRole("button", { name: "รับทราบใบเบิก" })).toBeVisible();
+    }
+    if (expected.prepare) {
+      expect(screen.getByTestId("timeline-ack")).toHaveAttribute("aria-current", "step");
+      expect(within(screen.getByTestId("timeline-prepared")).getByRole("button", { name: "จัดเตรียมเสร็จสิ้น" })).toBeVisible();
+    }
   });
 
   it("PENDING: issuedQty inputs default to the requested quantity; current balance is shown", async () => {

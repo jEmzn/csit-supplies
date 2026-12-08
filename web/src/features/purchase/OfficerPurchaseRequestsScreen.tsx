@@ -3,7 +3,7 @@
 import { COMMON_TEXT } from "@/constants/common";
 import { PURCHASE_TEXT } from "@/constants/purchase";
 import { useState } from "react";
-import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { ClipboardCheck, ClipboardList, Clock3 } from "lucide-react";
 import { api } from "@/api/endpoints";
 import type { PurchaseRequestStatus } from "@/api/types";
@@ -15,35 +15,37 @@ import { StatusTabsList } from "@/components/patterns/StatusTabsList";
 import { Tabs, TabsContent } from "@/components/ui/shadcn/tabs";
 import { PurchaseTable } from "./PurchaseTable";
 
-type TabValue = PurchaseRequestStatus | "IN_PROGRESS" | "CANCELLED" | "ALL";
+type TabValue = PurchaseRequestStatus | "ALL";
 const WORKFLOW_TABS = [
   { value: "PENDING", icon: Clock3, label: purchaseStatusLabel("PENDING") },
-  { value: "IN_PROGRESS", icon: ClipboardList, label: PURCHASE_TEXT.inProgress },
+  { value: "IN_PROGRESS", icon: ClipboardList, label: purchaseStatusLabel("IN_PROGRESS") },
   { value: "DONE", icon: ClipboardCheck, label: purchaseStatusLabel("DONE") },
 ] as const;
-const TAB_VALUES: TabValue[] = [...WORKFLOW_TABS.map(({ value }) => value), "CANCELLED", "ALL"];
+const TAB_VALUES: TabValue[] = [...WORKFLOW_TABS.map(({ value }) => value), "ALL"];
 const PAGE_SIZE = 20;
 
 /** S-08 รายการคำขอจัดซื้อ (เจ้าหน้าที่) */
 export function OfficerPurchaseRequestsScreen() {
   const [tab, setTab] = useState<TabValue>("PENDING");
   const [page, setPage] = useState(1);
-  const supported = tab === "PENDING" || tab === "DONE" || tab === "ALL";
   const q = useQuery({
     queryKey: ["purchase-requests", "officer-list", tab, page],
-    queryFn: supported ? () => api.purchaseRequests(tab === "ALL" ? undefined : tab, page, PAGE_SIZE) : skipToken,
+    queryFn: () => api.purchaseRequests(tab === "ALL" ? undefined : tab, page, PAGE_SIZE),
     placeholderData: (data, previous) => previous?.queryKey[2] === tab ? data : undefined,
   });
-  const [pending, done] = useQueries({
-    queries: (["PENDING", "DONE"] as const).map((status) => ({
+  const [pending, inProgress, done] = useQueries({
+    queries: WORKFLOW_TABS.map(({ value: status }) => ({
       queryKey: ["purchase-requests", "status-count", status],
       queryFn: async () => (await api.purchaseRequests(status, 1, 1)).total,
     })),
   });
   const counts = {
     PENDING: pending.data,
+    IN_PROGRESS: inProgress.data || undefined,
     DONE: done.data || undefined,
-    ALL: pending.data !== undefined && done.data !== undefined ? (pending.data + done.data || undefined) : undefined,
+    ALL: pending.data !== undefined && inProgress.data !== undefined && done.data !== undefined
+      ? (pending.data + inProgress.data + done.data || undefined)
+      : undefined,
   };
 
   return (
@@ -60,7 +62,7 @@ export function OfficerPurchaseRequestsScreen() {
         }}
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
       >
-        <StatusTabsList workflow={WORKFLOW_TABS} cancelledLabel={COMMON_TEXT.cancel} counts={counts} />
+        <StatusTabsList workflow={WORKFLOW_TABS} counts={counts} />
         {TAB_VALUES.map((value) => (
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
             {value === tab && (

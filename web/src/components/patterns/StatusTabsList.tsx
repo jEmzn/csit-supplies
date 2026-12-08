@@ -9,7 +9,7 @@ import { TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 type StatusTabItem = { value: string; icon: LucideIcon; label: string };
 type StatusTabsListProps = {
   workflow: readonly StatusTabItem[];
-  cancelledLabel: string;
+  cancelledLabel?: string;
   counts: Partial<Record<string, number>>;
 };
 
@@ -22,8 +22,12 @@ export function StatusTabsList({ workflow, cancelledLabel, counts }: StatusTabsL
         </div>
         <div className="flex items-stretch gap-2">
           <Separator orientation="vertical" className="self-stretch data-[orientation=vertical]:h-auto" />
-          <StatusTab value="CANCELLED" icon={XCircle} label={cancelledLabel} count={counts.CANCELLED} />
-          <Separator orientation="vertical" className="self-stretch data-[orientation=vertical]:h-auto" />
+          {cancelledLabel && (
+            <>
+              <StatusTab value="CANCELLED" icon={XCircle} label={cancelledLabel} count={counts.CANCELLED} />
+              <Separator orientation="vertical" className="self-stretch data-[orientation=vertical]:h-auto" />
+            </>
+          )}
           <StatusTab value="ALL" icon={Layers3} label={COMMON_TEXT.all} count={counts.ALL} />
         </div>
       </TabsList>

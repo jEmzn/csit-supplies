@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { login, pickSelectOption, USERS } from './helpers';
 
 async function pickMonth(page: Page, year: number, month: number) {
+  await page.getByTestId('period-select').click();
   await pickSelectOption(page, 'year-select', String(year));
   await pickSelectOption(page, 'month-select', String(month));
+  await page.getByTestId('period-select').click();
 }
 
 const summary = (page: Page, code: string) => page.locator(`[data-testid="summary-row"][data-code="${code}"]`).first();
@@ -45,7 +47,9 @@ test.describe('F3 monthly report', () => {
     await page.getByRole('tab', { name: 'รายการเบิก' }).click();
     await expect(page.getByTestId('report-requisition-row').first()).toBeVisible();
     // switch months without refreshing
+    await page.getByTestId('period-select').click();
     await page.getByTestId('month-prev').click();
+    await page.getByTestId('period-select').click();
     await expect(page.locator('[data-testid="report-requisition-row"][data-number="REQ-202611-0001"]').first()).toBeVisible();
   });
 });

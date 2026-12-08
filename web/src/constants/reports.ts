@@ -1,3 +1,5 @@
+export const LOW_STOCK_LIMIT = 5;
+
 export const REPORTS_TEXT = {
   summary: "สรุปยอด",
   requisitions: "รายการเบิก",
@@ -11,4 +13,18 @@ export const REPORTS_TEXT = {
   monthlyRequisitions: (period: string) => `รายการเบิกของเดือน ${period}`,
   issuedOn: "วันที่จ่าย",
   issuedItems: "รายการวัสดุ (จำนวนที่จ่าย)",
+  issuedRequisitionCount: "ใบเบิกที่จ่ายแล้ว",
+  lowStock: "วัสดุใกล้หมด",
+  materialDemand: "ความต้องการวัสดุ",
+  materialDemandDescription: "ยอดขอเบิกในเดือนที่เลือก รวมใบที่ยังไม่ได้จ่าย",
+  noMaterials: "ยังไม่มีวัสดุในระบบ",
+  choosePeriod: "เลือกเดือนและปี",
+  noLowStock: "ไม่มีวัสดุใกล้หมดในเดือนนี้",
+  lowStockRule: (limit: number) => `ยอดคงเหลือของเดือนที่เลือกไม่เกิน ${limit} หน่วย รวมวัสดุที่หมดแล้ว`,
+  expandChart: "ขยายกราฟ",
+  collapseChart: "ย่อกราฟ",
+  scrollChartLeft: "เลื่อนกราฟไปทางซ้าย",
+  scrollChartRight: "เลื่อนกราฟไปทางขวา",
+  expandReport: "ขยายตาราง",
+  collapseReport: "ย่อตาราง",
 } as const;

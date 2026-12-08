@@ -42,6 +42,8 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         neededDate: daysFromNow(14),
         status: 'PENDING',
         createdAt: expect.stringMatching(BANGKOK_ISO),
+        startedAt: null,
+        startedBy: null,
         completedAt: null,
         completedBy: null,
       });
@@ -147,7 +149,25 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       );
     });
 
-    it('PATCH status DONE -> 200 with completedAt/completedBy; again -> 409', async () => {
+    it('requires start before completion and keeps both transition timestamps', async () => {
+      const officer = ctx.as('officer');
+      const uri = '/purchase-requests/2/status';
+      const skipped = await officer.patch(uri, { status: 'DONE' }).expect(409);
+      expectError(skipped.body, 'INVALID_STATUS_TRANSITION');
+
+      const started = await officer.patch(uri, { status: 'IN_PROGRESS' }).expect(200);
+      expect(started.body).toMatchObject({
+        status: 'IN_PROGRESS',
+        startedAt: expect.stringMatching(BANGKOK_ISO),
+        startedBy: { id: 3, name: 'คุณมานี มีของ' },
+        completedAt: null,
+      });
+      await officer.patch(uri, { status: 'IN_PROGRESS' }).expect(409);
+      const active = await officer.get('/purchase-requests?status=IN_PROGRESS').expect(200);
+      expect(active.body.items.map((request: { id: number }) => request.id)).toEqual([2]);
+      const own = await ctx.as('requester1').get('/purchase-requests/2').expect(200);
+      expect(own.body.status).toBe('IN_PROGRESS');
+
       const res = await ctx
         .as('officer')
         .patch('/purchase-requests/2/status', { status: 'DONE' })
@@ -155,6 +175,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       expect(res.body).toMatchObject({
         id: 2,
         status: 'DONE',
+        startedAt: started.body.startedAt,
         completedAt: expect.stringMatching(BANGKOK_ISO),
         completedBy: { id: 3, name: 'คุณมานี มีของ' },
       });

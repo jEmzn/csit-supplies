@@ -17,6 +17,7 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
   const period = formatThaiMonthYear(report.year, report.month);
 
   if (mode === "summary") {
+    const materials = [...report.summary].sort((a, b) => b.requested - a.requested);
     return (
       <table className="rtable" data-testid="report-summary">
         <caption className="sr-only">{REPORTS_TEXT.monthlySummary(period)}</caption>
@@ -32,8 +33,8 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
           </tr>
         </thead>
         <tbody>
-          {report.summary.map((s) => (
-            <tr key={s.materialId} data-testid="summary-row" data-code={s.materialCode}>
+          {materials.map((s) => (
+            <tr key={s.materialId} data-testid="summary-row" data-code={s.materialCode} className="transition-colors hover:bg-primary-50">
               <td data-label={COMMON_TEXT.code}>{s.materialCode}</td>
               <td data-label={COMMON_TEXT.materialName} className="font-semibold">
                 {s.materialName}

@@ -19,7 +19,7 @@ describe("StatusBadge (C-02)", () => {
 
   it("purchase request statuses: PENDING yellow, DONE green", () => {
     const { rerender } = render(<StatusBadge kind="purchase" status="PENDING" />);
-    expect(screen.getByTestId("status-badge")).toHaveTextContent("ยังไม่ได้ดำเนินการ");
+    expect(screen.getByTestId("status-badge")).toHaveTextContent("รอดำเนินการ");
     expect(screen.getByTestId("status-badge").className).toContain("bg-st-pending-bg");
     rerender(<StatusBadge kind="purchase" status="DONE" />);
     expect(screen.getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");

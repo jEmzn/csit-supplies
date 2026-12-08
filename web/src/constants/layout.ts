@@ -17,6 +17,8 @@ export const LAYOUT_TEXT = {
   mainMenu: "เมนูหลัก",
   closeMenu: "ปิดเมนู",
   openMenu: "เปิดเมนู",
+  collapseSidebar: "ย่อแถบด้านข้าง",
+  expandSidebar: "ขยายแถบด้านข้าง",
   officerWorkspace: "งานพัสดุ",
   systemName: "ระบบจัดการวัสดุ",
   departmentName: "ภาควิชาวิทยาการคอมพิวเตอร์และเทคโนโลยีสารสนเทศ",

@@ -136,7 +136,7 @@ export function ReviewScreen() {
           <DetailList
             className="grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:wrap-break-word"
             items={[
-              { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(header.type), testId: "review-type" },
+              { label: COMMON_TEXT.requisitionType, value: header.type ? requisitionTypeLabel(header.type) : COMMON_TEXT.unavailable, testId: "review-type" },
               { label: locationLabel, value: locationValue || "-", testId: "review-location" },
             ]}
           />

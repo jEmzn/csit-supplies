@@ -82,9 +82,10 @@ stateDiagram-v2
 | ค่า | Label |
 |---|---|
 | `PENDING` | รอดำเนินการ |
+| `IN_PROGRESS` | กำลังดำเนินการ |
 | `DONE` | ดำเนินการเสร็จสิ้น |
 
-เปลี่ยนสถานะได้ทางเดียวคือ `PENDING → DONE`
+เปลี่ยนสถานะตามลำดับ `PENDING → IN_PROGRESS → DONE`
 
 ### `NotificationType`
 | ค่า | ผู้รับ | เกิดเมื่อ | กดแล้วไปที่ |
