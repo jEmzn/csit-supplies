@@ -4,6 +4,7 @@ dist/
 .next/
 coverage/
 *.tsbuildinfo
+__pycache__/
 
 # secrets / local env (commit the *.example files only)
 .env
@@ -19,5 +20,8 @@ e2e/test-results/
 e2e/playwright-report/
 
 # editor / agent local settings
-.claude/settings.local.json
+.claude/
 .DS_Store
+
+# local handoff notes
+docs/diagrams/HANDOFF.md
