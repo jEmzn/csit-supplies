@@ -92,6 +92,7 @@ describe("PurchaseRequestDialog (S-05)", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ materialId: 3, quantity: 20, reason: "กระดาษหมด", neededDate: date, ...OFFICIAL_USAGE });
+    expect(await screen.findByTestId("toast")).toHaveTextContent("ส่งคำขอจัดซื้อเรียบร้อย");
   });
 
   it("not-in-system material: needs a name (BR-10) and sends materialName/spec/unit", async () => {
@@ -321,12 +322,11 @@ describe("Officer purchase requests (S-08)", () => {
     await userEvent.click(finish);
     expect(screen.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ/)).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
-    await waitFor(() => expect(screen.queryByTestId("mark-done")).toBeNull());
-    expect(await screen.findByText(/สร้างใบเบิก REQ-202612-0009 ให้ผู้เบิกเรียบร้อย/)).toBeInTheDocument();
-    expect(screen.getByTestId("pr-requisition-link")).toHaveAttribute("href", "/officer/requisitions/9");
+    expect(await screen.findByTestId("pr-requisition-link")).toHaveAttribute("href", "/officer/requisitions/9");
     expect(screen.getByTestId("pr-requisition-link")).toHaveTextContent("REQ-202612-0009 (ยังไม่ได้จัดเตรียม)");
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ status: "IN_PROGRESS" }, { status: "DONE" }]);
     expect(screen.getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
+    expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
   });
 
   it("detail (not in system): no receipt shortcut; DONE: no action buttons", async () => {

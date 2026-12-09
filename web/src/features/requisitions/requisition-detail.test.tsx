@@ -124,7 +124,7 @@ describe("requester detail (S-04): button visibility per status", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/requisitions/7/cancel")).toBe(true));
     await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
-    expect(screen.getByTestId("toast")).toHaveTextContent("ยกเลิกใบเบิก REQ-202612-0002 เรียบร้อย");
+    expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
   });
 
   it("cancel 409 (officer acknowledged first): shows the message and reloads the new status", async () => {
@@ -269,7 +269,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     await userEvent.click(within(form).getByRole("button", { name: "บันทึก" }));
     await waitFor(() => expect(screen.getByTestId("req-location")).toHaveTextContent("SC2-202"));
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ roomId: 2, otherLocation: null, officialTask: null });
-    expect(await screen.findByTestId("toast")).toHaveTextContent("บันทึกข้อมูลการใช้งานแล้ว");
+    expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
     await waitFor(() => expect(edit).toHaveFocus());
   });
 

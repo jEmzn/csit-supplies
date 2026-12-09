@@ -9,7 +9,6 @@ import type { PurchaseRequestStatus } from "@/api/types";
 import { ApiError, errorMessage } from "@/api/client";
 import { COMMON_TEXT } from "@/constants/common";
 import { PURCHASE_TEXT } from "@/constants/purchase";
-import { useToast } from "@/providers/ToastProvider";
 import { Button } from "@/components/ui/shadcn/button";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
@@ -26,7 +25,6 @@ const NEXT_STATUS = {
 
 export function OfficerPurchaseRequestDetailScreen() {
   const id = Number(useParams<{ id: string }>().id);
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -40,17 +38,12 @@ export function OfficerPurchaseRequestDetailScreen() {
       setNotice(null);
       queryClient.setQueryData(queryKey, p);
       void queryClient.invalidateQueries({ queryKey: ["purchase-requests"] });
-      toast.success(p.status !== "DONE"
-        ? PURCHASE_TEXT.startedNotice
-        : p.requisition ? PURCHASE_TEXT.completedWithRequisitionNotice(p.requisition.number) : PURCHASE_TEXT.completedNotice);
     },
     onError: (err) => {
       setConfirmOpen(false);
+      setNotice(errorMessage(err));
       if (err instanceof ApiError && err.status === 409) {
-        setNotice(err.message);
         void queryClient.invalidateQueries({ queryKey: ["purchase-requests"] });
-      } else {
-        toast.error(errorMessage(err));
       }
     },
   });

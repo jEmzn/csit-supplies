@@ -54,7 +54,10 @@ describe("ToastProvider", () => {
       </ToastProvider>,
     );
     await userEvent.click(screen.getByText("ok"));
-    expect(screen.getByRole("status")).toHaveTextContent("สำเร็จ");
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("สำเร็จ");
+    expect(notice.closest("[data-sonner-toaster]")).toHaveAttribute("data-x-position", "center");
+    expect(notice.closest("[data-sonner-toaster]")).toHaveAttribute("data-y-position", "bottom");
     await act(async () => { await vi.advanceTimersByTimeAsync(1400); });
     expect(screen.queryByText("สำเร็จ")).toBeNull();
     await userEvent.click(screen.getByText("bad"));

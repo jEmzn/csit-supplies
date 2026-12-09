@@ -10,7 +10,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
 import type { Material, Requisition } from "@/api/types";
-import { useToast } from "@/providers/ToastProvider";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { CardSection } from "@/components/patterns/PageSections";
@@ -28,7 +27,6 @@ interface BodyProps {
 
 /** Inner view (keyed by requisition id). */
 export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps) {
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState<"ack" | "prepare" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -60,15 +58,13 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       setNotice(null);
       queryClient.setQueryData(["requisitions", "detail", r.id], updated);
       refreshAfter();
-      toast.success(REQUISITIONS_TEXT.acknowledgmentSuccess(updated.number));
     },
     onError: (err) => {
       if (onConflict(err)) return;
-      setConfirm(null);
       if (err instanceof ApiError && err.status === 400) {
         setNotice(err.details[0]?.message ?? err.message);
       } else {
-        toast.error(errorMessage(err));
+        setNotice(errorMessage(err));
       }
     },
   });
@@ -80,13 +76,9 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       setNotice(null);
       queryClient.setQueryData(["requisitions", "detail", r.id], updated);
       refreshAfter();
-      toast.success(REQUISITIONS_TEXT.preparationSuccess(updated.number));
     },
     onError: (err) => {
-      if (!onConflict(err)) {
-        setConfirm(null);
-        toast.error(errorMessage(err));
-      }
+      if (!onConflict(err)) setNotice(errorMessage(err));
     },
   });
 

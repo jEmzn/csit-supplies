@@ -124,7 +124,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     expect(await layout()).toEqual(beforeEdit);
     await o.page.getByRole('button', { name: 'บันทึก', exact: true }).click();
     await expect(o.page.getByTestId('req-location')).toContainText('ลานกิจกรรมหน้าคณะ');
-    await expect(o.page.getByTestId('toast')).toContainText('บันทึกข้อมูลการใช้งานแล้ว');
+    await expect(o.page.getByTestId('toast')).toHaveCount(0);
     await o.context.close();
 
     await page.reload();

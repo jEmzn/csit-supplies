@@ -9,7 +9,6 @@ import { ShoppingCart, SlidersHorizontal } from "lucide-react";
 import { api } from "@/api/endpoints";
 import type { Material } from "@/api/types";
 import { useDraft } from "@/providers/DraftProvider";
-import { useToast } from "@/providers/ToastProvider";
 import { validateRequisitionDraft, validateRequisitionHeader } from "@/lib/cart";
 import { homePathFor } from "@/lib/nav";
 import { useDebouncedValue } from "@/lib/hooks";
@@ -44,7 +43,6 @@ async function loadSortedCatalogue(q: string, sort: MaterialSort, signal: AbortS
 /** S-02 สร้างใบเบิก: เลือกประเภท + ค้นหาวัสดุ + ตะกร้า */
 export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: string }) {
   const router = useRouter();
-  const toast = useToast();
   const draft = useDraft();
   const { header } = draft;
   const headerFields = useRef<HTMLDivElement>(null);
@@ -100,10 +98,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
 
   function handleAdd(material: Material) {
     const res = draft.addMaterial(material, 1);
-    if (res.ok) {
-      setCartError(undefined);
-      toast.success(MATERIALS_TEXT.materialAdded(material.name));
-    }
+    if (res.ok) setCartError(undefined);
     return res;
   }
 

@@ -16,11 +16,14 @@ import { useToast } from "@/providers/ToastProvider";
 export const NOTIFICATION_POLL_MS = 30_000;
 export const NOTIFICATIONS_KEY = ["notifications"] as const;
 
-function notificationKeywords(item: Notification): string {
-  const number = item.message.match(/\bREQ-\d{6}-\d+\b/)?.[0];
-  const code = item.refType === "PURCHASE_REQUEST"
+function notificationReference(item: Notification): string {
+  return item.refType === "PURCHASE_REQUEST"
     ? PURCHASE_TEXT.requestCode(item.refId)
-    : number ?? `#${item.refId}`;
+    : item.message.match(/\bREQ-\d{6}-\d+\b/)?.[0] ?? `#${item.refId}`;
+}
+
+function notificationKeywords(item: Notification): string {
+  const code = notificationReference(item);
   const newRequestBy = item.message.match(/^(?:ใบเบิกใหม่ REQ-\d{6}-\d+ |คำขอจัดซื้อใหม่)จาก\s+([^:]+):/)?.[1];
   const cancelledBy = item.message.match(/^(.+?) ยกเลิกใบเบิก REQ-/)?.[1];
   const purchaseCode = item.type === "REQUISITION_AUTO_CREATED" ? item.message.match(/\bPR-\d+\b/)?.[0] : undefined;
@@ -83,8 +86,9 @@ export function NotificationBell() {
     for (const key of ["requisitions", "purchase-requests", "materials", "stock-receipts"]) {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
-    for (const item of arrived.filter((n) => !n.isRead).slice(0, 2).reverse()) {
-      toast.incoming(notificationTypeLabel(item.type), notificationKeywords(item), () => void onSelect(item));
+    const newRequests = arrived.filter((n) => !n.isRead && (n.type === "NEW_REQUISITION" || n.type === "NEW_PURCHASE_REQUEST"));
+    for (const item of newRequests.slice(0, 2).reverse()) {
+      toast.incoming(`${notificationTypeLabel(item.type)} ${notificationReference(item)}`, () => void onSelect(item));
     }
   }, [data, onSelect, queryClient, toast]);
 

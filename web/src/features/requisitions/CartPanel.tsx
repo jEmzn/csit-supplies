@@ -55,7 +55,7 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
       aria-label={REQUISITIONS_TEXT.cartTitle}
       data-testid="cart"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface shadow-pop",
+        "requisition-cart fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface shadow-pop",
         "lg:sticky lg:inset-auto lg:top-6 lg:z-auto lg:self-start lg:rounded-lg lg:border lg:shadow-card",
       )}
     >

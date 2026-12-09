@@ -12,12 +12,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { buildRequisitionLocation, OTHER_LOCATION, validateRequisitionHeader, type HeaderErrors, type RequisitionDraftHeader } from "@/lib/cart";
-import { useToast } from "@/providers/ToastProvider";
 import { RequisitionTypeFields } from "./RequisitionTypeFields";
 
 export function OfficerRequisitionLocationEditor({ requisition }: { requisition: Requisition }) {
   const queryClient = useQueryClient();
-  const toast = useToast();
   const [draft, setDraft] = useState<RequisitionDraftHeader | null>(null);
   const [errors, setErrors] = useState<HeaderErrors>({});
   const title = requisition.type === "OFFICIAL" ? REQUISITIONS_TEXT.editOfficialTask : REQUISITIONS_TEXT.editLocation;
@@ -27,7 +25,6 @@ export function OfficerRequisitionLocationEditor({ requisition }: { requisition:
       queryClient.setQueryData(["requisitions", "detail", requisition.id], updated);
       void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
       setDraft(null);
-      toast.success(REQUISITIONS_TEXT.locationSaved);
     },
   });
 

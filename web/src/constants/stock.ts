@@ -1,5 +1,4 @@
 export const STOCK_TEXT = {
-  receiptSaved: (materialName: string, quantity: number, unit: string) => `รับเข้า ${materialName} ${quantity} ${unit} เรียบร้อย`,
   chooseMaterial: "-- เลือกวัสดุ --",
   materialBalance: (balance: number, available: number, unit: string) =>
     `ยอดคงเหลือปัจจุบัน ${balance} ${unit} · เบิกได้ ${available} ${unit}`,
@@ -18,9 +17,6 @@ export const STOCK_TEXT = {
   editMaterial: "แก้ไขวัสดุ",
   removeMaterial: "ลบวัสดุ",
   removeMaterialPrompt: (name: string) => `นำ ${name} ออกจากคลังใช่ไหม ประวัติการรับเข้าและการเบิกเดิมจะยังดูได้`,
-  materialAdded: "เพิ่มวัสดุเข้าคลังแล้ว",
-  materialUpdated: "บันทึกข้อมูลวัสดุแล้ว",
-  materialRemoved: "นำวัสดุออกจากคลังแล้ว",
   materialModel: "รุ่นหรือขนาด",
   materialImage: "อัปโหลดรูปวัสดุ",
   materialImageHint: "ใช้ไฟล์ PNG, JPEG หรือ WebP ขนาดไม่เกิน 5 MB",

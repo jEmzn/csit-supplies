@@ -190,6 +190,7 @@ describe("NewRequisitionScreen (S-02)", () => {
     expect(screen.queryAllByTestId("cart-line")).toHaveLength(0);
     expect(penCard.queryByTestId("qty-input")).not.toBeInTheDocument();
     expect(screen.getByTestId("cart-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
   });
 
   it("keeps the catalogue open and requires the header and items before review", async () => {

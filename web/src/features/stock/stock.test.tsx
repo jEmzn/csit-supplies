@@ -38,7 +38,7 @@ describe("StockScreen (S-10)", () => {
     expect(await screen.findByRole("dialog", { name: "บันทึกรับเข้าวัสดุ" })).toBeInTheDocument();
   });
 
-  it("receive flow: row button -> modal with material selected -> POST -> toast and reload", async () => {
+  it("receives stock from the row action and closes the form without a toast", async () => {
     const { calls } = mockFetch({
       ...base(),
       "POST /stock-receipts": {
@@ -65,7 +65,7 @@ describe("StockScreen (S-10)", () => {
     await userEvent.click(screen.getByTestId("receive-submit"));
     await waitFor(() => expect(screen.queryByTestId("receive-modal")).toBeNull());
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ materialId: 3, quantity: 50, receivedAt: null, note: "ตามคำขอ" });
-    expect(screen.getByTestId("toast")).toHaveTextContent("รับเข้า กระดาษ A4 80 แกรม 50 รีม เรียบร้อย");
+    expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
   });
 
   it("rejects a future date and a non-integer quantity (BR-14)", async () => {

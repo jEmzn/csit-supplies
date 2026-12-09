@@ -7,7 +7,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
 import type { Material } from "@/api/types";
-import { useToast } from "@/providers/ToastProvider";
 import { todayBangkok } from "@/lib/date";
 import { buildReceiptBody, validateReceiptForm, type ReceiptErrors } from "@/lib/validation";
 import { Button } from "@/components/ui/shadcn/button";
@@ -25,7 +24,6 @@ interface Props {
 }
 
 function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Props, "open"> & { today: string }) {
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [materialId, setMaterialId] = useState<number | null>(initialMaterialId);
   const [quantity, setQuantity] = useState("");
@@ -38,8 +36,7 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
 
   const save = useMutation({
     mutationFn: () => api.createStockReceipt(buildReceiptBody({ materialId, quantity, receivedDate, note }, today)),
-    onSuccess: (r) => {
-      toast.success(STOCK_TEXT.receiptSaved(r.materialName, r.quantity, r.unit));
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["stock-receipts"] });
       onClose();
@@ -49,10 +46,8 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
         const next: ReceiptErrors = {};
         for (const d of err.details) (next as Record<string, string>)[d.field === "receivedAt" ? "receivedDate" : d.field] = d.message;
         setErrors(next);
-        setFormError(err.message);
-      } else {
-        toast.error(errorMessage(err));
       }
+      setFormError(errorMessage(err));
     },
   });
 

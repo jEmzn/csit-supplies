@@ -66,7 +66,7 @@ export function ReviewScreen() {
         });
         setServerErrors(msgs.length ? msgs : [err.message]);
       } else {
-        toast.error(errorMessage(err));
+        setServerErrors([errorMessage(err)]);
       }
     },
   });

@@ -11,14 +11,12 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { COMMON_TEXT } from "@/constants/common";
 import { STOCK_TEXT } from "@/constants/stock";
-import { useToast } from "@/providers/ToastProvider";
 
 export function MaterialFormDialog({ material, categories, onClose }: {
   material?: Material;
   categories: Category[];
   onClose: () => void;
 }) {
-  const toast = useToast();
   const client = useQueryClient();
   const formId = useId();
   const [categoryId, setCategoryId] = useState(material ? String(material.categoryId) : "");
@@ -33,7 +31,6 @@ export function MaterialFormDialog({ material, categories, onClose }: {
       void client.invalidateQueries({ queryKey: ["materials"] });
       void client.invalidateQueries({ queryKey: ["reports", "monthly"] });
       void client.invalidateQueries({ queryKey: ["stock-receipts"] });
-      toast.success(material ? STOCK_TEXT.materialUpdated : STOCK_TEXT.materialAdded);
       onClose();
     },
   });
@@ -109,13 +106,11 @@ export function MaterialFormDialog({ material, categories, onClose }: {
 }
 
 export function RemoveMaterialDialog({ material, onClose }: { material: Material; onClose: () => void }) {
-  const toast = useToast();
   const client = useQueryClient();
   const remove = useMutation({
     mutationFn: () => api.removeMaterial(material.id),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["materials"] });
-      toast.success(STOCK_TEXT.materialRemoved);
       onClose();
     },
   });

@@ -11,7 +11,6 @@ import { TextField } from "@/components/patterns/FormFields";
 import { CardSection, PageHeader } from "@/components/patterns/PageSections";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
-import { useToast } from "@/providers/ToastProvider";
 
 const SIGNATURE_QUERY = ["requisition-signatures"];
 const SIGNATURE_LIMIT = 2 * 1024 * 1024;
@@ -19,7 +18,6 @@ const SIGNATURE_LIMIT = 2 * 1024 * 1024;
 function SignatureForm({ role, name, image }: { role: "approver" | "officer"; name: string | null; image: string | null }) {
   const title = role === "approver" ? TEXT.approverSignature : TEXT.officerSignature;
   const fileId = useId();
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ file: File; url: string } | null>(null);
@@ -29,7 +27,6 @@ function SignatureForm({ role, name, image }: { role: "approver" | "officer"; na
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: SIGNATURE_QUERY });
       setDraft(null);
-      toast.success(TEXT.signatureSaved);
     },
     onError: (problem) => setError(errorMessage(problem)),
   });

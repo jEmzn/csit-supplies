@@ -114,12 +114,14 @@ describe("NotificationBell (C-01)", () => {
     await waitFor(() => expect(calls.length).toBe(2));
   });
 
-  it("refreshes requisition data when a new notification arrives", async () => {
+  it("refreshes data and shows popups only for newly submitted requests", async () => {
     let n = 0;
+    const purchase = notification({ id: 32, type: "NEW_PURCHASE_REQUEST", refType: "PURCHASE_REQUEST", refId: 2, message: "คำขอจัดซื้อใหม่จาก อ.สมชาย ใจดี: ปากกา 12 ด้าม" });
+    const statusUpdate = { ...read, id: 33, isRead: false };
     mockFetch({
       "GET /notifications": () => {
         n += 1;
-        return { body: n === 1 ? { items: [read], unreadCount: 0 } : { items: [unread, read], unreadCount: 1 } };
+        return { body: n === 1 ? { items: [read], unreadCount: 0 } : { items: [statusUpdate, purchase, unread, read], unreadCount: 3 } };
       },
     });
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -131,8 +133,15 @@ describe("NotificationBell (C-01)", () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["requisitions"] }));
-    const notice = await screen.findByTestId("incoming-toast");
-    expect(notice.closest("[data-sonner-toaster]")).toHaveAttribute("data-x-position", "right");
-    expect(notice).toHaveTextContent("REQ-202612-0007 · อ.สมชาย ใจดี");
+    await waitFor(() => expect(screen.getAllByTestId("incoming-toast")).toHaveLength(2));
+    const notices = screen.getAllByTestId("incoming-toast");
+    const toaster = notices[0].closest("[data-sonner-toaster]");
+    expect(toaster).toHaveAttribute("data-x-position", "center");
+    expect(toaster).toHaveAttribute("data-y-position", "bottom");
+    expect(notices.map((notice) => notice.textContent)).toEqual(expect.arrayContaining([
+      "คำขอจัดซื้อใหม่ PR-0002",
+      "ใบเบิกใหม่ REQ-202612-0007",
+    ]));
+    expect(screen.getByTestId("notification-badge")).toHaveTextContent("3");
   });
 });

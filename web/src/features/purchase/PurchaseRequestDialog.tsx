@@ -149,10 +149,8 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
         }
         setErrors(next);
         setUsageErrors(nextUsage);
-        setFormError(err.message);
-      } else {
-        toast.error(errorMessage(err));
       }
+      setFormError(errorMessage(err));
     },
   });
 

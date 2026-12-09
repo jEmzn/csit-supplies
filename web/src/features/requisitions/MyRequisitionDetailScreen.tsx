@@ -9,7 +9,6 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
-import { useToast } from "@/providers/ToastProvider";
 import { REQUESTER_STATUS_PATH } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
@@ -24,7 +23,6 @@ import { RequisitionStatusCard } from "./RequisitionParts";
 export function MyRequisitionDetailScreen() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -39,15 +37,12 @@ export function MyRequisitionDetailScreen() {
       queryClient.setQueryData(["requisitions", "detail", id], r);
       void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
-      toast.success(REQUISITIONS_TEXT.cancellationSuccess(r.number));
     },
     onError: (err) => {
       setConfirmOpen(false);
+      setNotice(errorMessage(err));
       if (err instanceof ApiError && err.status === 409) {
-        setNotice(err.message);
         void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
-      } else {
-        toast.error(errorMessage(err));
       }
     },
   });
