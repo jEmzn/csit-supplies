@@ -1,3 +1,4 @@
+import { bangkokDateString } from '../src/common/time/bangkok';
 import { BANGKOK_ISO, createTestContext, expectError, TestContext } from './helpers';
 
 interface N {
@@ -10,7 +11,7 @@ interface N {
   createdAt: string;
 }
 
-describe('Notifications (e2e) — all 6 types', () => {
+describe('Notifications (e2e) — all 7 types', () => {
   let ctx: TestContext;
   beforeAll(async () => {
     ctx = await createTestContext();
@@ -129,6 +130,8 @@ describe('Notifications (e2e) — all 6 types', () => {
         quantity: 2,
         reason: 'ใช้สอน',
         neededDate: '2099-01-05',
+        requisitionType: 'OFFICIAL',
+        officialTask: 'สอนวิชาปฏิบัติการ',
       })
       .expect(201);
     expect(await latest('officer')).toMatchObject({
@@ -139,20 +142,46 @@ describe('Notifications (e2e) — all 6 types', () => {
     });
   });
 
-  it('PURCHASE_REQUEST_DONE -> requester (owner)', async () => {
-    await ctx.as('officer').patch('/purchase-requests/2/status', { status: 'IN_PROGRESS' }).expect(200);
-    await ctx.as('officer').patch('/purchase-requests/2/status', { status: 'DONE' }).expect(200);
-    expect(await latest('requester1')).toMatchObject({
+  it('PURCHASE_REQUEST_DONE + REQUISITION_AUTO_CREATED -> requester (owner)', async () => {
+    await ctx
+      .as('officer')
+      .patch('/purchase-requests/2/status', { status: 'IN_PROGRESS' })
+      .expect(200);
+    // DONE needs the 20 reams in stock first (the officer records the receipt)
+    await ctx
+      .as('officer')
+      .post('/stock-receipts', {
+        materialId: 3,
+        quantity: 20,
+        receivedAt: bangkokDateString(new Date()),
+      })
+      .expect(201);
+    const done = await ctx
+      .as('officer')
+      .patch('/purchase-requests/2/status', { status: 'DONE' })
+      .expect(200);
+    const [auto, purchaseDone] = (await list('requester1')).items;
+    expect(purchaseDone).toMatchObject({
       type: 'PURCHASE_REQUEST_DONE',
       message: 'คำขอจัดซื้อ กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว',
       refType: 'PURCHASE_REQUEST',
       refId: 2,
     });
+    expect(auto).toMatchObject({
+      type: 'REQUISITION_AUTO_CREATED',
+      message: `ระบบสร้างใบเบิก ${done.body.requisition.number} ให้แล้วจากคำขอจัดซื้อ PR-0002 รอเจ้าหน้าที่รับทราบ`,
+      refType: 'REQUISITION',
+      refId: done.body.requisition.id,
+    });
+    expect(await latest('officer')).toMatchObject({
+      type: 'NEW_REQUISITION',
+      refId: done.body.requisition.id,
+    });
   });
 
   it('each user only sees their own notifications (BR-9)', async () => {
     const types = (await list('requester1')).items.map((n) => n.type);
-    expect(types).toEqual(['PURCHASE_REQUEST_DONE']);
+    expect(types).toEqual(['REQUISITION_AUTO_CREATED', 'PURCHASE_REQUEST_DONE']);
     const officerTypes = new Set((await list('officer')).items.map((n) => n.type));
     expect(officerTypes).toEqual(
       new Set(['NEW_REQUISITION', 'REQUISITION_CANCELLED', 'NEW_PURCHASE_REQUEST']),
@@ -205,6 +234,6 @@ describe('Notifications (e2e) — all 6 types', () => {
     const res = await list('requester1');
     expect(res.items).toHaveLength(20);
     expect(res.items[0].message).toBe('bulk 24');
-    expect(res.unreadCount).toBe(26);
+    expect(res.unreadCount).toBe(27); // 25 bulk + PURCHASE_REQUEST_DONE + REQUISITION_AUTO_CREATED
   });
 });

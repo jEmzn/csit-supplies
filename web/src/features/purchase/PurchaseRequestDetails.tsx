@@ -5,7 +5,7 @@ import { COMMON_TEXT } from "@/constants/common";
 import { PURCHASE_TEXT } from "@/constants/purchase";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/date";
-import { purchaseStatusLabel } from "@/lib/labels";
+import { purchaseStatusLabel, requisitionStatusLabel, requisitionTypeLabel } from "@/lib/labels";
 import { HorizontalStatusTimeline, type StatusTimelineStep } from "@/components/patterns/HorizontalStatusTimeline";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 import { Pill } from "@/components/patterns/StatusBadge";
@@ -21,6 +21,7 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
   timelineAction?: TimelineAction;
 }) {
   const items = purchaseMaterials(request);
+  // DONE needs the stock to be there first: the officer records receipts (any quantity) via this shortcut
   const showReceipt = officer && items.some((item) => item.materialId != null);
   const steps = [
     { status: "PENDING", at: request.createdAt },
@@ -54,6 +55,12 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
             { label: PURCHASE_TEXT.requestedOn, value: formatThaiDateTime(request.createdAt) },
             { label: PURCHASE_TEXT.neededDate, value: formatThaiDate(request.neededDate) },
             { label: PURCHASE_TEXT.reason, value: request.reason },
+            {
+              label: PURCHASE_TEXT.usageSection,
+              value: request.requisitionType ? `${requisitionTypeLabel(request.requisitionType)} · ${request.location}` : null,
+              testId: "pr-usage",
+            },
+            { label: PURCHASE_TEXT.autoRequisition, value: autoRequisition(request, officer), testId: "pr-auto-requisition" },
           ]}
         />
         <section className="min-w-0 border-t border-line pt-3">
@@ -99,4 +106,18 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
       </CardSection>
     </div>
   );
+}
+
+/** Link to the requisition created on DONE, or why there is none (yet). */
+function autoRequisition(request: PurchaseRequest, officer: boolean): ReactNode {
+  if (request.requisition) {
+    const href = officer ? `/officer/requisitions/${request.requisition.id}` : `/requisitions/${request.requisition.id}`;
+    return (
+      <Link href={href} className="text-primary-800 underline underline-offset-2" data-testid="pr-requisition-link">
+        {request.requisition.number} ({requisitionStatusLabel(request.requisition.status)})
+      </Link>
+    );
+  }
+  if (request.status !== "DONE" && request.requisitionType) return PURCHASE_TEXT.autoRequisitionWaiting;
+  return PURCHASE_TEXT.autoRequisitionNone;
 }

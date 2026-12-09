@@ -2,7 +2,7 @@ import { COMMON_TEXT } from "@/constants/common";
 import { VALIDATION_TEXT } from "@/constants/validation";
 import type { CreatePurchaseRequestItem, CreatePurchaseRequestRequest, CreateStockReceiptRequest } from "@/api/types";
 import { isPastDate, todayBangkok } from "./date";
-import { parseQty } from "./cart";
+import { buildRequisitionLocation, parseQty, type RequisitionDraftHeader } from "./cart";
 
 /* ---------- purchase request (BR-10, no past neededDate) ---------- */
 export type PurchaseMode = "existing" | "new";
@@ -49,8 +49,10 @@ export function buildPurchaseItem(v: PurchaseFormValues): CreatePurchaseRequestI
   };
 }
 
-export function buildPurchaseBody(v: PurchaseFormValues): CreatePurchaseRequestRequest {
-  return { ...buildPurchaseItem(v), reason: v.reason.trim(), neededDate: v.neededDate };
+/** `usage` = where the materials will be used, copied to the requisition created on DONE. */
+export function buildPurchaseBody(v: PurchaseFormValues, usage: RequisitionDraftHeader): CreatePurchaseRequestRequest {
+  const { type, ...location } = buildRequisitionLocation(usage);
+  return { ...buildPurchaseItem(v), reason: v.reason.trim(), neededDate: v.neededDate, requisitionType: type, ...location };
 }
 
 /* ---------- stock receipt (BR-14) ---------- */

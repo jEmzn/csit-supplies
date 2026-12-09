@@ -51,7 +51,8 @@ export class PurchaseRequestsController {
   @Roles('OFFICER')
   updateStatus(
     @Param('id', ParseIdPipe) id: number,
-    @Body(new ZodValidationPipe(updatePurchaseRequestStatusSchema)) body: UpdatePurchaseRequestStatusInput,
+    @Body(new ZodValidationPipe(updatePurchaseRequestStatusSchema))
+    body: UpdatePurchaseRequestStatusInput,
     @CurrentUser() user: AuthUser,
   ) {
     return this.purchaseRequests.updateStatus(user, id, body.status);

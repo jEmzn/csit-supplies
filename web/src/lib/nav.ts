@@ -62,6 +62,7 @@ export function notificationHref(n: Pick<Notification, "type" | "refId">): strin
       return `/officer/requisitions/${n.refId}`;
     case "REQUISITION_ACKNOWLEDGED":
     case "REQUISITION_PREPARED":
+    case "REQUISITION_AUTO_CREATED":
       return `/requisitions/${n.refId}`;
     case "NEW_PURCHASE_REQUEST":
       return `/officer/purchase-requests/${n.refId}`;

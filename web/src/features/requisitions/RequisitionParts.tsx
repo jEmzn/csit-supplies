@@ -1,6 +1,8 @@
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { PURCHASE_TEXT } from "@/constants/purchase";
 import type { Requisition } from "@/api/types";
 import { formatThaiDateTime } from "@/lib/date";
 import { requisitionStatusLabel, requisitionTypeLabel } from "@/lib/labels";
@@ -26,6 +28,18 @@ export function RequisitionStatusCard({ requisition: r, officerActions }: Status
             { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at" },
             { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(r.type), testId: "req-type" },
             { label: locationLabel, value: r.location, testId: "req-location" },
+            ...(r.purchaseRequestId ? [{
+              label: REQUISITIONS_TEXT.fromPurchaseRequest,
+              value: (
+                <Link
+                  href={officerActions ? `/officer/purchase-requests/${r.purchaseRequestId}` : `/purchase-requests/${r.purchaseRequestId}`}
+                  className="text-primary-800 underline underline-offset-2"
+                  data-testid="req-source-purchase"
+                >
+                  {PURCHASE_TEXT.requestCode(r.purchaseRequestId)}
+                </Link>
+              ),
+            }] : []),
           ]}
         />
       </section>

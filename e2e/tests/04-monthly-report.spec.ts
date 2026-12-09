@@ -42,7 +42,8 @@ test.describe('F3 monthly report', () => {
 
   test('December 2026 now contains what the earlier flows issued and received', async ({ page }) => {
     await pickMonth(page, 2026, 12);
-    await expect(summary(page, 'PP-001').getByTestId('received')).toHaveText(/50/);
+    // 25 reams received by the officer before marking the purchase request DONE (03-purchase-and-stock)
+    await expect(summary(page, 'PP-001').getByTestId('received')).toHaveText(/25/);
     await expect(summary(page, 'ST-001').getByTestId('issued')).toHaveText(/3/);
     await page.getByRole('tab', { name: 'รายการเบิก' }).click();
     await expect(page.getByTestId('report-requisition-row').first()).toBeVisible();

@@ -502,6 +502,13 @@ paths:
         Role: OFFICER
         เมื่อเริ่มดำเนินการจะบันทึก startedAt และ startedBy
         เมื่อเสร็จจะบันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
+        DONE ไม่บันทึกรับเข้าวัสดุเอง เจ้าหน้าที่ต้องบันทึกรับเข้า (POST /stock-receipts) ก่อน จะรับเข้ามากกว่าที่ขอก็ได้
+        ถ้าคำขอมี requisitionType และยอดที่เบิกได้ (available) ของวัสดุในระบบรายการใดน้อยกว่าจำนวนที่ขอ
+        (วัสดุเดียวกันหลายบรรทัดรวมกัน) จะตอบ 409 `INSUFFICIENT_AVAILABLE` พร้อมรายการที่ไม่พอ และสถานะยังเป็น IN_PROGRESS
+        ถ้าพอ ในธุรกรรมเดียวกัน: สร้างใบเบิกสถานะ PENDING ในชื่อผู้เบิกเจ้าของคำขอ ด้วยประเภท/สถานที่ของคำขอ
+        และรายการวัสดุในระบบ (วัสดุนอกระบบไม่ถูกรวม) แล้วสร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
+        และ `REQUISITION_AUTO_CREATED` ให้ผู้เบิก ผลลัพธ์มี `requisition` ของใบเบิกที่สร้าง
+        ถ้าไม่มีวัสดุในระบบเลย หรือคำขอไม่มี requisitionType (คำขอเก่า) จะไม่สร้างใบเบิก (`requisition: null`) และไม่ตรวจยอด
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -528,7 +535,15 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/InvalidStatusTransition'
+          description: |
+            INVALID_STATUS_TRANSITION = ข้ามขั้นหรือกดซ้ำ ·
+            INSUFFICIENT_AVAILABLE = (DONE) ยอดที่เบิกได้ยังไม่พอกับจำนวนที่ขอ ต้องบันทึกรับเข้าก่อน
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - $ref: '#/components/schemas/InsufficientAvailableError'
 
   /stock-receipts:
     post:
@@ -754,6 +769,7 @@ components:
         - REQUISITION_PREPARED
         - NEW_PURCHASE_REQUEST
         - PURCHASE_REQUEST_DONE
+        - REQUISITION_AUTO_CREATED
     ErrorCode:
       type: string
       enum:
@@ -1045,6 +1061,10 @@ components:
             - $ref: '#/components/schemas/UserRef'
           nullable: true
         cancelledAt: { type: string, format: date-time, nullable: true }
+        purchaseRequestId:
+          type: integer
+          nullable: true
+          description: คำขอจัดซื้อที่ทำให้ระบบสร้างใบเบิกนี้ (null = ผู้เบิกสร้างเอง)
         items:
           type: array
           items:
@@ -1162,8 +1182,15 @@ components:
       allOf:
         - $ref: '#/components/schemas/CreatePurchaseRequestItem'
         - type: object
-          required: [reason, neededDate]
+          required: [reason, neededDate, requisitionType]
+          description: |
+            requisitionType + สถานที่ ใช้กฎเดียวกับ CreateRequisitionRequest (BR-3) เพราะจะถูกคัดลอกไปยังใบเบิกที่ระบบสร้างให้เมื่อคำขอ DONE
           properties:
+            requisitionType:
+              $ref: '#/components/schemas/RequisitionType'
+            roomId: { type: integer, nullable: true, description: ห้องที่เลือกจาก GET /rooms (ROOM_ACTIVITY) }
+            otherLocation: { type: string, nullable: true, maxLength: 200, description: สถานที่อื่น (ROOM_ACTIVITY) }
+            officialTask: { type: string, nullable: true, maxLength: 200, description: งานราชการที่จะใช้ (OFFICIAL) }
             reason: { type: string, maxLength: 500 }
             neededDate: { type: string, format: date, description: 'วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต' }
             additionalItems:
@@ -1200,6 +1227,45 @@ components:
             $ref: '#/components/schemas/PurchaseRequestItem'
         reason: { type: string }
         neededDate: { type: string, format: date }
+        requisitionType:
+          allOf:
+            - $ref: '#/components/schemas/RequisitionType'
+          nullable: true
+          description: 'null = คำขอที่สร้างก่อนมีฟีเจอร์ใบเบิกอัตโนมัติ'
+        room:
+          allOf:
+            - $ref: '#/components/schemas/Room'
+          nullable: true
+        otherLocation: { type: string, nullable: true }
+        officialTask: { type: string, nullable: true }
+        location:
+          type: string
+          nullable: true
+          description: ข้อความสำหรับแสดงผล (เหมือนใน Requisition) null เมื่อไม่มี requisitionType
+        completionShortages:
+          type: array
+          description: |
+            มีเฉพาะใน GET /purchase-requests/{id} และผลของ PATCH status
+            วัสดุในระบบที่ยอดที่เบิกได้ยังน้อยกว่าจำนวนที่ขอ (คำนวณเมื่อสถานะ IN_PROGRESS เท่านั้น สถานะอื่นเป็น [])
+            ว่าง = กด DONE ได้ · ไม่ว่าง = FE ปิดปุ่ม "ดำเนินการเสร็จสิ้น" และแจ้งให้บันทึกรับเข้าก่อน
+          items:
+            type: object
+            required: [materialId, materialName, requestedQty, available]
+            properties:
+              materialId: { type: integer }
+              materialName: { type: string }
+              requestedQty: { type: integer, description: จำนวนที่ขอรวมของวัสดุนี้ }
+              available: { type: integer, description: ยอดที่เบิกได้ตอนนี้ }
+        requisition:
+          type: object
+          nullable: true
+          description: ใบเบิกที่ระบบสร้างให้เมื่อคำขอ DONE (null = ยังไม่สร้าง / ไม่ได้สร้าง)
+          required: [id, number, status]
+          properties:
+            id: { type: integer }
+            number: { type: string }
+            status:
+              $ref: '#/components/schemas/RequisitionStatus'
         status:
           $ref: '#/components/schemas/PurchaseRequestStatus'
         createdAt: { type: string, format: date-time }

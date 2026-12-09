@@ -12,7 +12,21 @@ const fields = (input: unknown) => {
 const shift = (days: number) => bangkokDateString(new Date(Date.now() + days * 86_400_000));
 
 describe('createPurchaseRequestSchema (BR-10, BR-2)', () => {
-  const base = { quantity: 10, reason: 'ใช้ในงานสัมมนา', neededDate: shift(10) };
+  const base = {
+    quantity: 10,
+    reason: 'ใช้ในงานสัมมนา',
+    neededDate: shift(10),
+    requisitionType: 'OFFICIAL',
+    officialTask: 'งานสัมมนา',
+  };
+
+  it('requisitionType is required (copied to the requisition created on DONE)', () => {
+    const { requisitionType: _omit, ...withoutType } = base;
+    expect(fields({ ...withoutType, materialId: 3 })).toEqual(['requisitionType']);
+    expect(fields({ ...base, materialId: 3, requisitionType: 'OTHER' })).toEqual([
+      'requisitionType',
+    ]);
+  });
 
   it('accepts materialId or materialName', () => {
     expect(fields({ ...base, materialId: 3 })).toEqual([]);
@@ -40,7 +54,9 @@ describe('createPurchaseRequestSchema (BR-10, BR-2)', () => {
 
   it('status update accepts only DONE', () => {
     expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'DONE' }).success).toBe(true);
-    expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'IN_PROGRESS' }).success).toBe(true);
+    expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'IN_PROGRESS' }).success).toBe(
+      true,
+    );
     expect(updatePurchaseRequestStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
   });
 });

@@ -96,6 +96,7 @@ stateDiagram-v2
 | `REQUISITION_PREPARED` | ผู้เบิกเจ้าของใบ | เจ้าหน้าที่กดจัดเตรียมเสร็จสิ้น | `/requisitions/{refId}` |
 | `NEW_PURCHASE_REQUEST` | เจ้าหน้าที่พัสดุทุกคน | ผู้เบิกส่งคำขอจัดซื้อ | `/officer/purchase-requests/{refId}` |
 | `PURCHASE_REQUEST_DONE` | ผู้เบิกเจ้าของคำขอ | เจ้าหน้าที่เปลี่ยนสถานะเป็น `DONE` | `/purchase-requests/mine` |
+| `REQUISITION_AUTO_CREATED` | ผู้เบิกเจ้าของคำขอ | เจ้าหน้าที่เปลี่ยนคำขอจัดซื้อเป็น `DONE` แล้วระบบสร้างใบเบิกให้ | `/requisitions/{refId}` |
 
 ## 3. กติกาธุรกิจ (Business Rules)
 

@@ -27,4 +27,6 @@ export const NotificationMessages = {
     `คำขอจัดซื้อใหม่จาก ${requesterName}: ${purchaseMaterials(line, additionalCount)}`,
   purchaseRequestDone: (line: QtyLine, additionalCount = 0) =>
     `คำขอจัดซื้อ ${purchaseMaterials(line, additionalCount)} ดำเนินการเสร็จสิ้นแล้ว`,
+  requisitionAutoCreated: (number: string, purchaseCode: string) =>
+    `ระบบสร้างใบเบิก ${number} ให้แล้วจากคำขอจัดซื้อ ${purchaseCode} รอเจ้าหน้าที่รับทราบ`,
 };

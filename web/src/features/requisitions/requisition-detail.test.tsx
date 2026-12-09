@@ -49,6 +49,28 @@ describe("requester detail (S-04): button visibility per status", () => {
     expect(screen.queryByTestId("prepare")).toBeNull();
   });
 
+  it("a requisition created from a purchase request links back to it (requester and officer paths)", async () => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/7": { body: { ...withStatus("PENDING"), purchaseRequestId: 2 } },
+      "GET /materials": { body: materials },
+    });
+    const { unmount } = renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    expect(await screen.findByTestId("req-source-purchase")).toHaveAttribute("href", "/purchase-requests/2");
+    expect(screen.getByTestId("req-source-purchase")).toHaveTextContent("PR-0002");
+    unmount();
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    expect(await screen.findByTestId("req-source-purchase")).toHaveAttribute("href", "/officer/purchase-requests/2");
+  });
+
+  it("a requisition made by the requester has no purchase request link", async () => {
+    routes("PENDING");
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    await screen.findByTestId("timeline");
+    expect(screen.queryByTestId("req-source-purchase")).toBeNull();
+  });
+
   it("shows requested vs issued quantities and a timeline with officer name and time", async () => {
     routes("ACKNOWLEDGED");
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });

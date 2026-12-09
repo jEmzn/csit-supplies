@@ -15,6 +15,7 @@ import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { PurchaseRequestDetailHeader } from "./PurchaseRequestDetailHeader";
 import { PurchaseRequestDetails } from "./PurchaseRequestDetails";
+import { purchaseMaterials } from "./purchase-materials";
 
 const NEXT_STATUS = {
   PENDING: "IN_PROGRESS",
@@ -38,7 +39,9 @@ export function OfficerPurchaseRequestDetailScreen() {
       setNotice(null);
       queryClient.setQueryData(queryKey, p);
       void queryClient.invalidateQueries({ queryKey: ["purchase-requests"] });
-      toast.success(p.status === "DONE" ? PURCHASE_TEXT.completedNotice : PURCHASE_TEXT.startedNotice);
+      toast.success(p.status !== "DONE"
+        ? PURCHASE_TEXT.startedNotice
+        : p.requisition ? PURCHASE_TEXT.completedWithRequisitionNotice(p.requisition.number) : PURCHASE_TEXT.completedNotice);
     },
     onError: (err) => {
       setConfirmOpen(false);
@@ -53,11 +56,22 @@ export function OfficerPurchaseRequestDetailScreen() {
 
   const purchase = request.data;
   const next = purchase ? NEXT_STATUS[purchase.status] : null;
+  // DONE creates a requisition reserving the requested quantities: blocked until they are in stock
+  const shortages = next === "DONE" ? purchase?.completionShortages ?? [] : [];
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
       <PurchaseRequestDetailHeader backHref="/officer/purchase-requests" request={purchase} />
       {notice && <Alert variant="destructive" data-testid="status-notice">{notice}</Alert>}
+      {shortages.length > 0 && (
+        <Alert variant="destructive" data-testid="completion-shortages">
+          <p className="font-semibold">{PURCHASE_TEXT.shortageTitle}</p>
+          <ul className="list-disc pl-5">
+            {shortages.map((s) => <li key={s.materialId}>{PURCHASE_TEXT.shortageLine(s.materialName, s.requestedQty, s.available)}</li>)}
+          </ul>
+          <p>{PURCHASE_TEXT.shortageHint}</p>
+        </Alert>
+      )}
       {request.isLoading ? <LoadingState /> : purchase ? (
         <PurchaseRequestDetails
           request={purchase}
@@ -70,7 +84,7 @@ export function OfficerPurchaseRequestDetailScreen() {
                 size="sm"
                 className="max-w-full px-2 leading-tight whitespace-normal"
                 loading={update.isPending && next === "IN_PROGRESS"}
-                disabled={update.isPending}
+                disabled={update.isPending || shortages.length > 0}
                 onClick={next === "IN_PROGRESS" ? () => update.mutate(next) : () => setConfirmOpen(true)}
                 data-testid={next === "IN_PROGRESS" ? "mark-in-progress" : "mark-done"}
               >
@@ -84,7 +98,10 @@ export function OfficerPurchaseRequestDetailScreen() {
         <ConfirmModal
           open={confirmOpen && next === "DONE"}
           title={PURCHASE_TEXT.confirmStatusUpdate}
-          message={PURCHASE_TEXT.confirmCompletionBody(PURCHASE_TEXT.requestCode(purchase.id))}
+          message={<>
+            {PURCHASE_TEXT.confirmCompletionBody(PURCHASE_TEXT.requestCode(purchase.id))}
+            {purchaseMaterials(purchase).some((item) => item.materialId != null) && <><br />{PURCHASE_TEXT.confirmCompletionEffects}</>}
+          </>}
           confirmLabel={PURCHASE_TEXT.confirmCompletion}
           loading={update.isPending}
           onConfirm={() => update.mutate("DONE")}

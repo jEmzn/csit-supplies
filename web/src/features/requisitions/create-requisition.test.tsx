@@ -55,12 +55,25 @@ describe("NewRequisitionScreen (S-02)", () => {
     await userEvent.type(screen.getByTestId("pr-material-name"), "ปากกาเลเซอร์");
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้สอน");
     await pickDate("pr-needed-date", todayBangkok());
+    await userEvent.click(within(screen.getByTestId("pr-usage")).getByRole("radio", { name: "ใช้ในราชการ" }));
+    await userEvent.type(screen.getByTestId("pr-official-task"), "สอนวิชาปฏิบัติการ");
     await userEvent.click(screen.getByTestId("pr-submit"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(screen.queryByTestId("purchase-request-dialog")).not.toBeInTheDocument());
-    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ materialName: "ปากกาเลเซอร์", quantity: 1 });
+    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ materialName: "ปากกาเลเซอร์", quantity: 1, requisitionType: "OFFICIAL", officialTask: "สอนวิชาปฏิบัติการ" });
     expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("1 ด้าม");
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("the purchase dialog starts with the type and room already chosen on this page", async () => {
+    mockFetch(baseRoutes());
+    renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    await screen.findAllByTestId("material-card");
+    await chooseRoom("SC2-305");
+    await userEvent.click(screen.getByTestId("open-purchase-request"));
+    const usage = await screen.findByTestId("pr-usage");
+    expect(within(usage).getByRole("radio", { name: "ใช้ในห้องและกิจกรรม" })).toBeChecked();
+    await waitFor(() => expect(screen.getByTestId("pr-room-select")).toHaveTextContent("SC2-305"));
   });
 
   it("type selection: room dropdown with 'สถานที่อื่น', free-text appears only for other location; official shows task field", async () => {

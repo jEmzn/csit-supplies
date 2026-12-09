@@ -56,6 +56,7 @@ describe('Requisitions (e2e)', () => {
         preparedAt: null,
         preparedBy: null,
         cancelledAt: null,
+        purchaseRequestId: null,
         items: [
           {
             materialId: 1,

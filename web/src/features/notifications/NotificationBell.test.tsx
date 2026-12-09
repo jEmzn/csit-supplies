@@ -67,6 +67,7 @@ describe("NotificationBell (C-01)", () => {
     ["REQUISITION_ACKNOWLEDGED", "REQUISITION", 5, "/requisitions/5"],
     ["REQUISITION_PREPARED", "REQUISITION", 5, "/requisitions/5"],
     ["PURCHASE_REQUEST_DONE", "PURCHASE_REQUEST", 1, "/requisitions/status?tab=purchases"],
+    ["REQUISITION_AUTO_CREATED", "REQUISITION", 5, "/requisitions/5"],
   ] as const)("requester: %s navigates to %s", async (type, refType, refId, href) => {
     const n = notification({ id: 9, type, refType, refId, message: "ข้อความ" });
     mockFetch({ "GET /notifications": { body: { items: [n], unreadCount: 1 } }, "POST /notifications/9/read": { status: 204 } });

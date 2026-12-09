@@ -3,7 +3,7 @@ import { chooseRoom, confirmModal, findMaterial, futureDate, login, loginInNewCo
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('F2 purchase request → F6 stock receipt → close request', () => {
+test.describe('F2 purchase request → officer receives stock → DONE creates a requisition automatically', () => {
   test('F2: requester reports PP-001 out of stock from the card button', async ({ page }) => {
     await login(page, USERS.requester1);
     await chooseRoom(page);
@@ -12,10 +12,14 @@ test.describe('F2 purchase request → F6 stock receipt → close request', () =
     await expect(page).toHaveURL(/\/requisitions\/new$/);
     await expect(page.getByTestId('purchase-request-dialog')).toBeVisible();
     await expect(page.getByTestId('selected-material')).toContainText('กระดาษ A4');
+    // "where will it be used" starts with the room already chosen on the requisition page
+    await expect(page.getByTestId('pr-usage').getByRole('radio', { name: 'ใช้ในห้องและกิจกรรม' })).toBeChecked();
+    await expect(page.getByTestId('pr-room-select')).toContainText('SC2-201');
     await page.getByTestId('pr-quantity').fill('20');
     await pickCalendarDate(page, 'pr-needed-date', futureDate());
     await page.getByTestId('pr-reason').fill('กระดาษหมด ใช้พิมพ์เอกสารประกอบการสอน');
     await page.getByTestId('pr-submit').click();
+    await expect(page.getByTestId('pr-summary-usage')).toContainText('ใช้ในห้องและกิจกรรม · SC2-201');
     await confirmModal(page);
     await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
     await expect(page).toHaveURL(/\/requisitions\/new$/);
@@ -45,39 +49,54 @@ test.describe('F2 purchase request → F6 stock receipt → close request', () =
     await expect(page.getByTestId('purchase-table')).toContainText('ปากกาเลเซอร์พอยเตอร์');
   });
 
-  test('F2+F6: officer receives 50 reams via the shortcut, then marks the request done', async ({ page, browser }) => {
+  test('F2: officer receives the stock, then marks the request done → PENDING requisition for the requester', async ({ page, browser }) => {
     await login(page, USERS.officer);
     await openNotification(page, 'กระดาษ A4');
     await expect(page).toHaveURL(/\/officer\/purchase-requests\/\d+$/);
     const detailUrl = page.url();
+    await expect(page.getByTestId('pr-usage')).toContainText('SC2-201');
+    await expect(page.getByTestId('pr-auto-requisition')).toContainText('สร้างให้เมื่อดำเนินการเสร็จสิ้น');
 
+    // DONE stays disabled until the 20 requested reams are in stock
+    await page.getByTestId('mark-in-progress').click();
+    await expect(page.getByTestId('mark-done')).toBeDisabled();
+    await expect(page.getByTestId('completion-shortages')).toContainText('กระดาษ A4');
+
+    // the officer ordered more than requested: receives 25 via the shortcut
     await page.getByTestId('go-receive').click();
     await expect(page.getByTestId('receive-modal')).toBeVisible();
-    await page.getByTestId('receive-quantity').fill('50');
+    await page.getByTestId('receive-quantity').fill('25');
     await page.getByTestId('receive-submit').click();
     await expect(page.getByTestId('receive-modal')).toBeHidden();
-    const row = page.locator('[data-testid="stock-row"][data-code="PP-001"]').first();
-    await expect(row.getByTestId('stock-balance')).toContainText('50');
-    await expect(row.getByTestId('stock-available')).toContainText('50');
-
-    await page.getByTestId('tab-history').click();
-    await expect(page.getByTestId('history-row').first()).toContainText('กระดาษ A4');
 
     await page.goto(detailUrl);
-    await page.getByTestId('mark-in-progress').click();
+    await expect(page.getByTestId('completion-shortages')).toHaveCount(0);
     await page.getByTestId('mark-done').click();
+    await expect(page.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ/)).toBeVisible();
     await confirmModal(page);
     await expect(page.getByTestId('mark-done')).toHaveCount(0);
+    const link = page.getByTestId('pr-requisition-link');
+    await expect(link).toContainText(/REQ-\d{6}-\d{4}/);
+    const number = (await link.textContent())!.match(/REQ-\d{6}-\d{4}/)![0];
+
+    // 25 received by the officer, 20 reserved by the new requisition; DONE added no receipt of its own
+    await page.goto('/officer/stock');
+    const row = page.locator('[data-testid="stock-row"][data-code="PP-001"]').first();
+    await expect(row.getByTestId('stock-balance')).toContainText('25');
+    await expect(row.getByTestId('stock-available')).toContainText('5');
+
+    // the officer sees it in the requisition queue like any other
+    await page.goto('/officer/requisitions');
+    await expect(page.getByText(number).first()).toBeVisible();
 
     const r = await loginInNewContext(browser, USERS.requester1);
-    await chooseRoom(r.page);
-    await openNotification(r.page, 'กระดาษ A4');
-    await expect(r.page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
+    await openNotification(r.page, 'ระบบสร้างใบเบิก');
+    await expect(r.page).toHaveURL(/\/requisitions\/\d+$/);
+    await expect(r.page.getByTestId('req-location')).toContainText('SC2-201');
+    await expect(r.page.getByTestId('req-source-purchase')).toContainText(/PR-\d{4}/);
+    await expect(r.page.getByTestId('status-badge')).toContainText('ยังไม่ได้จัดเตรียม');
+    await r.page.goto('/requisitions/status?tab=purchases');
     await expect(r.page.getByTestId('purchase-row').first()).toHaveAttribute('data-status', 'DONE');
-    await r.page.goto('/requisitions/new');
-    const pp001 = await findMaterial(r.page, 'PP-001', 'กระดาษ A4');
-    await expect(pp001.getByTestId('out-of-stock-badge')).toHaveCount(0);
-    await expect(pp001.getByTestId('add-to-cart')).toBeEnabled();
     await r.context.close();
   });
 });

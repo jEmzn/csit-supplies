@@ -2,6 +2,8 @@ import { bangkokDateString } from '../src/common/time/bangkok';
 import { BANGKOK_ISO, createTestContext, expectError, TestContext } from './helpers';
 
 const daysFromNow = (d: number) => bangkokDateString(new Date(Date.now() + d * 86_400_000));
+/** Where the materials will be used (required, copied to the requisition created on DONE). */
+const USE = { requisitionType: 'ROOM_ACTIVITY', roomId: 1 } as const;
 
 describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
   let ctx: TestContext;
@@ -15,6 +17,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const res = await ctx
         .as('requester1')
         .post('/purchase-requests', {
+          ...USE,
           materialId: 3,
           quantity: 10,
           reason: 'ใช้ในงานสัมมนาปลายภาค',
@@ -40,6 +43,12 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         ],
         reason: 'ใช้ในงานสัมมนาปลายภาค',
         neededDate: daysFromNow(14),
+        requisitionType: 'ROOM_ACTIVITY',
+        room: { id: 1, name: 'SC2-201' },
+        otherLocation: null,
+        officialTask: null,
+        location: 'SC2-201',
+        requisition: null,
         status: 'PENDING',
         createdAt: expect.stringMatching(BANGKOK_ISO),
         startedAt: null,
@@ -53,6 +62,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const res = await ctx
         .as('requester2')
         .post('/purchase-requests', {
+          ...USE,
           materialName: 'ปากกาเลเซอร์พรีเซนต์',
           spec: 'แบบชาร์จ USB-C',
           unit: 'อัน',
@@ -73,6 +83,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const res = await ctx
         .as('requester1')
         .post('/purchase-requests', {
+          ...USE,
           materialId: 12,
           materialName: 'อื่น',
           quantity: 1,
@@ -111,9 +122,35 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         'materialId',
       ],
     ])('400: %s', async (_name, body, field) => {
-      const res = await ctx.as('requester1').post('/purchase-requests', body).expect(400);
+      const res = await ctx
+        .as('requester1')
+        .post('/purchase-requests', { ...USE, ...body })
+        .expect(400);
       expectError(res.body, 'VALIDATION_ERROR');
       expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+    });
+
+    it.each([
+      ['missing requisitionType', { requisitionType: undefined }, 'requisitionType'],
+      ['ROOM_ACTIVITY without room or place (BR-3)', { roomId: null }, 'otherLocation'],
+      ['unknown room', { roomId: 999 }, 'roomId'],
+      [
+        'OFFICIAL without task (BR-3)',
+        { requisitionType: 'OFFICIAL', roomId: null },
+        'officialTask',
+      ],
+    ])('400: %s', async (_name, override, field) => {
+      const body = {
+        ...USE,
+        materialId: 3,
+        quantity: 1,
+        reason: 'x',
+        neededDate: daysFromNow(1),
+        ...override,
+      };
+      const res = await ctx.as('requester1').post('/purchase-requests', body).expect(400);
+      expectError(res.body, 'VALIDATION_ERROR');
+      expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual([field]);
     });
   });
 
@@ -168,17 +205,55 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const own = await ctx.as('requester1').get('/purchase-requests/2').expect(200);
       expect(own.body.status).toBe('IN_PROGRESS');
 
-      const res = await ctx
-        .as('officer')
-        .patch('/purchase-requests/2/status', { status: 'DONE' })
-        .expect(200);
+      // DONE is refused while available < requested: the officer must record the receipt first
+      const detail = await officer.get('/purchase-requests/2').expect(200);
+      expect(detail.body.completionShortages).toEqual([
+        { materialId: 3, materialName: 'กระดาษ A4 80 แกรม', requestedQty: 20, available: 0 },
+      ]);
+      const short = await officer.patch(uri, { status: 'DONE' }).expect(409);
+      expect(short.body.error).toMatchObject({
+        code: 'INSUFFICIENT_AVAILABLE',
+        items: [{ materialId: 3, requestedQty: 20, available: 0 }],
+      });
+      expect((await officer.get('/purchase-requests/2')).body.status).toBe('IN_PROGRESS');
+      expect(await ctx.stockOf(3)).toEqual({ balance: 0, available: 0 });
+
+      // the officer ordered more than requested: 25 received, 20 reserved for the requester
+      const receiptsBefore = (await officer.get('/stock-receipts?materialId=3')).body.total;
+      await officer
+        .post('/stock-receipts', { materialId: 3, quantity: 25, receivedAt: daysFromNow(0) })
+        .expect(201);
+      expect((await officer.get('/purchase-requests/2')).body.completionShortages).toEqual([]);
+
+      const res = await officer.patch(uri, { status: 'DONE' }).expect(200);
       expect(res.body).toMatchObject({
         id: 2,
         status: 'DONE',
         startedAt: started.body.startedAt,
         completedAt: expect.stringMatching(BANGKOK_ISO),
         completedBy: { id: 3, name: 'คุณมานี มีของ' },
+        requisition: { id: expect.any(Number), status: 'PENDING' },
+        completionShortages: [],
       });
+      expect(await ctx.stockOf(3)).toEqual({ balance: 25, available: 5 });
+      const requisition = await ctx
+        .as('requester1')
+        .get(`/requisitions/${res.body.requisition.id}`)
+        .expect(200);
+      expect(requisition.body).toMatchObject({
+        number: res.body.requisition.number,
+        requester: { id: 1, name: 'อ.สมชาย ใจดี' },
+        type: 'ROOM_ACTIVITY',
+        location: 'SC2-201',
+        purpose: 'เบิกตามคำขอจัดซื้อ PR-0002',
+        status: 'PENDING',
+        purchaseRequestId: 2,
+        items: [{ materialId: 3, requestedQty: 20, issuedQty: null }],
+      });
+      // DONE records no receipt of its own: only the officer's 25 reams
+      const receipts = await officer.get('/stock-receipts?materialId=3').expect(200);
+      expect(receipts.body.total).toBe(receiptsBefore + 1);
+      expect(receipts.body.items[0]).toMatchObject({ quantity: 25 });
       const again = await ctx
         .as('officer')
         .patch('/purchase-requests/2/status', { status: 'DONE' })
@@ -215,6 +290,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
 
     it('creates a single request with multiple materials and returns all lines to its owner', async () => {
       const payload = {
+        ...USE,
         materialId: 3,
         quantity: 2,
         reason: 'เตรียมกิจกรรม',
@@ -234,6 +310,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const rejected = await ctx
         .as('requester1')
         .post('/purchase-requests', {
+          ...USE,
           ...payload,
           additionalItems: [{ materialId: 999, quantity: 1 }],
         })
@@ -242,9 +319,116 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const list = await ctx.as('requester1').get('/purchase-requests/mine').expect(200);
       expect(list.body.total).toBe(4);
     });
+
+    it('DONE: sums repeated materials, skips lines outside the catalogue, uses the chosen location', async () => {
+      const before = { 1: await ctx.stockOf(1), 12: await ctx.stockOf(12) };
+      const created = await ctx
+        .as('requester2')
+        .post('/purchase-requests', {
+          requisitionType: 'OFFICIAL',
+          officialTask: 'สอบปลายภาค',
+          materialId: 12,
+          quantity: 2,
+          reason: 'สำรองไว้ใช้',
+          neededDate: daysFromNow(3),
+          additionalItems: [
+            { materialName: 'ปากกาเลเซอร์', unit: 'อัน', quantity: 1 },
+            { materialId: 1, quantity: 5 },
+            { materialId: 12, quantity: 3 },
+          ],
+        })
+        .expect(201);
+      expect(created.body).toMatchObject({
+        requisitionType: 'OFFICIAL',
+        room: null,
+        officialTask: 'สอบปลายภาค',
+        location: 'สอบปลายภาค',
+      });
+      const uri = `/purchase-requests/${created.body.id}/status`;
+      await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' }).expect(200);
+      expect((await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' })).status).toBe(409);
+      for (const materialId of [1, 12]) {
+        await ctx
+          .as('officer')
+          .post('/stock-receipts', { materialId, quantity: 5, receivedAt: daysFromNow(0) })
+          .expect(201);
+      }
+      const done = await ctx.as('officer').patch(uri, { status: 'DONE' }).expect(200);
+      expect(done.body.completionShortages).toEqual([]);
+
+      const requisition = await ctx
+        .as('requester2')
+        .get(`/requisitions/${done.body.requisition.id}`)
+        .expect(200);
+      expect(requisition.body).toMatchObject({
+        type: 'OFFICIAL',
+        officialTask: 'สอบปลายภาค',
+        purchaseRequestId: created.body.id,
+        items: [
+          { materialId: 1, requestedQty: 5 },
+          { materialId: 12, requestedQty: 5 },
+        ],
+      });
+      // only the officer's receipts (+5 each) add stock; the requisition reserves 5 of each
+      expect(await ctx.stockOf(1)).toEqual({
+        balance: before[1].balance + 5,
+        available: before[1].available,
+      });
+      expect(await ctx.stockOf(12)).toEqual({
+        balance: before[12].balance + 5,
+        available: before[12].available,
+      });
+    });
+
+    it('DONE on a request without requisitionType (made before this feature): no requisition, no stock change', async () => {
+      const created = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          ...USE,
+          materialId: 2,
+          quantity: 4,
+          reason: 'เดิม',
+          neededDate: daysFromNow(1),
+        })
+        .expect(201);
+      await ctx.prisma.purchaseRequest.update({
+        where: { id: created.body.id },
+        data: { requisitionType: null, roomId: null, status: 'IN_PROGRESS' },
+      });
+      const before = await ctx.stockOf(2);
+      const done = await ctx
+        .as('officer')
+        .patch(`/purchase-requests/${created.body.id}/status`, { status: 'DONE' })
+        .expect(200);
+      expect(done.body).toMatchObject({ requisitionType: null, location: null, requisition: null });
+      expect(await ctx.stockOf(2)).toEqual(before);
+    });
+
+    it('DONE with only materials outside the catalogue: no receipt, no requisition', async () => {
+      const created = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          ...USE,
+          materialName: 'โปรเจกเตอร์',
+          unit: 'เครื่อง',
+          quantity: 1,
+          reason: 'ห้องใหม่',
+          neededDate: daysFromNow(1),
+        })
+        .expect(201);
+      const receiptsBefore = (await ctx.as('officer').get('/stock-receipts')).body.total;
+      const uri = `/purchase-requests/${created.body.id}/status`;
+      await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' }).expect(200);
+      const done = await ctx.as('officer').patch(uri, { status: 'DONE' }).expect(200);
+      expect(done.body.requisition).toBeNull();
+      expect((await ctx.as('officer').get('/stock-receipts')).body.total).toBe(receiptsBefore);
+    });
   });
 
   describe('stock receipts (BR-14)', () => {
+    // start from the seed: the DONE tests above received stock and created requisitions
+    beforeAll(() => ctx.reseed());
+
     it('receiving 50 reams of PP-001 makes it 50 / 50 and it can be requisitioned again', async () => {
       expect(await ctx.stockOf(3)).toEqual({ balance: 0, available: 0 });
       const res = await ctx

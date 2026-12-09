@@ -777,6 +777,13 @@ export interface paths {
          * @description Role: OFFICER
          *     เมื่อเริ่มดำเนินการจะบันทึก startedAt และ startedBy
          *     เมื่อเสร็จจะบันทึก completedAt และ completedBy แล้วสร้าง Notification `PURCHASE_REQUEST_DONE` ให้ผู้เบิกเจ้าของคำขอ
+         *     DONE ไม่บันทึกรับเข้าวัสดุเอง เจ้าหน้าที่ต้องบันทึกรับเข้า (POST /stock-receipts) ก่อน จะรับเข้ามากกว่าที่ขอก็ได้
+         *     ถ้าคำขอมี requisitionType และยอดที่เบิกได้ (available) ของวัสดุในระบบรายการใดน้อยกว่าจำนวนที่ขอ
+         *     (วัสดุเดียวกันหลายบรรทัดรวมกัน) จะตอบ 409 `INSUFFICIENT_AVAILABLE` พร้อมรายการที่ไม่พอ และสถานะยังเป็น IN_PROGRESS
+         *     ถ้าพอ ในธุรกรรมเดียวกัน: สร้างใบเบิกสถานะ PENDING ในชื่อผู้เบิกเจ้าของคำขอ ด้วยประเภท/สถานที่ของคำขอ
+         *     และรายการวัสดุในระบบ (วัสดุนอกระบบไม่ถูกรวม) แล้วสร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
+         *     และ `REQUISITION_AUTO_CREATED` ให้ผู้เบิก ผลลัพธ์มี `requisition` ของใบเบิกที่สร้าง
+         *     ถ้าไม่มีวัสดุในระบบเลย หรือคำขอไม่มี requisitionType (คำขอเก่า) จะไม่สร้างใบเบิก (`requisition: null`) และไม่ตรวจยอด
          */
         patch: {
             parameters: {
@@ -811,7 +818,18 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                409: components["responses"]["InvalidStatusTransition"];
+                /**
+                 * @description INVALID_STATUS_TRANSITION = ข้ามขั้นหรือกดซ้ำ ·
+                 *     INSUFFICIENT_AVAILABLE = (DONE) ยอดที่เบิกได้ยังไม่พอกับจำนวนที่ขอ ต้องบันทึกรับเข้าก่อน
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["InsufficientAvailableError"];
+                    };
+                };
             };
         };
         trace?: never;
@@ -1046,7 +1064,7 @@ export interface components {
         /** @enum {string} */
         PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE";
         /** @enum {string} */
-        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE";
+        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED";
         /** @enum {string} */
         ErrorCode: "VALIDATION_ERROR" | "INVALID_CREDENTIALS" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INSUFFICIENT_AVAILABLE" | "INVALID_STATUS_TRANSITION" | "INTERNAL_ERROR";
         ErrorResponse: {
@@ -1333,6 +1351,8 @@ export interface components {
             preparedBy?: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
             cancelledAt?: string | null;
+            /** @description คำขอจัดซื้อที่ทำให้ระบบสร้างใบเบิกนี้ (null = ผู้เบิกสร้างเอง) */
+            purchaseRequestId?: number | null;
             items: components["schemas"]["RequisitionItem"][];
         };
         RequisitionSummary: {
@@ -1406,6 +1426,13 @@ export interface components {
             quantity: number;
         };
         CreatePurchaseRequestRequest: components["schemas"]["CreatePurchaseRequestItem"] & {
+            requisitionType: components["schemas"]["RequisitionType"];
+            /** @description ห้องที่เลือกจาก GET /rooms (ROOM_ACTIVITY) */
+            roomId?: number | null;
+            /** @description สถานที่อื่น (ROOM_ACTIVITY) */
+            otherLocation?: string | null;
+            /** @description งานราชการที่จะใช้ (OFFICIAL) */
+            officialTask?: string | null;
             reason: string;
             /**
              * Format: date
@@ -1455,6 +1482,32 @@ export interface components {
             reason: string;
             /** Format: date */
             neededDate: string;
+            /** @description null = คำขอที่สร้างก่อนมีฟีเจอร์ใบเบิกอัตโนมัติ */
+            requisitionType?: components["schemas"]["RequisitionType"] | null;
+            room?: components["schemas"]["Room"] | null;
+            otherLocation?: string | null;
+            officialTask?: string | null;
+            /** @description ข้อความสำหรับแสดงผล (เหมือนใน Requisition) null เมื่อไม่มี requisitionType */
+            location?: string | null;
+            /**
+             * @description มีเฉพาะใน GET /purchase-requests/{id} และผลของ PATCH status
+             *     วัสดุในระบบที่ยอดที่เบิกได้ยังน้อยกว่าจำนวนที่ขอ (คำนวณเมื่อสถานะ IN_PROGRESS เท่านั้น สถานะอื่นเป็น [])
+             *     ว่าง = กด DONE ได้ · ไม่ว่าง = FE ปิดปุ่ม "ดำเนินการเสร็จสิ้น" และแจ้งให้บันทึกรับเข้าก่อน
+             */
+            completionShortages?: {
+                materialId: number;
+                materialName: string;
+                /** @description จำนวนที่ขอรวมของวัสดุนี้ */
+                requestedQty: number;
+                /** @description ยอดที่เบิกได้ตอนนี้ */
+                available: number;
+            }[];
+            /** @description ใบเบิกที่ระบบสร้างให้เมื่อคำขอ DONE (null = ยังไม่สร้าง / ไม่ได้สร้าง) */
+            requisition?: {
+                id: number;
+                number: string;
+                status: components["schemas"]["RequisitionStatus"];
+            } | null;
             status: components["schemas"]["PurchaseRequestStatus"];
             /** Format: date-time */
             createdAt: string;

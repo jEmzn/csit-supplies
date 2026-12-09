@@ -125,6 +125,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
         <PurchaseRequestDialog
           initialMaterial={purchase.material}
           initialMaterialId={purchase.linkedMaterialId}
+          initialUsage={header}
           onClose={() => {
             setPurchase(null);
             if (initialPurchase) router.replace(homePathFor("REQUESTER"), { scroll: false });

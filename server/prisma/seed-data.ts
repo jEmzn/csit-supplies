@@ -290,6 +290,8 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
         quantity: 20,
         reason: 'กระดาษหมด ต้องใช้พิมพ์ข้อสอบ',
         neededDate: '2026-12-15',
+        requisitionType: 'ROOM_ACTIVITY',
+        roomId: 1,
         status: 'PENDING',
         createdAt: bangkokDate(2026, 12, 1, 10, 0),
       },

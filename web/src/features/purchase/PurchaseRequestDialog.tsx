@@ -18,9 +18,14 @@ import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Modal } from "@/components/patterns/AppDialog";
 import { cn } from "@/lib/cn";
+import { validateRequisitionHeader, type HeaderErrors, type RequisitionDraftHeader } from "@/lib/cart";
+import { requisitionTypeLabel } from "@/lib/labels";
+import { RequisitionTypeFields } from "@/features/requisitions/RequisitionTypeFields";
 import { MaterialAutocomplete } from "./MaterialAutocomplete";
 
 const MAX_MATERIALS = 50;
+const USAGE_FIELDS = ["requisitionType", "roomId", "otherLocation", "officialTask"];
+const EMPTY_USAGE: RequisitionDraftHeader = { type: null, room: null, otherLocation: "", officialTask: "" };
 
 type DraftItem = {
   key: number;
@@ -77,9 +82,11 @@ function PurchaseMaterialFields({ item, material, errors, onChange }: {
   );
 }
 
-export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = null, onClose }: {
+export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = null, initialUsage = EMPTY_USAGE, onClose }: {
   initialMaterial?: Material;
   initialMaterialId?: number | null;
+  /** Pre-filled "where will it be used" (e.g. the type already chosen on the requisition page). */
+  initialUsage?: RequisitionDraftHeader;
   onClose: () => void;
 }) {
   const formId = useId();
@@ -89,6 +96,8 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   const [items, setItems] = useState(() => [newItem(0, initialMaterial)]);
   const [reason, setReason] = useState("");
   const [neededDate, setNeededDate] = useState("");
+  const [usage, setUsage] = useState(initialUsage);
+  const [usageErrors, setUsageErrors] = useState<HeaderErrors>({});
   const [errors, setErrors] = useState<PurchaseErrors[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -99,6 +108,8 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
     queryFn: api.allMaterials,
     enabled: initialMaterialId !== null && items.some((item) => item.key === 0 && item.material === undefined && item.mode === "existing"),
   });
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms, enabled: usage.type === "ROOM_ACTIVITY", staleTime: 5 * 60_000 });
+  const roomName = rooms.data?.find((room) => room.id === usage.room)?.name ?? null;
   const preset = catalogue.data?.find((material) => material.id === initialMaterialId) ?? null;
   const picked = items.map((item) => item.material === undefined ? preset : item.material);
   const values: PurchaseFormValues[] = items.map((item, index) => ({
@@ -112,7 +123,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
     mutationFn: () => {
       const [first, ...rest] = values;
       return api.createPurchaseRequest({
-        ...buildPurchaseBody(first),
+        ...buildPurchaseBody(first, usage),
         ...(rest.length > 0 && { additionalItems: rest.map(buildPurchaseItem) }),
       });
     },
@@ -125,13 +136,19 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
       setConfirmOpen(false);
       if (err instanceof ApiError && err.status === 400) {
         const next: PurchaseErrors[] = items.map(() => ({}));
+        const nextUsage: HeaderErrors = {};
         for (const { field, message } of err.details) {
+          if (USAGE_FIELDS.includes(field)) {
+            nextUsage[field === "requisitionType" ? "type" : field === "roomId" ? "room" : (field as keyof HeaderErrors)] = message;
+            continue;
+          }
           const match = /^additionalItems\[(\d+)\]\.(\w+)$/.exec(field);
           const index = match ? Number(match[1]) + 1 : 0;
           const row = next[index];
           if (row) (row as Record<string, string>)[match?.[2] ?? field] = message;
         }
         setErrors(next);
+        setUsageErrors(nextUsage);
         setFormError(err.message);
       } else {
         toast.error(errorMessage(err));
@@ -142,9 +159,11 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   function onReview(event: FormEvent) {
     event.preventDefault();
     const invalid = values.map((value) => validatePurchaseForm(value, today));
+    const invalidUsage = validateRequisitionHeader(usage);
     setErrors(invalid);
+    setUsageErrors(invalidUsage);
     setFormError(null);
-    if (invalid.every((row) => Object.keys(row).length === 0)) setConfirmOpen(true);
+    if (invalid.every((row) => Object.keys(row).length === 0) && Object.keys(invalidUsage).length === 0) setConfirmOpen(true);
   }
 
   return (
@@ -180,7 +199,12 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
           <DetailList items={[
             { label: PURCHASE_TEXT.neededDate, value: formatThaiDate(neededDate) },
             { label: PURCHASE_TEXT.reason, value: reason.trim() },
+            { label: PURCHASE_TEXT.usageSection, value: usageSummary(usage, roomName), testId: "pr-summary-usage" },
           ]} />
+          <p className="text-sm text-muted">{PURCHASE_TEXT.usageHint}</p>
+          {values.some((value) => value.mode === "new") && (
+            <Alert data-testid="pr-outside-catalogue-note">{PURCHASE_TEXT.outsideCatalogueNotRequisitioned}</Alert>
+          )}
         </div>
       ) : (
         <form id={formId} onSubmit={onReview} noValidate className="flex flex-col gap-4" data-testid="purchase-form">
@@ -204,6 +228,20 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
             const item = newItem(nextKey.current++, null);
             setItems((current) => [...current, item]);
           }}><Plus aria-hidden />{PURCHASE_TEXT.addMaterial}</Button>
+          <fieldset className="grid gap-2 rounded-lg border border-line p-3" data-testid="pr-usage">
+            <legend className="px-1 font-semibold text-primary">{PURCHASE_TEXT.usageSection}<span className="text-danger-700"> *</span></legend>
+            <p className="text-sm text-muted">{PURCHASE_TEXT.usageHint}</p>
+            <RequisitionTypeFields
+              header={usage}
+              errors={usageErrors}
+              idPrefix="pr-"
+              onChange={(patch) => {
+                setUsage((current) => ({ ...current, ...patch }));
+                setUsageErrors({});
+                setFormError(null);
+              }}
+            />
+          </fieldset>
           <div className="grid gap-3">
             <DatePickerField label={PURCHASE_TEXT.neededDate} required min={today} value={neededDate} onValueChange={setNeededDate} error={errors[0]?.neededDate} data-testid="pr-needed-date" id="pr-needed-date" />
             <TextAreaField label={PURCHASE_TEXT.requestReason} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} error={errors[0]?.reason} data-testid="pr-reason" id="pr-reason" />
@@ -213,4 +251,12 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
       )}
     </Modal>
   );
+}
+
+function usageSummary(usage: RequisitionDraftHeader, roomName: string | null): string {
+  if (!usage.type) return "";
+  const where = usage.type === "OFFICIAL"
+    ? usage.officialTask.trim()
+    : typeof usage.room === "number" ? roomName ?? "" : usage.otherLocation.trim();
+  return `${requisitionTypeLabel(usage.type)} · ${where}`;
 }

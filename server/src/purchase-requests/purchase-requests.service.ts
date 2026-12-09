@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
-import { AppException } from '../common/errors/app.exception';
+import { AppException, type InsufficientItem } from '../common/errors/app.exception';
 import { Page } from '../common/http/pagination';
 import { toBangkokIso, toBangkokIsoOrNull } from '../common/time/bangkok';
 import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { Db, PrismaService, Tx } from '../prisma/prisma.service';
+import { displayLocation, resolveLocation } from '../requisitions/requisition.rules';
+import { RequisitionsService } from '../requisitions/requisitions.service';
+import { StockService } from '../stock/stock.service';
 import type {
   CreatePurchaseRequestInput,
   ListPurchaseRequestsQuery,
@@ -17,6 +20,8 @@ const include = {
   requester: { select: { id: true, name: true } },
   startedBy: { select: { id: true, name: true } },
   completedBy: { select: { id: true, name: true } },
+  room: { select: { id: true, name: true } },
+  requisition: { select: { id: true, number: true, status: true } },
   additionalItems: {
     orderBy: { id: 'asc' },
     select: { materialId: true, materialName: true, spec: true, unit: true, quantity: true },
@@ -46,6 +51,12 @@ export function toPurchaseRequestDto(p: PurchaseRequestRow) {
     ],
     reason: p.reason,
     neededDate: p.neededDate,
+    requisitionType: p.requisitionType,
+    room: p.room,
+    otherLocation: p.otherLocation,
+    officialTask: p.officialTask,
+    location: p.requisitionType ? displayLocation(p) : null,
+    requisition: p.requisition,
     status: p.status,
     createdAt: toBangkokIso(p.createdAt),
     startedAt: toBangkokIsoOrNull(p.startedAt),
@@ -55,16 +66,46 @@ export function toPurchaseRequestDto(p: PurchaseRequestRow) {
   };
 }
 export type PurchaseRequestDto = ReturnType<typeof toPurchaseRequestDto>;
+/** Detail responses also say which catalogue materials are short for DONE (empty = DONE allowed). */
+export type PurchaseRequestDetailDto = PurchaseRequestDto & { completionShortages: InsufficientItem[] };
+
+const SHORTAGE_MESSAGE =
+  'ยอดที่เบิกได้ของวัสดุบางรายการยังไม่พอกับจำนวนที่ขอ กรุณาบันทึกรับเข้าวัสดุก่อนกดดำเนินการเสร็จสิ้น';
+
+/** Requested quantity per catalogue material: repeated lines are summed (a requisition lists each material once, BR-4). */
+function requestedByMaterial(request: PurchaseRequestRow): Map<number, { name: string; qty: number }> {
+  const byMaterial = new Map<number, { name: string; qty: number }>();
+  for (const line of [request, ...request.additionalItems]) {
+    if (line.materialId == null) continue;
+    const current = byMaterial.get(line.materialId);
+    byMaterial.set(line.materialId, {
+      name: line.materialName,
+      qty: (current?.qty ?? 0) + line.quantity,
+    });
+  }
+  return byMaterial;
+}
 
 @Injectable()
 export class PurchaseRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly stock: StockService,
+    private readonly requisitions: RequisitionsService,
   ) {}
 
-  /** BR-10: materialId (fills name/unit from the material) or materialName; BR-8: status PENDING. */
+  /**
+   * BR-10: materialId (fills name/unit from the material) or materialName; BR-8: status PENDING.
+   * requisitionType + location follow the requisition rules (BR-3) because they are copied
+   * to the requisition created when the request is DONE.
+   */
   async create(user: AuthUser, input: CreatePurchaseRequestInput): Promise<PurchaseRequestDto> {
+    if (input.requisitionType === 'ROOM_ACTIVITY' && input.roomId != null) {
+      const room = await this.prisma.room.findUnique({ where: { id: input.roomId } });
+      if (!room) throw AppException.field('roomId', 'ไม่พบห้องที่เลือก');
+    }
+    const location = resolveLocation({ ...input, type: input.requisitionType });
     const created = await this.prisma.$transaction(async (tx) => {
       const lines = [input, ...input.additionalItems];
       const materialIds = lines.flatMap((line) =>
@@ -98,6 +139,8 @@ export class PurchaseRequestsService {
           additionalItems: { create: additional },
           reason: input.reason,
           neededDate: input.neededDate,
+          requisitionType: input.requisitionType,
+          ...location,
           status: 'PENDING',
         },
         include,
@@ -156,45 +199,134 @@ export class PurchaseRequestsService {
   }
 
   /** Officer: any; requester: own only, otherwise 404 (BR-9). */
-  async getForUser(user: AuthUser, id: number): Promise<PurchaseRequestDto> {
+  async getForUser(user: AuthUser, id: number): Promise<PurchaseRequestDetailDto> {
     const pr = await this.prisma.purchaseRequest.findUnique({ where: { id }, include });
     if (!pr || (user.role === 'REQUESTER' && pr.requesterId !== user.id))
       throw AppException.notFound();
-    return toPurchaseRequestDto(pr);
+    return this.toDetailDto(pr);
   }
 
-  /** PATCH /purchase-requests/{id}/status — PENDING -> IN_PROGRESS -> DONE. */
-  async updateStatus(user: AuthUser, id: number, status: UpdatePurchaseRequestStatusInput['status']): Promise<PurchaseRequestDto> {
+  private async toDetailDto(pr: PurchaseRequestRow, db: Db = this.prisma): Promise<PurchaseRequestDetailDto> {
+    const completionShortages = pr.status === 'IN_PROGRESS' ? await this.shortages(pr, db) : [];
+    return { ...toPurchaseRequestDto(pr), completionShortages };
+  }
+
+  /**
+   * Catalogue materials whose `available` is below the requested quantity. DONE creates a
+   * requisition that reserves these quantities, so it is refused while any is short (BR-6).
+   * The officer records the receipts (any quantity, possibly more than requested) beforehand.
+   * Requests without requisitionType (made before auto-requisition) create no requisition: never short.
+   */
+  private async shortages(request: PurchaseRequestRow, db: Db): Promise<InsufficientItem[]> {
+    if (!request.requisitionType) return [];
+    const requested = requestedByMaterial(request);
+    if (requested.size === 0) return [];
+    const stock = await this.stock.getStockSummary([...requested.keys()], db);
+    return [...requested]
+      .filter(([materialId, line]) => line.qty > stock.get(materialId)!.available)
+      .map(([materialId, line]) => ({
+        materialId,
+        materialName: line.name,
+        requestedQty: line.qty,
+        available: Math.max(0, stock.get(materialId)!.available),
+      }));
+  }
+
+  /**
+   * PATCH /purchase-requests/{id}/status — PENDING -> IN_PROGRESS -> DONE.
+   * DONE needs `available` >= the requested quantity of every catalogue material (409
+   * INSUFFICIENT_AVAILABLE otherwise; the officer records receipts first). In the same
+   * transaction it creates a PENDING requisition of those materials for the requester (lines
+   * outside the catalogue are skipped). It records no stock receipt itself.
+   */
+  async updateStatus(
+    user: AuthUser,
+    id: number,
+    status: UpdatePurchaseRequestStatusInput['status'],
+  ): Promise<PurchaseRequestDetailDto> {
     const starting = status === 'IN_PROGRESS';
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const now = new Date();
-      const res = await tx.purchaseRequest.updateMany({
-        where: { id, status: starting ? 'PENDING' : 'IN_PROGRESS' },
-        data: starting
-          ? { status, startedAt: now, startedById: user.id }
-          : { status, completedAt: now, completedById: user.id },
-      });
-      if (res.count === 0) {
-        const current = await tx.purchaseRequest.findUnique({ where: { id }, select: { status: true } });
-        if (!current) throw AppException.notFound();
-        if (current.status === 'DONE') {
-          throw AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
+    const run = () =>
+      this.prisma.$transaction(async (tx) => {
+        const now = new Date();
+        const res = await tx.purchaseRequest.updateMany({
+          where: { id, status: starting ? 'PENDING' : 'IN_PROGRESS' },
+          data: starting
+            ? { status, startedAt: now, startedById: user.id }
+            : { status, completedAt: now, completedById: user.id },
+        });
+        if (res.count === 0) {
+          const current = await tx.purchaseRequest.findUnique({
+            where: { id },
+            select: { status: true },
+          });
+          if (!current) throw AppException.notFound();
+          if (current.status === 'DONE') {
+            throw AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
+          }
+          throw AppException.invalidTransition(
+            starting ? 'คำขอจัดซื้อนี้เริ่มดำเนินการแล้ว' : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น',
+          );
         }
-        throw AppException.invalidTransition(starting
-          ? 'คำขอจัดซื้อนี้เริ่มดำเนินการแล้ว'
-          : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น');
-      }
-      const request = await tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
-      if (!starting) {
+        const request = await tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
+        if (starting) return this.toDetailDto(request, tx);
+
+        const short = await this.shortages(request, tx);
+        if (short.length > 0) throw AppException.insufficientAvailable(short, SHORTAGE_MESSAGE);
+
         await this.notifications.notifyUser(tx, request.requesterId, {
           type: 'PURCHASE_REQUEST_DONE',
           refType: 'PURCHASE_REQUEST',
           refId: id,
-          message: NotificationMessages.purchaseRequestDone(request, request.additionalItems.length),
+          message: NotificationMessages.purchaseRequestDone(
+            request,
+            request.additionalItems.length,
+          ),
         });
-      }
-      return request;
+        const requisitionId = await this.createRequisition(tx, request);
+        const done = requisitionId === null
+          ? request
+          : await tx.purchaseRequest.update({ where: { id }, data: { requisitionId }, include });
+        return this.toDetailDto(done, tx);
+      });
+    // DONE checks `available` and reserves it in a new requisition: serialise like POST /requisitions (BR-6).
+    return starting ? run() : this.stock.runExclusive(run);
+  }
+
+  /** Returns the id of the created requisition, or null when none was created. */
+  private async createRequisition(tx: Tx, request: PurchaseRequestRow): Promise<number | null> {
+    if (!request.requisitionType) return null;
+    const requested = requestedByMaterial(request);
+    if (requested.size === 0) return null;
+
+    const materials = await tx.material.findMany({
+      where: { id: { in: [...requested.keys()] } },
+      select: { id: true, name: true, unit: true },
+      orderBy: { id: 'asc' },
     });
-    return toPurchaseRequestDto(updated);
+    const code = `PR-${String(request.id).padStart(4, '0')}`;
+    // `available` was checked by the caller inside the same exclusive transaction.
+    const requisition = await this.requisitions.createInTx(tx, {
+      requester: request.requester,
+      type: request.requisitionType,
+      location: {
+        roomId: request.roomId,
+        otherLocation: request.otherLocation,
+        officialTask: request.officialTask,
+      },
+      purpose: `เบิกตามคำขอจัดซื้อ ${code}`,
+      items: materials.map((m) => ({
+        materialId: m.id,
+        requestedQty: requested.get(m.id)!.qty,
+        materialName: m.name,
+        unit: m.unit,
+      })),
+    });
+    await this.notifications.notifyUser(tx, request.requesterId, {
+      type: 'REQUISITION_AUTO_CREATED',
+      refType: 'REQUISITION',
+      refId: requisition.id,
+      message: NotificationMessages.requisitionAutoCreated(requisition.number, code),
+    });
+    return requisition.id;
   }
 }

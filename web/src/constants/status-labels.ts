@@ -38,4 +38,5 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   REQUISITION_PREPARED: REQUISITION_STATUS_LABEL.PREPARED,
   NEW_PURCHASE_REQUEST: "คำขอจัดซื้อใหม่",
   PURCHASE_REQUEST_DONE: "คำขอจัดซื้อเสร็จสิ้น",
+  REQUISITION_AUTO_CREATED: "ระบบสร้างใบเบิกให้",
 };

@@ -37,6 +37,13 @@ export const createPurchaseRequestSchema = purchaseItemSchema
     neededDate: z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับ' })
       .refine(isValidDateOnly, { error: 'วันที่ต้องการรับต้องอยู่ในรูปแบบ YYYY-MM-DD' }),
+    // Where the materials will be used: copied to the requisition created on DONE (BR-3 rules).
+    requisitionType: z.enum(['ROOM_ACTIVITY', 'OFFICIAL'], {
+      error: 'กรุณาเลือกประเภทการเบิก (ROOM_ACTIVITY หรือ OFFICIAL)',
+    }),
+    roomId: idInt().nullable().optional(),
+    otherLocation: optionalText(200),
+    officialTask: optionalText(200),
   })
   .superRefine((v, ctx) => {
     if (isValidDateOnly(v.neededDate) && v.neededDate < bangkokDateString(new Date())) {
@@ -53,7 +60,9 @@ export type UpdatePurchaseRequestStatusInput = z.output<typeof updatePurchaseReq
 export const listPurchaseRequestsSchema = z.object({
   status: z.preprocess(
     (v) => (v === '' ? undefined : v),
-    z.enum(['PENDING', 'IN_PROGRESS', 'DONE'], { error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE' }).optional(),
+    z
+      .enum(['PENDING', 'IN_PROGRESS', 'DONE'], { error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE' })
+      .optional(),
   ),
   ...paginationShape,
 });

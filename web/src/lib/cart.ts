@@ -146,20 +146,21 @@ export function validateRequisitionDraft(header: RequisitionDraftHeader, cart: C
   return errors;
 }
 
-export function buildCreateRequisitionBody(header: RequisitionDraftHeader, cart: CartLine[]): CreateRequisitionRequest {
+export type RequisitionLocation = Pick<CreateRequisitionRequest, "type" | "roomId" | "otherLocation" | "officialTask">;
+
+/** Type + location fields of the API body (fields unrelated to the type are sent as null). */
+export function buildRequisitionLocation(header: RequisitionDraftHeader): RequisitionLocation {
   if (!header.type) throw new Error(REQUISITIONS_TEXT.typeRequired);
-  const items = cart.map((l) => ({ materialId: l.materialId, requestedQty: l.qty }));
   if (header.type === "OFFICIAL") {
-    return { type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: header.officialTask.trim(), items };
+    return { type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: header.officialTask.trim() };
   }
   if (typeof header.room === "number") {
-    return { type: "ROOM_ACTIVITY", roomId: header.room, otherLocation: null, officialTask: null, items };
+    return { type: "ROOM_ACTIVITY", roomId: header.room, otherLocation: null, officialTask: null };
   }
-  return {
-    type: "ROOM_ACTIVITY",
-    roomId: null,
-    otherLocation: header.otherLocation.trim(),
-    officialTask: null,
-    items,
-  };
+  return { type: "ROOM_ACTIVITY", roomId: null, otherLocation: header.otherLocation.trim(), officialTask: null };
+}
+
+export function buildCreateRequisitionBody(header: RequisitionDraftHeader, cart: CartLine[]): CreateRequisitionRequest {
+  const items = cart.map((l) => ({ materialId: l.materialId, requestedQty: l.qty }));
+  return { ...buildRequisitionLocation(header), items };
 }

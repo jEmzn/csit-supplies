@@ -9,6 +9,7 @@ export const requisitionInclude = {
   room: { select: { id: true, name: true } },
   acknowledgedBy: userRef,
   preparedBy: userRef,
+  purchaseRequest: { select: { id: true } },
   items: { include: { material: true }, orderBy: { id: 'asc' } },
 } satisfies Prisma.RequisitionInclude;
 
@@ -44,6 +45,8 @@ export function toRequisitionDto(r: RequisitionWithRelations) {
     preparedAt: toBangkokIsoOrNull(r.preparedAt),
     preparedBy: r.preparedBy,
     cancelledAt: toBangkokIsoOrNull(r.cancelledAt),
+    /** id of the purchase request whose DONE created this requisition, or null. */
+    purchaseRequestId: r.purchaseRequest?.id ?? null,
     items: r.items.map((i) => ({
       materialId: i.materialId,
       materialCode: i.material.code,

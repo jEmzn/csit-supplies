@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { RequisitionType } from '@prisma/client';
 import { AppException, FieldError, InsufficientItem } from '../common/errors/app.exception';
 import { paginate, Page } from '../common/http/pagination';
 import { bangkokMonthRange } from '../common/time/bangkok';
@@ -17,7 +18,12 @@ import {
   toRequisitionDto,
   toRequisitionSummaryDto,
 } from './requisition.mapper';
-import { displayLocation, resolveLocation, validateAcknowledgeItems } from './requisition.rules';
+import {
+  displayLocation,
+  resolveLocation,
+  ResolvedLocation,
+  validateAcknowledgeItems,
+} from './requisition.rules';
 import type {
   AcknowledgeInput,
   CreateRequisitionInput,
@@ -73,50 +79,81 @@ export class RequisitionsService {
           }));
         if (insufficient.length > 0) throw AppException.insufficientAvailable(insufficient);
 
-        const requestedAt = new Date();
-        const last = await tx.requisition.findFirst({
-          where: { number: { startsWith: requisitionPrefix(requestedAt) } },
-          orderBy: { number: 'desc' },
-          select: { number: true },
-        });
-        const number = nextRequisitionNumber(requestedAt, last?.number ?? null);
-
-        const created = await tx.requisition.create({
-          data: {
-            number,
-            requesterId: user.id,
-            type: input.type,
-            ...location,
-            purpose: input.purpose,
-            status: 'PENDING',
-            requestedAt,
-            items: {
-              create: input.items.map((i) => ({
-                materialId: i.materialId,
-                requestedQty: i.requestedQty,
-              })),
-            },
-          },
-          select: { id: true },
-        });
-
-        await this.notifications.notifyOfficers(tx, {
-          type: 'NEW_REQUISITION',
-          refType: 'REQUISITION',
-          refId: created.id,
-          message: NotificationMessages.newRequisition(
-            number,
-            user.name,
-            input.items.map((i) => {
-              const m = materialById.get(i.materialId)!;
-              return { materialName: m.name, quantity: i.requestedQty, unit: m.unit };
-            }),
-          ),
+        const created = await this.createInTx(tx, {
+          requester: user,
+          type: input.type,
+          location,
+          purpose: input.purpose,
+          items: input.items.map((i) => ({
+            materialId: i.materialId,
+            requestedQty: i.requestedQty,
+            materialName: materialById.get(i.materialId)!.name,
+            unit: materialById.get(i.materialId)!.unit,
+          })),
         });
         return created.id;
       }),
     );
     return this.getById(id);
+  }
+
+  /**
+   * Insert a PENDING requisition and notify all officers. Caller must already be inside
+   * `stock.runExclusive` + a transaction and must have checked `available` (BR-6).
+   * Shared by POST /requisitions and the requisition created when a purchase request is DONE.
+   */
+  async createInTx(
+    tx: Tx,
+    data: {
+      requester: { id: number; name: string };
+      type: RequisitionType;
+      location: ResolvedLocation;
+      purpose: string | null;
+      items: { materialId: number; requestedQty: number; materialName: string; unit: string }[];
+    },
+  ): Promise<{ id: number; number: string }> {
+    const requestedAt = new Date();
+    const last = await tx.requisition.findFirst({
+      where: { number: { startsWith: requisitionPrefix(requestedAt) } },
+      orderBy: { number: 'desc' },
+      select: { number: true },
+    });
+    const number = nextRequisitionNumber(requestedAt, last?.number ?? null);
+
+    const created = await tx.requisition.create({
+      data: {
+        number,
+        requesterId: data.requester.id,
+        type: data.type,
+        ...data.location,
+        purpose: data.purpose,
+        status: 'PENDING',
+        requestedAt,
+        items: {
+          create: data.items.map((i) => ({
+            materialId: i.materialId,
+            requestedQty: i.requestedQty,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+
+    await this.notifications.notifyOfficers(tx, {
+      type: 'NEW_REQUISITION',
+      refType: 'REQUISITION',
+      refId: created.id,
+      message: NotificationMessages.newRequisition(
+        number,
+        data.requester.name,
+        data.items.map((i) => ({
+          materialName: i.materialName,
+          quantity: i.requestedQty,
+          unit: i.unit,
+        })),
+      ),
+    });
+    return { id: created.id, number };
   }
 
   // ---------------------------------------------------------------- queries

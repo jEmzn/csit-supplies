@@ -43,10 +43,16 @@ describe("purchase request validation", () => {
     expect(validatePurchaseForm({ ...existing, neededDate: "2026-12-07" }, TODAY)).toEqual({});
   });
 
-  it("builds the two request body shapes", () => {
-    expect(buildPurchaseBody(existing)).toEqual({ materialId: 3, quantity: 20, reason: "กระดาษหมด", neededDate: "2026-12-15" });
-    expect(buildPurchaseBody({ ...brandNew, spec: " " })).toEqual({
+  it("builds the two request body shapes, with where the materials will be used", () => {
+    const room = { type: "ROOM_ACTIVITY", room: 1, otherLocation: "", officialTask: "" } as const;
+    const official = { type: "OFFICIAL", room: null, otherLocation: "", officialTask: " สอบปลายภาค " } as const;
+    expect(buildPurchaseBody(existing, room)).toEqual({
+      materialId: 3, quantity: 20, reason: "กระดาษหมด", neededDate: "2026-12-15",
+      requisitionType: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null,
+    });
+    expect(buildPurchaseBody({ ...brandNew, spec: " " }, official)).toEqual({
       materialName: "ปากกาเลเซอร์พรีเซนต์", spec: null, unit: "อัน", quantity: 2, reason: "ใช้สอน", neededDate: "2027-01-05",
+      requisitionType: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "สอบปลายภาค",
     });
   });
 });

@@ -37,7 +37,7 @@ describe("enum -> Thai label mapping (01-domain.md section 2)", () => {
   });
 
   it("has a Thai label for every NotificationType", () => {
-    expect(Object.keys(NOTIFICATION_TYPE_LABEL)).toHaveLength(6);
+    expect(Object.keys(NOTIFICATION_TYPE_LABEL)).toHaveLength(7);
     expect(notificationTypeLabel("NEW_PURCHASE_REQUEST")).toBe("คำขอจัดซื้อใหม่");
   });
 

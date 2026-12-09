@@ -15,9 +15,11 @@ interface Props {
   header: RequisitionDraftHeader;
   errors: HeaderErrors;
   onChange: (patch: Partial<RequisitionDraftHeader>) => void;
+  /** Prefix for element ids / test ids, so two instances can be on screen at once. */
+  idPrefix?: string;
 }
 
-export function RequisitionTypeFields({ header, errors, onChange }: Props) {
+export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "" }: Props) {
   const typeGroup = useId();
   const rooms = useQuery({
     queryKey: ["rooms"],
@@ -47,7 +49,7 @@ export function RequisitionTypeFields({ header, errors, onChange }: Props) {
             {REQUISITION_TYPE_LABEL[type]}
           </label>
         ))}
-        {errors.type && <FieldError id={`${typeGroup}-error`} data-testid="error-requisition-type">{errors.type}</FieldError>}
+        {errors.type && <FieldError id={`${typeGroup}-error`} data-testid={`${idPrefix}error-requisition-type`}>{errors.type}</FieldError>}
       </fieldset>
 
       {header.type === "ROOM_ACTIVITY" && (
@@ -58,8 +60,8 @@ export function RequisitionTypeFields({ header, errors, onChange }: Props) {
             value={header.room ?? ""}
             onValueChange={(value) => onChange({ room: value === "" ? null : value === OTHER_LOCATION ? OTHER_LOCATION : Number(value) })}
             error={errors.room}
-            data-testid="room-select"
-            id="room-select"
+            data-testid={`${idPrefix}room-select`}
+            id={`${idPrefix}room-select`}
           >
             <option value="">{REQUISITIONS_TEXT.chooseRoom}</option>
             {(rooms.data ?? []).map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
@@ -81,8 +83,8 @@ export function RequisitionTypeFields({ header, errors, onChange }: Props) {
               value={header.otherLocation}
               onChange={(event) => onChange({ otherLocation: event.target.value })}
               error={errors.otherLocation}
-              data-testid="other-location"
-              id="other-location"
+              data-testid={`${idPrefix}other-location`}
+              id={`${idPrefix}other-location`}
             />
           )}
         </>
@@ -97,8 +99,8 @@ export function RequisitionTypeFields({ header, errors, onChange }: Props) {
           value={header.officialTask}
           onChange={(event) => onChange({ officialTask: event.target.value })}
           error={errors.officialTask}
-          data-testid="official-task"
-          id="official-task"
+          data-testid={`${idPrefix}official-task`}
+          id={`${idPrefix}official-task`}
         />
       )}
     </div>

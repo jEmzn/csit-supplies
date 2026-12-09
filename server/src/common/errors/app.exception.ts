@@ -72,8 +72,8 @@ export class AppException extends HttpException {
     return new AppException(HttpStatus.CONFLICT, ErrorCode.INVALID_STATUS_TRANSITION, message);
   }
 
-  static insufficientAvailable(items: InsufficientItem[]) {
-    return new AppException(HttpStatus.CONFLICT, ErrorCode.INSUFFICIENT_AVAILABLE, undefined, {
+  static insufficientAvailable(items: InsufficientItem[], message?: string) {
+    return new AppException(HttpStatus.CONFLICT, ErrorCode.INSUFFICIENT_AVAILABLE, message, {
       items,
     });
   }

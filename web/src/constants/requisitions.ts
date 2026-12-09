@@ -64,6 +64,7 @@ export const REQUISITIONS_TEXT = {
   loadingRooms: "กำลังโหลดรายการห้อง…",
   roomsLoadFailed: "โหลดรายการห้องไม่สำเร็จ",
   activityLocation: "สถานที่จัดกิจกรรม",
+  fromPurchaseRequest: "สร้างจากคำขอจัดซื้อ",
   locationExample: "เช่น ลานกิจกรรมหน้าคณะวิทยาศาสตร์",
   officialTask: "งานราชการที่จะใช้",
   officialTaskExample: "เช่น งานประชุมกรรมการภาควิชา",
