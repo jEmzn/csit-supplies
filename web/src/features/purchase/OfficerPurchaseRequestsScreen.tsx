@@ -21,7 +21,8 @@ const WORKFLOW_TABS = [
   { value: "IN_PROGRESS", icon: ClipboardList, label: purchaseStatusLabel("IN_PROGRESS") },
   { value: "DONE", icon: ClipboardCheck, label: purchaseStatusLabel("DONE") },
 ] as const;
-const TAB_VALUES: TabValue[] = [...WORKFLOW_TABS.map(({ value }) => value), "ALL"];
+const COUNTED_STATUSES = [...WORKFLOW_TABS.map(({ value }) => value), "CANCELLED"] as const;
+const TAB_VALUES: TabValue[] = [...COUNTED_STATUSES, "ALL"];
 const PAGE_SIZE = 20;
 
 /** S-08 รายการคำขอจัดซื้อเพิ่ม (เจ้าหน้าที่) */
@@ -33,8 +34,8 @@ export function OfficerPurchaseRequestsScreen() {
     queryFn: () => api.purchaseRequests(tab === "ALL" ? undefined : tab, page, PAGE_SIZE),
     placeholderData: (data, previous) => previous?.queryKey[2] === tab ? data : undefined,
   });
-  const [pending, inProgress, done] = useQueries({
-    queries: WORKFLOW_TABS.map(({ value: status }) => ({
+  const [pending, inProgress, done, cancelled] = useQueries({
+    queries: COUNTED_STATUSES.map((status) => ({
       queryKey: ["purchase-requests", "status-count", status],
       queryFn: async () => (await api.purchaseRequests(status, 1, 1)).total,
     })),
@@ -43,8 +44,9 @@ export function OfficerPurchaseRequestsScreen() {
     PENDING: pending.data,
     IN_PROGRESS: inProgress.data || undefined,
     DONE: done.data || undefined,
-    ALL: pending.data !== undefined && inProgress.data !== undefined && done.data !== undefined
-      ? (pending.data + inProgress.data + done.data || undefined)
+    CANCELLED: cancelled.data || undefined,
+    ALL: pending.data !== undefined && inProgress.data !== undefined && done.data !== undefined && cancelled.data !== undefined
+      ? (pending.data + inProgress.data + done.data + cancelled.data || undefined)
       : undefined,
   };
 
@@ -62,7 +64,7 @@ export function OfficerPurchaseRequestsScreen() {
         }}
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
       >
-        <StatusTabsList workflow={WORKFLOW_TABS} counts={counts} />
+        <StatusTabsList workflow={WORKFLOW_TABS} cancelledLabel={purchaseStatusLabel("CANCELLED")} counts={counts} />
         {TAB_VALUES.map((value) => (
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
             {value === tab && (

@@ -29,6 +29,7 @@ export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
   PENDING: "รอดำเนินการ",
   IN_PROGRESS: "กำลังดำเนินการ",
   DONE: "เสร็จสิ้น",
+  CANCELLED: COMMON_TEXT.cancel,
 };
 
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {

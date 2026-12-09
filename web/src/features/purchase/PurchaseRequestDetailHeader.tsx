@@ -1,11 +1,12 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { PurchaseRequest } from "@/api/types";
 import { PURCHASE_TEXT } from "@/constants/purchase";
 import { StatusBadge } from "@/components/patterns/StatusBadge";
 import { Button } from "@/components/ui/shadcn/button";
 
-export function PurchaseRequestDetailHeader({ backHref, request }: { backHref: string; request?: PurchaseRequest }) {
+export function PurchaseRequestDetailHeader({ backHref, request, action }: { backHref: string; request?: PurchaseRequest; action?: ReactNode }) {
   const requestCode = request && PURCHASE_TEXT.requestCode(request.id);
   return (
     <header className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -20,6 +21,7 @@ export function PurchaseRequestDetailHeader({ backHref, request }: { backHref: s
             {requestCode}
           </h1>
           <StatusBadge kind="purchase" status={request.status} />
+          {action}
         </>
       ) : <h1 className="sr-only">{PURCHASE_TEXT.detailTitle}</h1>}
     </header>

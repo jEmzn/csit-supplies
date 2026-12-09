@@ -46,7 +46,7 @@ export const COMMON_TEXT = {
   receive: "รับเข้า",
   requisitionNumber: "เลขที่ใบเบิกวัสดุ",
   requester: "ผู้เบิก",
-  location: "ห้องหรือสถานที่",
+  location: "สถานที่ใช้งาน",
   materialList: "รายการวัสดุ",
   category: "หมวดหมู่วัสดุ",
   myRequisitions: "ใบเบิกวัสดุของฉัน",

@@ -169,9 +169,25 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
       .post('/requisitions/6/acknowledge', { items: [{ materialId: 1, issuedQty: 2 }] })
       .expect(200);
     await ctx.as('officer').post('/stock-receipts', { materialId: 3, quantity: 50 }).expect(201);
+    const cancelledPurchase = await ctx
+      .as('requester1')
+      .post('/purchase-requests', {
+        requisitionType: 'OFFICIAL',
+        materialName: 'แฟ้มเอกสาร',
+        unit: 'อัน',
+        quantity: 3,
+        reason: 'ใช้เก็บเอกสาร',
+        neededDate: '2026-12-31',
+      })
+      .expect(201);
+    await ctx
+      .as('requester1')
+      .post(`/purchase-requests/${cancelledPurchase.body.id}/cancel`)
+      .expect(200);
 
     const now = bangkokParts(new Date());
     const r = await report(now.year, now.month);
+    expect(r.purchaseRequestCount).toBe(1);
     expect(r.requisitions).toHaveLength(1);
     expect(r.requisitions[0]).toMatchObject({
       requisitionId: 6,

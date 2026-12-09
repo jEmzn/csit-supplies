@@ -602,7 +602,7 @@ export interface paths {
         };
         /**
          * รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
-         * @description Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE แต่ละสถานะเรียงจากใหม่ไปเก่า
+         * @description Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE → CANCELLED แต่ละสถานะเรียงจากใหม่ไปเก่า
          */
         get: {
             parameters: {
@@ -636,6 +636,7 @@ export interface paths {
          * @description Role: REQUESTER
          *     ส่ง `materialId` (วัสดุที่มีในระบบ) หรือ `materialName` (วัสดุที่ไม่มีในระบบ) อย่างใดอย่างหนึ่ง
          *     ถ้าส่ง materialId, BE เติม materialName และ unit จากข้อมูลวัสดุเอง
+         *     วัสดุที่มีในระบบต้องขอจำนวนมากกว่า available (รวมจำนวนของวัสดุเดียวกัน) ถ้าไม่เกินตอบ 400 VALIDATION_ERROR ที่ quantity ของรายการนั้น (BR-15)
          *     ส่ง additionalItems เพื่อเพิ่มวัสดุในคำขอเดียวกัน โดยทุกวัสดุใช้ reason และ neededDate ร่วมกัน
          *     BE สร้าง Notification `NEW_PURCHASE_REQUEST` ให้ OFFICER ทุกคน
          */
@@ -753,6 +754,52 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ยกเลิกคำขอจัดซื้อ ได้เฉพาะตอนสถานะ PENDING (BR-16)
+         * @description Role: REQUESTER (เจ้าของคำขอเท่านั้น คำขอของคนอื่นตอบ 404)
+         *     เปลี่ยน status เป็น CANCELLED และบันทึก cancelledAt · ไม่สร้าง Notification
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseRequest"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1062,7 +1109,7 @@ export interface components {
         /** @enum {string} */
         RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "CANCELLED";
         /** @enum {string} */
-        PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE";
+        PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE" | "CANCELLED";
         /** @enum {string} */
         NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED";
         /** @enum {string} */
@@ -1515,6 +1562,8 @@ export interface components {
             /** Format: date-time */
             completedAt?: string | null;
             completedBy?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
         };
         /**
          * @example {
@@ -1698,7 +1747,7 @@ export interface components {
         MonthlyReport: {
             year: number;
             month: number;
-            /** @description จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ */
+            /** @description จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ ไม่นับที่ถูกยกเลิก */
             purchaseRequestCount: number;
             summary: {
                 materialId: number;

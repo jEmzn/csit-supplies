@@ -60,7 +60,9 @@ export const listPurchaseRequestsSchema = z.object({
   status: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z
-      .enum(['PENDING', 'IN_PROGRESS', 'DONE'], { error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE' })
+      .enum(['PENDING', 'IN_PROGRESS', 'DONE', 'CANCELLED'], {
+        error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE, CANCELLED',
+      })
       .optional(),
   ),
   ...paginationShape,

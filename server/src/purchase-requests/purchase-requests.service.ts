@@ -63,6 +63,7 @@ export function toPurchaseRequestDto(p: PurchaseRequestRow) {
     startedBy: p.startedBy,
     completedAt: toBangkokIsoOrNull(p.completedAt),
     completedBy: p.completedBy,
+    cancelledAt: toBangkokIsoOrNull(p.cancelledAt),
   };
 }
 export type PurchaseRequestDto = ReturnType<typeof toPurchaseRequestDto>;
@@ -216,7 +217,7 @@ export class PurchaseRequestsService {
   /** GET /purchase-requests (officer) — workflow order, newest first within each status. */
   async listAll(query: ListPurchaseRequestsQuery): Promise<Page<PurchaseRequestDto>> {
     const where = query.status ? { status: query.status } : {};
-    // SQLite compares the enum strings in descending order: PENDING, IN_PROGRESS, DONE.
+    // SQLite compares the enum strings in descending order: PENDING, IN_PROGRESS, DONE, CANCELLED.
     const [rows, total] = await Promise.all([
       this.prisma.purchaseRequest.findMany({
         where,
@@ -270,6 +271,30 @@ export class PurchaseRequestsService {
   }
 
   /**
+   * POST /purchase-requests/{id}/cancel — owner only (others 404), PENDING only (BR-16).
+   * Nothing is reserved by a purchase request, so cancelling only changes its status.
+   */
+  async cancel(user: AuthUser, id: number): Promise<PurchaseRequestDetailDto> {
+    const res = await this.prisma.purchaseRequest.updateMany({
+      where: { id, requesterId: user.id, status: 'PENDING' },
+      data: { status: 'CANCELLED', cancelledAt: new Date() },
+    });
+    if (res.count === 0) {
+      const current = await this.prisma.purchaseRequest.findUnique({
+        where: { id },
+        select: { status: true, requesterId: true },
+      });
+      if (!current || current.requesterId !== user.id) throw AppException.notFound();
+      throw AppException.invalidTransition(
+        current.status === 'CANCELLED'
+          ? 'คำขอจัดซื้อเพิ่มนี้ถูกยกเลิกไปแล้ว'
+          : 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุเริ่มดำเนินการคำขอนี้แล้ว',
+      );
+    }
+    return this.getForUser(user, id);
+  }
+
+  /**
    * PATCH /purchase-requests/{id}/status — PENDING -> IN_PROGRESS -> DONE.
    * DONE needs `available` >= the requested quantity of every catalogue material (409
    * INSUFFICIENT_AVAILABLE otherwise; the officer records receipts first). In the same
@@ -299,6 +324,9 @@ export class PurchaseRequestsService {
           if (!current) throw AppException.notFound();
           if (current.status === 'DONE') {
             throw AppException.invalidTransition('คำขอจัดซื้อเพิ่มนี้ดำเนินการเสร็จสิ้นแล้ว');
+          }
+          if (current.status === 'CANCELLED') {
+            throw AppException.invalidTransition('ไม่สามารถดำเนินการได้ เนื่องจากผู้เบิกยกเลิกคำขอจัดซื้อเพิ่มนี้แล้ว');
           }
           throw AppException.invalidTransition(
             starting ? 'คำขอจัดซื้อเพิ่มนี้เริ่มดำเนินการแล้ว' : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น',

@@ -212,6 +212,28 @@ describe("PurchaseRequestDialog (S-05)", () => {
     }));
   });
 
+  it("confirm step: 'กลับ' returns to the form, the X closes the whole dialog", async () => {
+    mockFetch({});
+    const onClose = vi.fn();
+    renderWithProviders(<PurchaseRequestDialog onClose={onClose} />, { user: requester });
+    await userEvent.click(screen.getByTestId("mode-new"));
+    await userEvent.type(screen.getByTestId("pr-material-name"), "กล่องเก็บเอกสาร");
+    await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
+    await pickDate("pr-needed-date", addDays(7));
+    await fillUsage();
+    await userEvent.click(screen.getByTestId("pr-submit"));
+    expect(await screen.findByTestId("pr-summary")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("confirm-modal-cancel"));
+    expect(await screen.findByTestId("purchase-form")).toBeInTheDocument();
+    expect(screen.getByTestId("pr-material-name")).toHaveValue("กล่องเก็บเอกสาร");
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("pr-submit"));
+    expect(await screen.findByTestId("pr-summary")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "ปิดหน้าต่าง" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("400 from the server maps details back to fields", async () => {
     mockFetch({
       "POST /purchase-requests": {
@@ -299,35 +321,38 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
 });
 
 describe("Officer purchase requests (S-08)", () => {
-  it("filters all three workflow statuses and counts each group", async () => {
+  it("filters the workflow statuses and cancelled requests, and counts each group", async () => {
     const pending = purchaseRequest();
     const active = purchaseRequest({ id: 4, status: "IN_PROGRESS", materialName: "แฟ้มเก็บเอกสาร" });
     const done = purchaseRequest({ id: 3, status: "DONE", materialName: "ปากกาดำ" });
+    const cancelled = purchaseRequest({ id: 5, status: "CANCELLED", materialName: "ซองเอกสาร", cancelledAt: "2026-12-02T09:00:00+07:00" });
     const { calls } = mockFetch({
       "GET /purchase-requests": ({ url }) => {
         const query = url.searchParams;
         const status = query.get("status");
-        const items = [pending, active, done].filter((request) => !status || request.status === status);
+        const items = [pending, active, done, cancelled].filter((request) => !status || request.status === status);
         return { body: { items, total: items.length, page: 1, pageSize: Number(query.get("pageSize")) } };
       },
     });
     renderWithProviders(<OfficerPurchaseRequestsScreen />, { user: officer });
     await screen.findByTestId("purchase-row");
     expect(screen.getByRole("tab", { name: "รอดำเนินการ", selected: true })).toBeInTheDocument();
-    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("3");
+    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("4");
 
     await userEvent.click(screen.getByRole("tab", { name: "กำลังดำเนินการ" }));
     expect(await screen.findByText("แฟ้มเก็บเอกสาร")).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "ยกเลิก" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: "เสร็จสิ้น" }));
     expect(await screen.findByText("ปากกาดำ")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /ยกเลิก/ }));
+    expect(await screen.findByText("ซองเอกสาร")).toBeInTheDocument();
+    expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก");
     await userEvent.click(screen.getByTestId("tab-ALL"));
-    expect(await screen.findAllByTestId("purchase-row")).toHaveLength(3);
+    expect(await screen.findAllByTestId("purchase-row")).toHaveLength(4);
     const listStatuses = calls.map(({ search }) => new URLSearchParams(search))
       .filter((query) => query.get("pageSize") === "20")
       .map((query) => query.get("status"));
-    expect(listStatuses).toEqual(["PENDING", "IN_PROGRESS", "DONE", null]);
+    expect(listStatuses).toEqual(["PENDING", "IN_PROGRESS", "DONE", "CANCELLED", null]);
   });
 
   it("clicking a row opens the officer detail", async () => {
@@ -423,5 +448,65 @@ describe("Officer purchase requests (S-08)", () => {
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("คำขอนี้ดำเนินการเสร็จสิ้นแล้ว");
     await waitFor(() => expect(screen.queryByTestId("mark-done")).toBeNull());
+  });
+});
+
+describe("Requester cancels a purchase request (BR-16)", () => {
+  it.each([
+    ["PENDING", true],
+    ["IN_PROGRESS", false],
+    ["DONE", false],
+    ["CANCELLED", false],
+  ] as const)("%s -> cancel button visible: %s", async (status, visible) => {
+    mockFetch({ "GET /purchase-requests/2": { body: purchaseRequest({ status }) } });
+    navState.params = { id: "2" };
+    renderWithProviders(<MyPurchaseRequestDetailScreen />, { user: requester });
+    await screen.findByTestId("timeline");
+    expect(screen.queryByTestId("cancel-purchase-request") !== null).toBe(visible);
+  });
+
+  it("confirm -> POST cancel -> cancelled badge, cancelled timeline step, no waiting requisition", async () => {
+    let current = purchaseRequest();
+    const cancelledAt = "2026-12-02T09:00:00+07:00";
+    const { calls } = mockFetch({
+      "GET /purchase-requests/2": () => ({ body: current }),
+      "POST /purchase-requests/2/cancel": () => {
+        current = purchaseRequest({ status: "CANCELLED", cancelledAt });
+        return { body: current };
+      },
+    });
+    navState.params = { id: "2" };
+    renderWithProviders(<MyPurchaseRequestDetailScreen />, { user: requester });
+    expect(await screen.findByTestId("pr-auto-requisition")).toHaveTextContent("สร้างให้เมื่อดำเนินการเสร็จสิ้น");
+    await userEvent.click(screen.getByTestId("cancel-purchase-request"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกคำขอจัดซื้อเพิ่ม PR-0002?");
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/purchase-requests/2/cancel")).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
+    expect(screen.queryByTestId("cancel-purchase-request")).toBeNull();
+    expect(screen.getByTestId("toast")).toHaveTextContent("ยกเลิกคำขอจัดซื้อเพิ่ม PR-0002 เรียบร้อย");
+    expect(screen.getByTestId("timeline-CANCELLED")).toHaveAttribute("data-tone", "cancel");
+    expect(screen.getByTestId("timeline-CANCELLED")).toHaveTextContent("อ.สมชาย ใจดี");
+    expect(screen.queryByTestId("timeline-IN_PROGRESS")).toBeNull();
+    expect(screen.getByTestId("pr-auto-requisition")).toHaveTextContent("ไม่ได้สร้าง");
+  });
+
+  it("cancel 409 (officer started first): shows the reason and reloads the new status", async () => {
+    let current = purchaseRequest();
+    const message = "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุเริ่มดำเนินการคำขอนี้แล้ว";
+    mockFetch({
+      "GET /purchase-requests/2": () => ({ body: current }),
+      "POST /purchase-requests/2/cancel": () => {
+        current = purchaseRequest({ status: "IN_PROGRESS", startedAt: "2026-12-02T09:00:00+07:00" });
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message } } };
+      },
+    });
+    navState.params = { id: "2" };
+    renderWithProviders(<MyPurchaseRequestDetailScreen />, { user: requester });
+    await userEvent.click(await screen.findByTestId("cancel-purchase-request"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    expect(await screen.findByTestId("cancel-notice")).toHaveTextContent(message);
+    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังดำเนินการ"));
+    expect(screen.queryByTestId("cancel-purchase-request")).toBeNull();
   });
 });

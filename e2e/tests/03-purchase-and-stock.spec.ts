@@ -72,6 +72,28 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByTestId('purchase-table')).toContainText('ปากกาเลเซอร์พอยเตอร์');
   });
 
+  test('F2 (BR-16): requester cancels a pending purchase request; the officer sees it as cancelled', async ({ page, browser }) => {
+    await login(page, USERS.requester2);
+    await page.goto('/requisitions/status?tab=purchases');
+    await page.getByTestId('purchase-row').filter({ hasText: 'ปากกาเลเซอร์พอยเตอร์' }).click();
+    await expect(page).toHaveURL(/\/purchase-requests\/\d+$/);
+    const code = (await page.getByTestId('page-title').textContent())!.trim();
+    await page.getByTestId('cancel-purchase-request').click();
+    await expect(page.getByRole('dialog')).toContainText(`ยืนยันการยกเลิกคำขอจัดซื้อเพิ่ม ${code}?`);
+    await confirmModal(page);
+    await expect(page.getByTestId('status-badge')).toHaveText('ยกเลิก');
+    await expect(page.getByTestId('cancel-purchase-request')).toHaveCount(0);
+    await expect(page.getByTestId('timeline-CANCELLED')).toBeVisible();
+
+    const o = await loginInNewContext(browser, USERS.officer);
+    await o.page.goto('/officer/purchase-requests');
+    await o.page.getByRole('tab', { name: /ยกเลิก/ }).click();
+    await o.page.getByTestId('purchase-row').filter({ hasText: 'ปากกาเลเซอร์พอยเตอร์' }).click();
+    await expect(o.page.getByTestId('status-badge')).toHaveText('ยกเลิก');
+    await expect(o.page.getByTestId('mark-in-progress')).toHaveCount(0);
+    await o.context.close();
+  });
+
   test('F2: officer receives the stock, then marks the request done → PENDING requisition for the requester', async ({ page, browser }) => {
     await login(page, USERS.officer);
     await openNotification(page, 'กระดาษ A4');

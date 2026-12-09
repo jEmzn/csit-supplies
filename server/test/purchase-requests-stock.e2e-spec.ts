@@ -55,6 +55,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         startedBy: null,
         completedAt: null,
         completedBy: null,
+        cancelledAt: null,
       });
     });
 
@@ -556,6 +557,77 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const page = await ctx.as('officer').get('/stock-receipts?pageSize=1&page=2').expect(200);
       expect(page.body).toMatchObject({ total: 4, page: 2, pageSize: 1 });
       expect(page.body.items).toHaveLength(1);
+    });
+  });
+
+  describe('POST /purchase-requests/{id}/cancel (BR-16)', () => {
+    const create = async () =>
+      (
+        await ctx
+          .as('requester1')
+          .post('/purchase-requests', {
+            ...USE,
+            materialName: 'แฟ้มเอกสาร',
+            unit: 'อัน',
+            quantity: 3,
+            reason: 'ใช้เก็บเอกสารรายวิชา',
+            neededDate: daysFromNow(7),
+          })
+          .expect(201)
+      ).body.id as number;
+
+    it('owner cancels a PENDING request; officers still see it but cannot act on it', async () => {
+      const id = await create();
+      const res = await ctx.as('requester1').post(`/purchase-requests/${id}/cancel`).expect(200);
+      expect(res.body).toMatchObject({
+        id,
+        status: 'CANCELLED',
+        cancelledAt: expect.stringMatching(BANGKOK_ISO),
+        completionShortages: [],
+      });
+      const again = await ctx.as('requester1').post(`/purchase-requests/${id}/cancel`).expect(409);
+      expect(again.body).toEqual({
+        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อเพิ่มนี้ถูกยกเลิกไปแล้ว' },
+      });
+
+      const list = await ctx.as('officer').get('/purchase-requests?status=CANCELLED').expect(200);
+      expect(list.body.items.map((p: { id: number }) => p.id)).toEqual([id]);
+      const all = await ctx.as('officer').get('/purchase-requests').expect(200);
+      expect(all.body.items.at(-1)).toMatchObject({ id, status: 'CANCELLED' });
+
+      const start = await ctx
+        .as('officer')
+        .patch(`/purchase-requests/${id}/status`, { status: 'IN_PROGRESS' })
+        .expect(409);
+      expect(start.body.error.message).toBe(
+        'ไม่สามารถดำเนินการได้ เนื่องจากผู้เบิกยกเลิกคำขอจัดซื้อเพิ่มนี้แล้ว',
+      );
+    });
+
+    it('409 once the officer has started; 404 for someone else or an unknown id; 403 for officers', async () => {
+      const id = await create();
+      expectError(
+        (await ctx.as('requester2').post(`/purchase-requests/${id}/cancel`).expect(404)).body,
+        'NOT_FOUND',
+      );
+      expectError(
+        (await ctx.as('requester1').post('/purchase-requests/999/cancel').expect(404)).body,
+        'NOT_FOUND',
+      );
+      await ctx.as('officer').post(`/purchase-requests/${id}/cancel`).expect(403);
+
+      await ctx
+        .as('officer')
+        .patch(`/purchase-requests/${id}/status`, { status: 'IN_PROGRESS' })
+        .expect(200);
+      const res = await ctx.as('requester1').post(`/purchase-requests/${id}/cancel`).expect(409);
+      expect(res.body.error).toEqual({
+        code: 'INVALID_STATUS_TRANSITION',
+        message: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุเริ่มดำเนินการคำขอนี้แล้ว',
+      });
+      expect((await ctx.as('requester1').get(`/purchase-requests/${id}`)).body.status).toBe(
+        'IN_PROGRESS',
+      );
     });
   });
 });

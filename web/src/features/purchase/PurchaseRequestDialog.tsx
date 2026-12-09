@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
@@ -214,17 +214,19 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
     <Modal
       open
       title={confirmOpen ? PURCHASE_TEXT.confirmSendTitle : COMMON_TEXT.requestPurchase}
-      onClose={confirmOpen ? () => setConfirmOpen(false) : onClose}
+      onClose={onClose}
       busy={submit.isPending}
       size="lg"
       testId="purchase-request-dialog"
       footer={confirmOpen ? (
         <>
-          <Button variant="outline" disabled={submit.isPending} onClick={() => setConfirmOpen(false)} data-testid="confirm-modal-cancel">{COMMON_TEXT.back}</Button>
-          <Button loading={submit.isPending} onClick={() => submit.mutate()} data-testid="confirm-modal-confirm">{PURCHASE_TEXT.confirmSend}</Button>
+          {/* distinct keys: if React reused the submit button's DOM node for "กลับ", the browser would finish the
+              click by submitting the re-rendered form and jump straight back to this confirm step */}
+          <Button key="back" type="button" variant="outline" disabled={submit.isPending} onClick={() => setConfirmOpen(false)} data-testid="confirm-modal-cancel">{COMMON_TEXT.back}</Button>
+          <Button key="confirm" type="button" loading={submit.isPending} onClick={() => submit.mutate()} data-testid="confirm-modal-confirm">{COMMON_TEXT.confirm}</Button>
         </>
       ) : (
-        <Button type="submit" form={formId} variant="accent" data-testid="pr-submit">{PURCHASE_TEXT.reviewAndSend}</Button>
+        <Button key="review" type="submit" form={formId} variant="accent" data-testid="pr-submit">{PURCHASE_TEXT.reviewAndSend}</Button>
       )}
     >
       {confirmOpen ? (
@@ -246,7 +248,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
           <DetailList items={[
             { label: PURCHASE_TEXT.neededDate, value: formatThaiDate(neededDate) },
             { label: PURCHASE_TEXT.reason, value: reason.trim() },
-            { label: PURCHASE_TEXT.usageSection, value: usageSummary(usage, roomName), testId: "pr-summary-usage" },
+            { label: COMMON_TEXT.requisitionType, value: usageSummary(usage, roomName), testId: "pr-summary-usage" },
           ]} />
           <p className="text-sm text-muted">{PURCHASE_TEXT.usageHint}</p>
           {values.some((value) => value.mode === "new") && (
@@ -296,9 +298,15 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   );
 }
 
-function usageSummary(usage: RequisitionDraftHeader, roomName: string | null): string {
+/** Type on the first line; for room/activity requisitions the usage location on its own line below. */
+function usageSummary(usage: RequisitionDraftHeader, roomName: string | null): ReactNode {
   if (!usage.type) return "";
   if (usage.type === "OFFICIAL") return requisitionTypeLabel(usage.type);
   const where = typeof usage.room === "number" ? roomName ?? "" : usage.otherLocation.trim();
-  return `${requisitionTypeLabel(usage.type)} · ${where}`;
+  return (
+    <>
+      <span className="block">{requisitionTypeLabel(usage.type)}</span>
+      <span className="block" data-testid="pr-summary-location">{where}</span>
+    </>
+  );
 }

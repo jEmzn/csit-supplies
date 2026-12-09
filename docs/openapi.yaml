@@ -433,7 +433,7 @@ paths:
     get:
       tags: [PurchaseRequests]
       summary: รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
-      description: 'Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE แต่ละสถานะเรียงจากใหม่ไปเก่า'
+      description: 'Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE → CANCELLED แต่ละสถานะเรียงจากใหม่ไปเก่า'
       parameters:
         - name: status
           in: query
@@ -491,6 +491,31 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /purchase-requests/{id}/cancel:
+    post:
+      tags: [PurchaseRequests]
+      summary: ยกเลิกคำขอจัดซื้อ ได้เฉพาะตอนสถานะ PENDING (BR-16)
+      description: |
+        Role: REQUESTER (เจ้าของคำขอเท่านั้น คำขอของคนอื่นตอบ 404)
+        เปลี่ยน status เป็น CANCELLED และบันทึก cancelledAt · ไม่สร้าง Notification
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
 
   /purchase-requests/{id}/status:
     patch:
@@ -757,7 +782,7 @@ components:
       enum: [PENDING, ACKNOWLEDGED, PREPARED, CANCELLED]
     PurchaseRequestStatus:
       type: string
-      enum: [PENDING, IN_PROGRESS, DONE]
+      enum: [PENDING, IN_PROGRESS, DONE, CANCELLED]
     NotificationType:
       type: string
       enum:
@@ -1271,6 +1296,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/UserRef'
           nullable: true
+        cancelledAt: { type: string, format: date-time, nullable: true }
       example:
         id: 2
         requester: { id: 1, name: อ.สมชาย ใจดี }
@@ -1420,7 +1446,7 @@ components:
       properties:
         year: { type: integer }
         month: { type: integer }
-        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ }
+        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ ไม่นับที่ถูกยกเลิก }
         summary:
           type: array
           items:

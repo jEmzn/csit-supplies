@@ -19,7 +19,12 @@ const REQ_TONE: Record<RequisitionStatus, Tone> = {
   PREPARED: "done",
   CANCELLED: "cancel",
 };
-const PR_TONE: Record<PurchaseRequestStatus, Tone> = { PENDING: "pending", IN_PROGRESS: "ack", DONE: "done" };
+const PR_TONE: Record<PurchaseRequestStatus, Tone> = {
+  PENDING: "pending",
+  IN_PROGRESS: "ack",
+  DONE: "done",
+  CANCELLED: "cancel",
+};
 
 type Props =
   | { kind?: "requisition"; status: RequisitionStatus; className?: string }

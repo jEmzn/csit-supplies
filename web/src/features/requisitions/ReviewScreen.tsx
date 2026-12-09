@@ -147,7 +147,7 @@ export function ReviewScreen() {
               <thead>
                 <tr>
                   <th>{COMMON_TEXT.code}</th>
-                  <th>{COMMON_TEXT.material}</th>
+                  <th>{COMMON_TEXT.materialName}</th>
                   <th className="num">{REQUISITIONS_TEXT.requestedQuantity}</th>
                   <th>{COMMON_TEXT.unit}</th>
                   <th>{COMMON_TEXT.status}</th>
@@ -160,7 +160,7 @@ export function ReviewScreen() {
                   return (
                     <tr key={l.materialId} data-testid="review-row" data-material-id={l.materialId} data-conflict={isConflict ? "true" : "false"} className={cn(isConflict && "!border-danger-600 bg-danger-50")}>
                       <td data-label={COMMON_TEXT.code}>{l.code}</td>
-                      <td data-label={COMMON_TEXT.material}>
+                      <td data-label={COMMON_TEXT.materialName}>
                         <span className="font-semibold">{l.name}</span>
                         {l.model && <span className="block text-sm text-muted">{l.model}</span>}
                       </td>

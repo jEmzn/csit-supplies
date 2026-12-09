@@ -62,6 +62,7 @@
 | GET | `/purchase-requests?status` | OFFICER | F2 | รายการคำขอทั้งหมด |
 | GET | `/purchase-requests/{id}` | OFFICER / เจ้าของ | F2 | รายละเอียดคำขอ |
 | PATCH | `/purchase-requests/{id}/status` | OFFICER | F2 | `PENDING → IN_PROGRESS → DONE` |
+| POST | `/purchase-requests/{id}/cancel` | REQUESTER (เจ้าของ) | F2 | ยกเลิกคำขอที่ยังเป็น `PENDING` (BR-16) |
 | POST | `/stock-receipts` | OFFICER | F6 | บันทึกรับเข้า |
 | GET | `/stock-receipts?materialId` | OFFICER | F6 | ประวัติรับเข้า |
 | GET | `/notifications?unread` | ทุก role | ทุก flow | แจ้งเตือน + `unreadCount` |
@@ -180,6 +181,9 @@ BE:
 
 ### `PATCH /purchase-requests/{id}/status`
 `{ "status": "DONE" }` → 200 `PurchaseRequest` (`completedAt`, `completedBy` มีค่า) · เป็น `DONE` อยู่แล้วตอบ 409
+
+### `POST /purchase-requests/{id}/cancel`
+ไม่มี body · REQUESTER เจ้าของคำขอ (ของคนอื่นตอบ 404) · ต้องเป็น `PENDING` → 200 `PurchaseRequest` (`status: "CANCELLED"`, `cancelledAt` มีค่า) · สถานะอื่นตอบ 409 `INVALID_STATUS_TRANSITION` · ไม่แจ้งเตือนใคร (BR-16)
 
 ### `POST /stock-receipts`
 ```json

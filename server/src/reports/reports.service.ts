@@ -45,7 +45,7 @@ export class ReportsService {
           orderBy: [{ acknowledgedAt: 'asc' }, { id: 'asc' }],
         }),
         this.prisma.purchaseRequest.count({
-          where: { createdAt: { gte: range.start, lt: range.end } },
+          where: { createdAt: { gte: range.start, lt: range.end }, status: { not: 'CANCELLED' } },
         }),
         this.prisma.requisitionItem.groupBy({
           by: ['materialId'],

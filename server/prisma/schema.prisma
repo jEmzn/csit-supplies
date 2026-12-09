@@ -31,6 +31,7 @@ enum PurchaseRequestStatus {
   PENDING
   IN_PROGRESS
   DONE
+  CANCELLED
 }
 
 enum NotificationType {
@@ -191,6 +192,7 @@ model PurchaseRequest {
   completedAt     DateTime?
   completedById   Int?
   completedBy     User?                 @relation("PurchaseRequestCompletedBy", fields: [completedById], references: [id])
+  cancelledAt     DateTime?
   additionalItems PurchaseRequestItem[]
 
   @@index([requesterId])

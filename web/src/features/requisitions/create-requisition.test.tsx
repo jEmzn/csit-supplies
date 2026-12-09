@@ -200,7 +200,7 @@ describe("NewRequisitionScreen (S-02)", () => {
     expect(screen.getByTestId("error-requisition-type")).toHaveTextContent("กรุณาเลือกประเภทการเบิก");
     expect(screen.getByTestId("requisition-type-fields")).toHaveFocus();
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" }));
-    expect(screen.getByTestId("error-room-select")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่");
+    expect(screen.getByTestId("error-room-select")).toHaveTextContent("กรุณาเลือกสถานที่ใช้งาน");
     expect(router.push).not.toHaveBeenCalled();
 
     await pickOption("room-select", "สถานที่อื่น (สำหรับกิจกรรม)");
@@ -219,7 +219,11 @@ describe("NewRequisitionScreen (S-02)", () => {
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
     expect(screen.getByTestId("cart-type-missing")).toHaveTextContent("กรุณาเลือกประเภทการเบิก");
     expect(screen.getByTestId("cart-type-missing")).toHaveClass("text-danger-600");
+    await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" }));
+    expect(screen.getByTestId("cart-location-missing")).toHaveTextContent("กรุณาเลือกสถานที่ใช้งาน");
+    expect(screen.getByTestId("cart-location-missing")).toHaveClass("text-danger-600");
     await chooseRoom();
+    expect(screen.queryByTestId("cart-location-missing")).toBeNull();
     const cards = await screen.findAllByTestId("material-card");
     await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
     expect(screen.queryByTestId("cart-type-missing")).toBeNull();
@@ -349,7 +353,7 @@ describe("ReviewScreen (S-03)", () => {
     seedDraft({ header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "" }, lines: [line(pen, 2)] });
     mockFetch(baseRoutes());
     renderWithProviders(<ReviewScreen />, { user: requester });
-    expect(screen.getByTestId("review-local-errors")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่");
+    expect(screen.getByTestId("review-local-errors")).toHaveTextContent("กรุณาเลือกสถานที่ใช้งาน");
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     expect(screen.getByTestId("review-edit")).toHaveAttribute("href", "/requisitions/new");
     expect(screen.getByTestId("review-edit")).toHaveAccessibleName("กลับไปเลือกวัสดุ");

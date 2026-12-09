@@ -57,7 +57,7 @@ export const REQUISITIONS_TEXT = {
   requisitionList: "รายการใบเบิกวัสดุ",
   itemCount: "จำนวนรายการ",
   typeRequired: "กรุณาเลือกประเภทการเบิก",
-  roomToUse: "ห้องหรือสถานที่",
+  roomToUse: "สถานที่ใช้งาน",
   chooseRoom: "-- เลือกห้อง --",
   otherActivityLocationOption: "สถานที่อื่น (สำหรับกิจกรรม)",
   loadingRooms: "กำลังโหลดรายการห้อง…",
@@ -85,7 +85,7 @@ export const REQUISITIONS_TEXT = {
   maxAvailable: (maximum: number, unit: string) => `ยอดที่เบิกได้ ${maximum} ${unit}`,
   maxAvailableWithCart: (base: string, quantity: number) => `${base} (ในตะกร้ามีแล้ว ${quantity})`,
   outOfStock: "วัสดุหมด ไม่สามารถเบิกได้",
-  roomRequired: "กรุณาเลือกห้องหรือสถานที่",
+  roomRequired: "กรุณาเลือกสถานที่ใช้งาน",
   locationRequired: "กรุณาระบุสถานที่จัดกิจกรรม",
   itemsRequired: "กรุณาเพิ่มรายการวัสดุอย่างน้อย 1 รายการ",
 } as const;

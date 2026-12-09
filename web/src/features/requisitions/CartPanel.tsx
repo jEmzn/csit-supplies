@@ -58,6 +58,9 @@ export function CartPanel({ lines, header, onRemove, onContinue, formError }: Pa
   const location = header.room === OTHER_LOCATION
     ? header.otherLocation.trim()
     : typeof header.room === "number" ? rooms.data?.find((room) => room.id === header.room)?.name ?? "" : "";
+  const locationMissing = header.room === null
+    ? REQUISITIONS_TEXT.roomRequired
+    : header.room === OTHER_LOCATION && !location ? REQUISITIONS_TEXT.locationRequired : null;
 
   return (
     <aside
@@ -97,7 +100,11 @@ export function CartPanel({ lines, header, onRemove, onContinue, formError }: Pa
           {header.type === "ROOM_ACTIVITY" && (
             <div className="flex justify-between gap-3">
               <dt className="shrink-0 text-muted">{COMMON_TEXT.location}</dt>
-              <dd className="text-right font-medium text-ink" data-testid="cart-location">{location || COMMON_TEXT.unavailable}</dd>
+              {locationMissing ? (
+                <dd className="text-right font-medium text-danger-600" data-testid="cart-location-missing">{locationMissing}</dd>
+              ) : (
+                <dd className="text-right font-medium text-ink" data-testid="cart-location">{location || COMMON_TEXT.unavailable}</dd>
+              )}
             </div>
           )}
         </dl>
