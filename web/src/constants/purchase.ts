@@ -1,7 +1,11 @@
 export const PURCHASE_TEXT = {
-  selectedMaterialSummary: (code: string, unit: string, available: number) =>
-    `${code} · หน่วยนับ ${unit} · ยอดที่เบิกได้ ${available}`,
+  selectedMaterialSummary: (code: string, unit: string) => `${code} · หน่วยนับ ${unit}`,
   changeMaterial: "เปลี่ยนวัสดุ",
+  availableNow: (available: number, unit: string) => `ยอดที่เบิกได้ตอนนี้ ${available} ${unit}`,
+  quantityMustExceed: (available: number, unit: string) =>
+    `ต้องขอจัดซื้อมากกว่า ${available} ${unit} ถ้าต้องการไม่เกินนี้ ให้เบิกจากรายการวัสดุได้เลย`,
+  coveredByStockSummary:
+    "ขอจัดซื้อเพิ่มไม่ได้ เพราะวัสดุบางรายการยังมียอดที่เบิกได้พอกับจำนวนที่ขอ ให้เพิ่มจำนวนให้มากกว่ายอดที่เบิกได้ หรือส่งใบเบิกวัสดุแทน",
   materialName: "ชื่อวัสดุ",
   materialSearchExample: "พิมพ์ชื่อหรือรหัสวัสดุ เช่น กระดาษ",
   materialResults: "ผลการค้นหาวัสดุ",
@@ -31,11 +35,11 @@ export const PURCHASE_TEXT = {
   neededDate: "วันที่ต้องการรับ",
   confirmStatusUpdate: "ยืนยันการอัปเดตสถานะ",
   confirmCompletionBody: (code: string) => `เปลี่ยนสถานะคำขอจัดซื้อเพิ่ม "${code}" เป็นเสร็จสิ้น และแจ้งผู้เบิก?`,
-  confirmCompletionEffects: "ระบบจะสร้างใบเบิกวัสดุที่มีในระบบในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ (รอเจ้าหน้าที่พัสดุรับทราบตามปกติ)",
+  confirmCompletionEffects: "ระบบจะสร้างใบเบิกวัสดุที่มีในระบบในชื่อผู้เบิกให้อัตโนมัติ",
   shortageTitle: "ยังกดดำเนินการเสร็จสิ้นไม่ได้ ยอดที่เบิกได้ไม่พอกับจำนวนที่ขอ",
   shortageHint: "บันทึกรับเข้าวัสดุก่อน (รับเข้ามากกว่าที่ขอได้) แล้วกลับมาที่หน้านี้",
   shortageLine: (name: string, requested: number, available: number) => `${name}: จำนวนที่ขอ ${requested} · ยอดที่เบิกได้ ${available}`,
-  confirmCompletion: "ยืนยัน ดำเนินการเสร็จสิ้น",
+  confirmCompletion: "ยืนยัน",
   startProcessing: "เริ่มดำเนินการ",
   noRequests: "ไม่พบคำขอจัดซื้อเพิ่ม",
   noRequestsForStatus: "ยังไม่มีคำขอจัดซื้อเพิ่มในสถานะนี้",
@@ -54,7 +58,6 @@ export const PURCHASE_TEXT = {
   requestList: "รายการคำขอจัดซื้อเพิ่ม",
   requestNumber: "เลขที่คำขอจัดซื้อเพิ่ม",
   requestCode: (id: number) => `PR-${String(id).padStart(4, "0")}`,
-  addMaterial: "เพิ่มวัสดุในคำขอจัดซื้อเพิ่ม",
   removeMaterial: "ลบวัสดุออกจากคำขอจัดซื้อเพิ่ม",
   materialLine: (index: number) => `วัสดุรายการที่ ${index}`,
   moreMaterials: (count: number) => `และอีก ${count} รายการ`,

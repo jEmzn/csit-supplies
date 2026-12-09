@@ -96,9 +96,8 @@ export function ReviewScreen() {
   }
 
   const roomName = typeof header.room === "number" ? rooms.data?.find((r) => r.id === header.room)?.name ?? COMMON_TEXT.roomFallback(header.room) : null;
-  const locationLabel = header.type === "OFFICIAL" ? REQUISITIONS_TEXT.officialTask : header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.otherActivityLocation : REQUISITIONS_TEXT.roomToUse;
-  const locationValue =
-    header.type === "OFFICIAL" ? header.officialTask : header.room === OTHER_LOCATION ? header.otherLocation : roomName;
+  const locationLabel = header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.otherActivityLocation : REQUISITIONS_TEXT.roomToUse;
+  const locationValue = header.room === OTHER_LOCATION ? header.otherLocation : roomName;
 
   const blockedByConflict = lines.some((l) => conflicts[l.materialId] !== undefined && l.qty > conflicts[l.materialId]);
 
@@ -137,7 +136,7 @@ export function ReviewScreen() {
             className="grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:wrap-break-word"
             items={[
               { label: COMMON_TEXT.requisitionType, value: header.type ? requisitionTypeLabel(header.type) : COMMON_TEXT.unavailable, testId: "review-type" },
-              { label: locationLabel, value: locationValue || "-", testId: "review-location" },
+              ...(header.type === "ROOM_ACTIVITY" ? [{ label: locationLabel, value: locationValue || "-", testId: "review-location" }] : []),
             ]}
           />
         </CardSection>

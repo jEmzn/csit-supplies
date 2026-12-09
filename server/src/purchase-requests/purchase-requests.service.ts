@@ -72,6 +72,13 @@ export type PurchaseRequestDetailDto = PurchaseRequestDto & { completionShortage
 const SHORTAGE_MESSAGE =
   'ยอดที่เบิกได้ของวัสดุบางรายการยังไม่พอกับจำนวนที่ขอ กรุณาบันทึกรับเข้าวัสดุก่อนกดดำเนินการเสร็จสิ้น';
 
+const COVERED_BY_STOCK_SUMMARY =
+  'วัสดุบางรายการยังมียอดที่เบิกได้พอกับจำนวนที่ขอ กรุณาส่งใบเบิกแทนการขอจัดซื้อเพิ่ม';
+
+function coveredByStockMessage(available: number, unit: string | null): string {
+  return `ยอดที่เบิกได้ยังมี ${available}${unit ? ` ${unit}` : ''} จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้`;
+}
+
 /** Requested quantity per catalogue material: repeated lines are summed (a requisition lists each material once, BR-4). */
 function requestedByMaterial(request: PurchaseRequestRow): Map<number, { name: string; qty: number }> {
   const byMaterial = new Map<number, { name: string; qty: number }>();
@@ -132,6 +139,7 @@ export class PurchaseRequestsService {
           quantity: line.quantity,
         };
       });
+      await this.assertNotCoveredByStock([primary, ...additional], tx);
       const pr = await tx.purchaseRequest.create({
         data: {
           requesterId: user.id,
@@ -154,6 +162,35 @@ export class PurchaseRequestsService {
       return pr;
     });
     return toPurchaseRequestDto(created);
+  }
+
+  /**
+   * BR-15: a catalogue material may only be requested when its total requested quantity
+   * (repeated lines summed) is more than `available`; otherwise it can be requisitioned now.
+   */
+  private async assertNotCoveredByStock(
+    lines: { materialId: number | null; unit: string | null; quantity: number }[],
+    db: Db,
+  ): Promise<void> {
+    const totals = new Map<number, number>();
+    for (const line of lines) {
+      if (line.materialId == null) continue;
+      totals.set(line.materialId, (totals.get(line.materialId) ?? 0) + line.quantity);
+    }
+    if (totals.size === 0) return;
+    const stock = await this.stock.getStockSummary([...totals.keys()], db);
+    const details = lines.flatMap((line, index) => {
+      if (line.materialId == null) return [];
+      const available = Math.max(0, stock.get(line.materialId)!.available);
+      if (totals.get(line.materialId)! > available) return [];
+      return [
+        {
+          field: index === 0 ? 'quantity' : `additionalItems[${index - 1}].quantity`,
+          message: coveredByStockMessage(available, line.unit),
+        },
+      ];
+    });
+    if (details.length > 0) throw AppException.validation(details, COVERED_BY_STOCK_SUMMARY);
   }
 
   /** GET /purchase-requests/mine — newest first. */

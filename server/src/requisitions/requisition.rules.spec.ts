@@ -12,9 +12,7 @@ const fieldOf = (fn: () => unknown) => {
 
 describe('BR-3 resolveLocation', () => {
   it('ROOM_ACTIVITY with a room keeps roomId and nulls the rest', () => {
-    expect(
-      resolveLocation({ type: 'ROOM_ACTIVITY', roomId: 1, otherLocation: null, officialTask: 'x' }),
-    ).toEqual({
+    expect(resolveLocation({ type: 'ROOM_ACTIVITY', roomId: 1, otherLocation: null })).toEqual({
       roomId: 1,
       otherLocation: null,
       officialTask: null,
@@ -27,7 +25,6 @@ describe('BR-3 resolveLocation', () => {
         type: 'ROOM_ACTIVITY',
         roomId: 2,
         otherLocation: 'ลาน',
-        officialTask: null,
       }).roomId,
     ).toBe(2);
   });
@@ -38,7 +35,6 @@ describe('BR-3 resolveLocation', () => {
         type: 'ROOM_ACTIVITY',
         roomId: null,
         otherLocation: 'ลานกิจกรรม',
-        officialTask: null,
       }),
     ).toEqual({ roomId: null, otherLocation: 'ลานกิจกรรม', officialTask: null });
   });
@@ -50,45 +46,25 @@ describe('BR-3 resolveLocation', () => {
           type: 'ROOM_ACTIVITY',
           roomId: null,
           otherLocation: null,
-          officialTask: null,
         }),
       ),
     ).toEqual({ field: 'otherLocation', message: 'กรุณาเลือกห้องหรือระบุสถานที่จัดกิจกรรม' });
   });
 
-  it('OFFICIAL requires officialTask and ignores room fields', () => {
-    expect(
-      resolveLocation({
-        type: 'OFFICIAL',
-        roomId: 3,
-        otherLocation: 'x',
-        officialTask: 'งานประชุม',
-      }),
-    ).toEqual({
+  it('OFFICIAL needs no location and ignores room fields', () => {
+    expect(resolveLocation({ type: 'OFFICIAL', roomId: 3, otherLocation: 'x' })).toEqual({
       roomId: null,
       otherLocation: null,
-      officialTask: 'งานประชุม',
+      officialTask: null,
     });
-    expect(
-      fieldOf(() =>
-        resolveLocation({
-          type: 'OFFICIAL',
-          roomId: null,
-          otherLocation: null,
-          officialTask: null,
-        }),
-      )?.field,
-    ).toBe('officialTask');
   });
 });
 
 describe('displayLocation', () => {
-  it('room name ?? otherLocation ?? officialTask', () => {
-    expect(
-      displayLocation({ room: { name: 'SC2-201' }, otherLocation: null, officialTask: null }),
-    ).toBe('SC2-201');
-    expect(displayLocation({ room: null, otherLocation: 'ลาน', officialTask: null })).toBe('ลาน');
-    expect(displayLocation({ room: null, otherLocation: null, officialTask: 'งาน' })).toBe('งาน');
+  it('room name ?? otherLocation, empty when neither (OFFICIAL)', () => {
+    expect(displayLocation({ room: { name: 'SC2-201' }, otherLocation: null })).toBe('SC2-201');
+    expect(displayLocation({ room: null, otherLocation: 'ลาน' })).toBe('ลาน');
+    expect(displayLocation({ room: null, otherLocation: null })).toBe('');
   });
 });
 

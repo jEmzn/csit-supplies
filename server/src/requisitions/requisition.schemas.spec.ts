@@ -13,7 +13,6 @@ describe('createRequisitionSchema (stage-1 validation)', () => {
     const r = createRequisitionSchema.parse({ ...valid, purpose: '  ', otherLocation: '' });
     expect(r.purpose).toBeNull();
     expect(r.otherLocation).toBeNull();
-    expect(r.officialTask).toBeNull();
   });
 
   it.each([0, -1, 1.5, '2', null])('BR-2: requestedQty %p is rejected', (qty) => {

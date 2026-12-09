@@ -30,6 +30,29 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByTestId('purchase-row').first()).toHaveAttribute('data-status', 'PENDING');
   });
 
+  test('F2 (BR-15): cannot request a material whose available stock already covers the quantity', async ({ page }) => {
+    await login(page, USERS.requester2);
+    await chooseRoom(page);
+    await page.getByTestId('open-purchase-request').click();
+    await page.getByTestId('material-autocomplete').fill('PP-002');
+    const option = page.getByTestId('autocomplete-option').filter({ hasText: 'กระดาษ A3' });
+    await expect(option).toContainText('ยอดที่เบิกได้ตอนนี้ 5 รีม');
+    await option.click();
+    await expect(page.getByTestId('selected-material-available')).toHaveText('ยอดที่เบิกได้ตอนนี้ 5 รีม');
+    await expect(page.getByTestId('purchase-form')).toContainText('ต้องขอจัดซื้อมากกว่า 5 รีม');
+    await page.getByTestId('pr-quantity').fill('3');
+    await pickCalendarDate(page, 'pr-needed-date', futureDate());
+    await page.getByTestId('pr-reason').fill('สำรองไว้ใช้');
+    await page.getByTestId('pr-submit').click();
+    await expect(page.getByTestId('pr-form-error')).toContainText('ขอจัดซื้อเพิ่มไม่ได้');
+    await expect(page.getByTestId('error-pr-quantity')).toHaveText('ยอดที่เบิกได้ยังมี 5 รีม จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้');
+    await expect(page.getByTestId('pr-quantity')).toBeFocused();
+    await expect(page.getByTestId('pr-summary')).toHaveCount(0);
+    await page.getByTestId('pr-quantity').fill('8');
+    await page.getByTestId('pr-submit').click();
+    await expect(page.getByTestId('pr-summary')).toContainText('8 รีม');
+  });
+
   test('F2: requester can also request a material that is not in the system', async ({ page }) => {
     await login(page, USERS.requester2);
     await chooseRoom(page);
@@ -72,7 +95,8 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await page.goto(detailUrl);
     await expect(page.getByTestId('completion-shortages')).toHaveCount(0);
     await page.getByTestId('mark-done').click();
-    await expect(page.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ/)).toBeVisible();
+    await expect(page.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ$/)).toBeVisible();
+    await expect(page.getByTestId('confirm-modal-confirm')).toHaveText('ยืนยัน');
     await confirmModal(page);
     await expect(page.getByTestId('mark-done')).toHaveCount(0);
     const link = page.getByTestId('pr-requisition-link');

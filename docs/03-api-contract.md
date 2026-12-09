@@ -95,21 +95,21 @@ GET /materials?q=ปากกา&categoryId=1&sort=frequency&page=1&pageSize=20
 Request (3 แบบ):
 ```jsonc
 // ใช้ในห้อง: เลือกห้องจากรายการ
-{ "type": "ROOM_ACTIVITY", "roomId": 1, "otherLocation": null, "officialTask": null,
+{ "type": "ROOM_ACTIVITY", "roomId": 1, "otherLocation": null,
   "purpose": "ใช้ในวิชา Software Engineering",
   "items": [ { "materialId": 1, "requestedQty": 2 }, { "materialId": 4, "requestedQty": 1 } ] }
 
 // ใช้ในกิจกรรม: สถานที่อื่น
 { "type": "ROOM_ACTIVITY", "roomId": null, "otherLocation": "ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์)",
-  "officialTask": null, "purpose": null, "items": [ { "materialId": 14, "requestedQty": 5 } ] }
+  "purpose": null, "items": [ { "materialId": 14, "requestedQty": 5 } ] }
 
 // ใช้ในราชการ
-{ "type": "OFFICIAL", "roomId": null, "otherLocation": null, "officialTask": "งานประชุมกรรมการภาควิชา",
+{ "type": "OFFICIAL", "roomId": null, "otherLocation": null,
   "purpose": null, "items": [ { "materialId": 5, "requestedQty": 10 } ] }
 ```
 BE validate ตามลำดับ (ข้อไหนไม่ผ่านให้หยุดแล้วตอบทันที):
 1. รูปแบบข้อมูล: `type` อยู่ใน enum, `items` ≥ 1, `requestedQty` เป็นจำนวนเต็ม ≥ 1, `materialId` ไม่ซ้ำและมีอยู่จริง, `roomId` (ถ้ามี) มีอยู่จริง → ไม่ผ่านตอบ 400
-2. BR-3: `ROOM_ACTIVITY` ต้องมี `roomId` หรือ `otherLocation` (ไม่ว่าง) · `OFFICIAL` ต้องมี `officialTask` (ไม่ว่าง) → ไม่ผ่านตอบ 400 · field ที่ไม่เกี่ยวกับ type ให้บันทึกเป็น null
+2. BR-3: `ROOM_ACTIVITY` ต้องมี `roomId` หรือ `otherLocation` (ไม่ว่าง) · `OFFICIAL` ไม่ต้องระบุอะไรเพิ่ม → ไม่ผ่านตอบ 400 · field ที่ไม่เกี่ยวกับ type ให้บันทึกเป็น null
 3. ใน DB transaction: คำนวณ `available` ของแต่ละรายการ ถ้ามีรายการที่ `requestedQty > available` ตอบ 409 พร้อม **ทุกรายการ** ที่ไม่พอ
 4. ออกเลข `REQ-YYYYMM-NNNN` → บันทึก (status `PENDING`) → สร้าง Notification ให้ OFFICER ทุกคน → commit
 
@@ -175,6 +175,7 @@ BE:
 ```
 - ต้องมี `materialId` **หรือ** `materialName` (ถ้ามาทั้งคู่ให้ยึด `materialId`) · `neededDate` ต้องไม่เป็นวันในอดีต (เทียบตามเวลาไทย)
 - ถ้าส่ง `materialId` BE เติม `materialName` และ `unit` จากข้อมูลวัสดุ
+- วัสดุที่มีในระบบต้องขอจำนวนมากกว่า `available` (รวมจำนวนของวัสดุเดียวกันทุกรายการ) ถ้าไม่เกินตอบ 400 `VALIDATION_ERROR` ที่ `quantity` / `additionalItems[i].quantity` (BR-15)
 - Response 201: `PurchaseRequest` (`status: "PENDING"`)
 
 ### `PATCH /purchase-requests/{id}/status`

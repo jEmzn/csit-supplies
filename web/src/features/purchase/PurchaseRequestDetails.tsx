@@ -57,7 +57,9 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
             { label: PURCHASE_TEXT.reason, value: request.reason },
             {
               label: PURCHASE_TEXT.usageSection,
-              value: request.requisitionType ? `${requisitionTypeLabel(request.requisitionType)} · ${request.location}` : null,
+              value: request.requisitionType
+                ? [requisitionTypeLabel(request.requisitionType), request.location].filter(Boolean).join(" · ")
+                : null,
               testId: "pr-usage",
             },
             { label: PURCHASE_TEXT.autoRequisition, value: autoRequisition(request, officer), testId: "pr-auto-requisition" },

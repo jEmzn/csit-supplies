@@ -84,7 +84,6 @@ describe('Notifications (e2e) — all 7 types', () => {
       .as('requester2')
       .post('/requisitions', {
         type: 'OFFICIAL',
-        officialTask: 'งานทดสอบ',
         items: [{ materialId: 9, requestedQty: 1 }],
       })
       .expect(201);
@@ -131,7 +130,6 @@ describe('Notifications (e2e) — all 7 types', () => {
         reason: 'ใช้สอน',
         neededDate: '2099-01-05',
         requisitionType: 'OFFICIAL',
-        officialTask: 'สอนวิชาปฏิบัติการ',
       })
       .expect(201);
     expect(await latest('officer')).toMatchObject({

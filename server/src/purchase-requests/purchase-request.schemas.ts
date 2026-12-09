@@ -43,7 +43,6 @@ export const createPurchaseRequestSchema = purchaseItemSchema
     }),
     roomId: idInt().nullable().optional(),
     otherLocation: optionalText(200),
-    officialTask: optionalText(200),
   })
   .superRefine((v, ctx) => {
     if (isValidDateOnly(v.neededDate) && v.neededDate < bangkokDateString(new Date())) {

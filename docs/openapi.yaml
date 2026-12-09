@@ -170,7 +170,6 @@ paths:
                   type: ROOM_ACTIVITY
                   roomId: 1
                   otherLocation: null
-                  officialTask: null
                   purpose: ใช้ในวิชา Software Engineering
                   items:
                     - { materialId: 1, requestedQty: 2 }
@@ -181,7 +180,6 @@ paths:
                   type: ROOM_ACTIVITY
                   roomId: null
                   otherLocation: ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์)
-                  officialTask: null
                   purpose: null
                   items:
                     - { materialId: 14, requestedQty: 5 }
@@ -191,7 +189,6 @@ paths:
                   type: OFFICIAL
                   roomId: null
                   otherLocation: null
-                  officialTask: งานประชุมกรรมการภาควิชา
                   purpose: null
                   items:
                     - { materialId: 5, requestedQty: 10 }
@@ -394,6 +391,7 @@ paths:
         Role: REQUESTER
         ส่ง `materialId` (วัสดุที่มีในระบบ) หรือ `materialName` (วัสดุที่ไม่มีในระบบ) อย่างใดอย่างหนึ่ง
         ถ้าส่ง materialId, BE เติม materialName และ unit จากข้อมูลวัสดุเอง
+        วัสดุที่มีในระบบต้องขอจำนวนมากกว่า available (รวมจำนวนของวัสดุเดียวกัน) ถ้าไม่เกินตอบ 400 VALIDATION_ERROR ที่ quantity ของรายการนั้น (BR-15)
         ส่ง additionalItems เพื่อเพิ่มวัสดุในคำขอเดียวกัน โดยทุกวัสดุใช้ reason และ neededDate ร่วมกัน
         BE สร้าง Notification `NEW_PURCHASE_REQUEST` ให้ OFFICER ทุกคน
       requestBody:
@@ -969,7 +967,7 @@ components:
       required: [type, items]
       description: |
         type = ROOM_ACTIVITY → ต้องมี roomId (เลือกห้อง) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
-        type = OFFICIAL → ต้องมี officialTask
+        type = OFFICIAL → ไม่ต้องระบุสถานที่หรืองานราชการ
         field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
       properties:
         type:
@@ -983,11 +981,6 @@ components:
           nullable: true
           maxLength: 200
           description: สถานที่อื่น (กรณีจัดกิจกรรมนอกห้องที่มีในรายการ)
-        officialTask:
-          type: string
-          nullable: true
-          maxLength: 200
-          description: งานราชการที่จะใช้
         purpose:
           type: string
           nullable: true
@@ -1042,10 +1035,10 @@ components:
             - $ref: '#/components/schemas/Room'
           nullable: true
         otherLocation: { type: string, nullable: true }
-        officialTask: { type: string, nullable: true }
+        officialTask: { type: string, nullable: true, description: 'ข้อมูลเดิม ระบบไม่ถามแล้ว ค่าใหม่เป็น null เสมอ' }
         location:
           type: string
-          description: 'ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อห้อง / สถานที่อื่น / งานราชการ ตามประเภท'
+          description: 'ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อห้อง / สถานที่อื่น (OFFICIAL เป็นค่าว่าง)'
         purpose: { type: string, nullable: true }
         status:
           $ref: '#/components/schemas/RequisitionStatus'
@@ -1190,7 +1183,6 @@ components:
               $ref: '#/components/schemas/RequisitionType'
             roomId: { type: integer, nullable: true, description: ห้องที่เลือกจาก GET /rooms (ROOM_ACTIVITY) }
             otherLocation: { type: string, nullable: true, maxLength: 200, description: สถานที่อื่น (ROOM_ACTIVITY) }
-            officialTask: { type: string, nullable: true, maxLength: 200, description: งานราชการที่จะใช้ (OFFICIAL) }
             reason: { type: string, maxLength: 500 }
             neededDate: { type: string, format: date, description: 'วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต' }
             additionalItems:
@@ -1237,7 +1229,7 @@ components:
             - $ref: '#/components/schemas/Room'
           nullable: true
         otherLocation: { type: string, nullable: true }
-        officialTask: { type: string, nullable: true }
+        officialTask: { type: string, nullable: true, description: 'ข้อมูลเดิม ระบบไม่ถามแล้ว ค่าใหม่เป็น null เสมอ' }
         location:
           type: string
           nullable: true

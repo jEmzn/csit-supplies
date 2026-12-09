@@ -8,5 +8,7 @@ export const VALIDATION_TEXT = {
   receivedDateRequired: "กรุณาระบุวันที่รับเข้า",
   receivedDateInFuture: "วันที่รับเข้าต้องไม่เป็นวันในอนาคต",
   nonNegativeQuantityRequired: "กรอกจำนวนเต็มตั้งแต่ 0",
+  purchaseCoveredByStock: (available: number, unit: string) =>
+    `ยอดที่เบิกได้ยังมี ${available}${unit ? ` ${unit}` : ""} จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้`,
   issuedQuantityTooHigh: (requestedQty: number) => `ไม่เกินจำนวนที่ขอเบิก (${requestedQty})`,
 } as const;

@@ -230,7 +230,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
           )}
         </CardSection>
 
-        <CartPanel lines={draft.lines} onRemove={draft.remove} onContinue={goReview} formError={cartError} />
+        <CartPanel lines={draft.lines} header={draft.header} onRemove={draft.remove} onContinue={goReview} formError={cartError} />
       </div>
     </div>
   );

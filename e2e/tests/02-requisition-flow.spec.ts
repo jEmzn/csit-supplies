@@ -108,10 +108,12 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
   test('F4: partial issue returns the difference to available', async ({ page, browser }) => {
     await login(page, USERS.requester1);
     await page.getByRole('radio', { name: 'เพื่อใช้ในงานราชการ' }).check();
-    await page.getByTestId('official-task').fill('ประชุมกรรมการภาควิชา');
+    await expect(page.getByTestId('official-task')).toHaveCount(0);
+    await expect(page.getByTestId('cart-type')).toContainText('เพื่อใช้ในงานราชการ');
     await addToCart(page, 'ST-002', 'ปากกาไวท์บอร์ด สีแดง', 4);
     const number = await reviewAndSubmit(page);
-    await expect(page.getByTestId('review-location').or(page.locator('body'))).toContainText('ประชุมกรรมการภาควิชา');
+    await expect(page.getByTestId('req-type')).toContainText('เพื่อใช้ในงานราชการ');
+    await expect(page.getByTestId('req-location')).toHaveCount(0);
 
     const o = await loginInNewContext(browser, USERS.officer);
     await o.page.goto('/officer/requisitions');

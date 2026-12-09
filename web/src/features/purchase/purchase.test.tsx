@@ -17,12 +17,11 @@ const paper = material({ id: 3, code: "PP-001", name: "กระดาษ A4 80 
 const pen = material({ id: 1 });
 const catalogue = { items: [pen, paper], total: 2, page: 1, pageSize: 100 };
 
-/** Fill "where will it be used" with an official task (no rooms request needed). */
-async function fillUsage(task = "พิมพ์ข้อสอบ") {
+/** Choose the official type: it needs no room, place or task (no rooms request needed). */
+async function fillUsage() {
   await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
-  await userEvent.type(screen.getByTestId("pr-official-task"), task);
 }
-const OFFICIAL_USAGE = { requisitionType: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "พิมพ์ข้อสอบ" };
+const OFFICIAL_USAGE = { requisitionType: "OFFICIAL", roomId: null, otherLocation: null };
 
 function addDays(days: number) {
   const d = new Date(`${todayBangkok()}T00:00:00Z`);
@@ -35,6 +34,8 @@ describe("PurchaseRequestDialog (S-05)", () => {
     mockFetch({ "GET /materials": { body: catalogue } });
     renderWithProviders(<PurchaseRequestDialog initialMaterialId={3} onClose={() => {}} />, { user: requester });
     expect(await screen.findByTestId("selected-material-name")).toHaveTextContent("กระดาษ A4 80 แกรม");
+    expect(screen.getByTestId("selected-material")).toHaveTextContent("PP-001 · หน่วยนับ รีม");
+    expect(screen.getByTestId("selected-material-available")).toHaveTextContent("ยอดที่เบิกได้ตอนนี้ 0 รีม");
     expect(screen.getByTestId("mode-existing")).toBeChecked();
     expect(screen.getByLabelText(/จำนวน \(รีม\)/)).toBeInTheDocument();
   });
@@ -75,9 +76,9 @@ describe("PurchaseRequestDialog (S-05)", () => {
     const date = addDays(10);
     await pickDate("pr-needed-date", date);
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
-    await userEvent.click(screen.getByTestId("pr-submit"));
-    expect(screen.getByTestId("error-pr-official-task")).toBeInTheDocument();
-    await userEvent.type(screen.getByTestId("pr-official-task"), "พิมพ์ข้อสอบ");
+    // the official type asks for nothing else
+    expect(screen.queryByTestId("pr-official-task")).toBeNull();
+    expect(screen.queryByTestId("pr-room-select")).toBeNull();
     await userEvent.click(screen.getByTestId("pr-submit"));
 
     const summary = await screen.findByTestId("pr-summary");
@@ -85,13 +86,38 @@ describe("PurchaseRequestDialog (S-05)", () => {
     expect(summary).toHaveTextContent("20 รีม");
     expect(summary).toHaveTextContent("กระดาษหมด");
     expect(summary).toHaveTextContent(" 25"); // B.E. year shown (25xx)
-    expect(screen.getByTestId("pr-summary-usage")).toHaveTextContent("เพื่อใช้ในงานราชการ · พิมพ์ข้อสอบ");
+    expect(screen.getByTestId("pr-summary-usage")).toHaveTextContent(/^เพื่อใช้ในงานราชการ$/);
     expect(screen.queryByTestId("pr-outside-catalogue-note")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ materialId: 3, quantity: 20, reason: "กระดาษหมด", neededDate: date, ...OFFICIAL_USAGE });
+  });
+
+  it("BR-15: blocks a quantity not more than the available stock, without calling the API", async () => {
+    const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
+    const stocked = material({ id: 1, unit: "ด้าม", available: 10 });
+    renderWithProviders(<PurchaseRequestDialog initialMaterial={stocked} onClose={() => {}} />, { user: requester });
+    await screen.findByTestId("selected-material-name");
+    expect(screen.getByTestId("selected-material-available")).toHaveTextContent("ยอดที่เบิกได้ตอนนี้ 10 ด้าม");
+    expect(screen.getByText(/ต้องขอจัดซื้อมากกว่า 10 ด้าม/)).toBeInTheDocument();
+    await userEvent.clear(screen.getByTestId("pr-quantity"));
+    await userEvent.type(screen.getByTestId("pr-quantity"), "5");
+    await userEvent.type(screen.getByTestId("pr-reason"), "สำรอง");
+    await pickDate("pr-needed-date", addDays(5));
+    await fillUsage();
+    await userEvent.click(screen.getByTestId("pr-submit"));
+    expect(screen.getByTestId("error-pr-quantity")).toHaveTextContent("ยอดที่เบิกได้ยังมี 10 ด้าม จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้");
+    expect(screen.queryByTestId("pr-summary")).toBeNull();
+    expect(screen.getByTestId("pr-form-error")).toHaveTextContent("ขอจัดซื้อเพิ่มไม่ได้ เพราะวัสดุบางรายการยังมียอดที่เบิกได้พอ");
+    await waitFor(() => expect(screen.getByTestId("pr-quantity")).toHaveFocus());
+
+    await userEvent.clear(screen.getByTestId("pr-quantity"));
+    await userEvent.type(screen.getByTestId("pr-quantity"), "11");
+    await userEvent.click(screen.getByTestId("pr-submit"));
+    expect(await screen.findByTestId("pr-summary")).toHaveTextContent("11 ด้าม");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
   it("not-in-system material: needs a name (BR-10) and sends materialName/spec/unit", async () => {
@@ -132,8 +158,8 @@ describe("PurchaseRequestDialog (S-05)", () => {
   it("sends multiple materials together using one reason and needed date", async () => {
     const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
     renderWithProviders(<PurchaseRequestDialog initialMaterial={paper} onClose={() => {}} />, { user: requester });
-    await userEvent.click(screen.getByRole("button", { name: "เพิ่มวัสดุในคำขอจัดซื้อเพิ่ม" }));
-    await userEvent.click(screen.getByTestId("mode-new-1"));
+    // the first line already names a material, so an empty second line is waiting
+    await userEvent.click(await screen.findByTestId("mode-new-1"));
     await userEvent.type(screen.getByTestId("pr-material-name-1"), "กล่องเก็บเอกสาร");
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
     const date = addDays(7);
@@ -152,13 +178,47 @@ describe("PurchaseRequestDialog (S-05)", () => {
     }));
   });
 
+  it("adds the next material line by itself once the last line names a material; empty lines are not sent", async () => {
+    const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
+    renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
+    expect(screen.queryByRole("button", { name: /เพิ่มวัสดุ/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "วัสดุรายการที่ 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "วัสดุรายการที่ 2" })).toBeNull();
+    expect(screen.getByTestId("pr-usage").querySelector(":scope > legend")).toHaveTextContent(/^ประเภทการเบิก \*$/);
+
+    await userEvent.click(screen.getByTestId("mode-new"));
+    await userEvent.type(screen.getByTestId("pr-material-name"), "กล่อง");
+    expect(await screen.findByRole("heading", { name: "วัสดุรายการที่ 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "วัสดุรายการที่ 3" })).toBeNull();
+    // the waiting empty line has no remove button; clearing the name removes the extra empty line again
+    expect(screen.getAllByRole("button", { name: "ลบวัสดุออกจากคำขอจัดซื้อเพิ่ม" })).toHaveLength(1);
+    await userEvent.clear(screen.getByTestId("pr-material-name"));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "วัสดุรายการที่ 2" })).toBeNull());
+    await userEvent.type(screen.getByTestId("pr-material-name"), "กล่องเก็บเอกสาร");
+    await screen.findByRole("heading", { name: "วัสดุรายการที่ 2" });
+
+    await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
+    const date = addDays(7);
+    await pickDate("pr-needed-date", date);
+    await fillUsage();
+    await userEvent.click(screen.getByTestId("pr-submit"));
+    expect(screen.getByTestId("pr-summary").querySelectorAll("li")).toHaveLength(1);
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+      materialName: "กล่องเก็บเอกสาร", spec: null, unit: null, quantity: 1,
+      reason: "ใช้จัดเอกสาร",
+      neededDate: date,
+      ...OFFICIAL_USAGE,
+    }));
+  });
+
   it("400 from the server maps details back to fields", async () => {
     mockFetch({
       "POST /purchase-requests": {
         status: 400,
         body: { error: { code: "VALIDATION_ERROR", message: "ข้อมูลไม่ถูกต้อง", details: [
           { field: "reason", message: "กรุณาระบุเหตุผล (เซิร์ฟเวอร์)" },
-          { field: "officialTask", message: "กรุณาระบุงานราชการ (เซิร์ฟเวอร์)" },
+          { field: "requisitionType", message: "กรุณาเลือกประเภทการเบิก (เซิร์ฟเวอร์)" },
         ] } },
       },
     });
@@ -171,7 +231,7 @@ describe("PurchaseRequestDialog (S-05)", () => {
     await userEvent.click(screen.getByTestId("pr-submit"));
     await userEvent.click(await screen.findByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("error-pr-reason")).toHaveTextContent("เซิร์ฟเวอร์");
-    expect(screen.getByTestId("error-pr-official-task")).toHaveTextContent("เซิร์ฟเวอร์");
+    expect(screen.getByTestId("pr-error-requisition-type")).toHaveTextContent("เซิร์ฟเวอร์");
     expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
   });
 });
@@ -306,7 +366,9 @@ describe("Officer purchase requests (S-08)", () => {
     expect(screen.getByTestId("timeline-IN_PROGRESS")).toHaveAttribute("aria-current", "step");
     expect(screen.getByTestId("timeline-IN_PROGRESS")).toHaveTextContent("คุณมานี มีของ");
     await userEvent.click(finish);
-    expect(screen.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ/)).toBeInTheDocument();
+    expect(screen.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ$/)).toBeInTheDocument();
+    expect(screen.queryByText(/จองยอด/)).toBeNull();
+    expect(screen.getByTestId("confirm-modal-confirm")).toHaveTextContent(/^ยืนยัน$/);
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(screen.queryByTestId("mark-done")).toBeNull());
     expect(await screen.findByText(/สร้างใบเบิกวัสดุ REQ-202612-0009 ให้ผู้เบิกเรียบร้อย/)).toBeInTheDocument();

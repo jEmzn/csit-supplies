@@ -86,7 +86,7 @@ erDiagram
 | type | enum `ROOM_ACTIVITY` \| `OFFICIAL` | |
 | roomId | int? FK → Room | ใช้เมื่อ `ROOM_ACTIVITY` + เลือกห้อง |
 | otherLocation | string? | ใช้เมื่อ `ROOM_ACTIVITY` + สถานที่อื่น |
-| officialTask | string? | ใช้เมื่อ `OFFICIAL` |
+| officialTask | string? | ข้อมูลเดิม ระบบไม่ถามแล้ว (ค่าใหม่เป็น null) |
 | purpose | string? | |
 | status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `CANCELLED` | default `PENDING` |
 | requestedAt | datetime | default now |
@@ -96,7 +96,7 @@ erDiagram
 | preparedById | int? FK → User | |
 | cancelledAt | datetime? | |
 
-`location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `officialTask`
+`location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `""` (OFFICIAL)
 
 ### RequisitionItem
 | Field | Type | หมายเหตุ |

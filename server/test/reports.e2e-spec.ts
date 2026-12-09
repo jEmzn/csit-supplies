@@ -83,7 +83,7 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
         requisitionId: 3,
         number: 'REQ-202611-0001',
         requester: { id: 1, name: 'อ.สมชาย ใจดี' },
-        location: 'งานรับสมัครนิสิตใหม่',
+        location: '',
         issuedAt: '2026-11-04T11:00:00+07:00',
         items: [{ materialName: 'แฟลชไดรฟ์', unit: 'อัน', issuedQty: 2 }],
       },
@@ -160,7 +160,6 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
       .as('requester1')
       .post('/requisitions', {
         type: 'OFFICIAL',
-        officialTask: 'x',
         items: [{ materialId: 2, requestedQty: 1 }],
       })
       .expect(201);

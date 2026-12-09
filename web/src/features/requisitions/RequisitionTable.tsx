@@ -53,7 +53,7 @@ export function RequisitionTable({ items, basePath, showRequester }: Props) {
               </td>
               <td data-label={REQUISITIONS_TEXT.requestedOn}>{formatThaiDate(r.requestedAt)}</td>
               {showRequester && <td data-label={COMMON_TEXT.requester}>{r.requester.name}</td>}
-              <td data-label={COMMON_TEXT.location}>{r.location}</td>
+              <td data-label={COMMON_TEXT.location}>{r.location || COMMON_TEXT.unavailable}</td>
               <td className="num" data-label={REQUISITIONS_TEXT.itemCount}>
                 {r.itemCount}
               </td>

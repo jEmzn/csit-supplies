@@ -1240,7 +1240,7 @@ export interface components {
         };
         /**
          * @description type = ROOM_ACTIVITY → ต้องมี roomId (เลือกห้อง) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
-         *     type = OFFICIAL → ต้องมี officialTask
+         *     type = OFFICIAL → ไม่ต้องระบุสถานที่หรืองานราชการ
          *     field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
          */
         CreateRequisitionRequest: {
@@ -1249,8 +1249,6 @@ export interface components {
             roomId?: number | null;
             /** @description สถานที่อื่น (กรณีจัดกิจกรรมนอกห้องที่มีในรายการ) */
             otherLocation?: string | null;
-            /** @description งานราชการที่จะใช้ */
-            officialTask?: string | null;
             purpose?: string | null;
             /** @description materialId ห้ามซ้ำกัน */
             items: {
@@ -1333,8 +1331,9 @@ export interface components {
             type: components["schemas"]["RequisitionType"];
             room?: components["schemas"]["Room"] | null;
             otherLocation?: string | null;
+            /** @description ข้อมูลเดิม ระบบไม่ถามแล้ว ค่าใหม่เป็น null เสมอ */
             officialTask?: string | null;
-            /** @description ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อห้อง / สถานที่อื่น / งานราชการ ตามประเภท */
+            /** @description ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อห้อง / สถานที่อื่น (OFFICIAL เป็นค่าว่าง) */
             location: string;
             purpose?: string | null;
             status: components["schemas"]["RequisitionStatus"];
@@ -1431,8 +1430,6 @@ export interface components {
             roomId?: number | null;
             /** @description สถานที่อื่น (ROOM_ACTIVITY) */
             otherLocation?: string | null;
-            /** @description งานราชการที่จะใช้ (OFFICIAL) */
-            officialTask?: string | null;
             reason: string;
             /**
              * Format: date
@@ -1486,6 +1483,7 @@ export interface components {
             requisitionType?: components["schemas"]["RequisitionType"] | null;
             room?: components["schemas"]["Room"] | null;
             otherLocation?: string | null;
+            /** @description ข้อมูลเดิม ระบบไม่ถามแล้ว ค่าใหม่เป็น null เสมอ */
             officialTask?: string | null;
             /** @description ข้อความสำหรับแสดงผล (เหมือนใน Requisition) null เมื่อไม่มี requisitionType */
             location?: string | null;

@@ -49,7 +49,10 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
               {selected.name}
             </span>
             <span className="block text-sm text-muted">
-              {PURCHASE_TEXT.selectedMaterialSummary(selected.code, selected.unit, selected.available)}
+              {PURCHASE_TEXT.selectedMaterialSummary(selected.code, selected.unit)}
+            </span>
+            <span className="block text-sm font-semibold text-primary-800" data-testid="selected-material-available">
+              {PURCHASE_TEXT.availableNow(Math.max(0, selected.available), selected.unit)}
             </span>
           </span>
           <Button variant="outline" size="sm" onClick={() => onSelect(null)} data-testid="clear-material">
@@ -132,7 +135,7 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
               >
                 <span className="font-semibold">{m.name}</span>
                 <span className="block text-sm text-muted">
-                  {m.code}{COMMON_TEXT.middleDot}{m.unit}
+                  {m.code}{COMMON_TEXT.middleDot}{PURCHASE_TEXT.availableNow(Math.max(0, m.available), m.unit)}
                   {m.available <= 0 ? PURCHASE_TEXT.outOfStockSuffix : ""}
                 </span>
               </li>

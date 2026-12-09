@@ -30,7 +30,6 @@ describe('Requisitions (e2e)', () => {
     type: 'OFFICIAL',
     roomId: null,
     otherLocation: null,
-    officialTask: 'งานประชุมกรรมการภาควิชา',
     purpose: null,
     items: [{ materialId: 5, requestedQty: 10 }],
   };
@@ -96,7 +95,7 @@ describe('Requisitions (e2e)', () => {
       expect(res.body.number.startsWith(currentPrefix())).toBe(true);
     });
 
-    it('official: location = officialTask; unrelated fields stored as null', async () => {
+    it('official: no location is asked for; unrelated fields stored as null', async () => {
       const res = await ctx
         .as('requester2')
         .post('/requisitions', { ...officialBody, roomId: 2, otherLocation: 'ignored' })
@@ -105,8 +104,8 @@ describe('Requisitions (e2e)', () => {
         type: 'OFFICIAL',
         room: null,
         otherLocation: null,
-        officialTask: 'งานประชุมกรรมการภาควิชา',
-        location: 'งานประชุมกรรมการภาควิชา',
+        officialTask: null,
+        location: '',
       });
     });
 
@@ -150,7 +149,6 @@ describe('Requisitions (e2e)', () => {
         { ...activityBody, otherLocation: '   ' },
         'otherLocation',
       ],
-      ['OFFICIAL without officialTask', { ...officialBody, officialTask: null }, 'officialTask'],
       [
         'requestedQty 0',
         { ...roomBody, items: [{ materialId: 1, requestedQty: 0 }] },
@@ -167,7 +165,7 @@ describe('Requisitions (e2e)', () => {
         'items[0].requestedQty',
       ],
       ['empty items', { ...roomBody, items: [] }, 'items'],
-      ['missing items', { type: 'OFFICIAL', officialTask: 'x' }, 'items'],
+      ['missing items', { type: 'OFFICIAL' }, 'items'],
       ['unknown type', { ...roomBody, type: 'PERSONAL' }, 'type'],
       [
         'duplicate material (BR-4)',

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPurchaseBody,
   buildReceiptBody,
+  purchaseStockErrors,
   validateIssuedQty,
   validatePurchaseForm,
   validateReceiptForm,
@@ -44,16 +45,36 @@ describe("purchase request validation", () => {
   });
 
   it("builds the two request body shapes, with where the materials will be used", () => {
-    const room = { type: "ROOM_ACTIVITY", room: 1, otherLocation: "", officialTask: "" } as const;
-    const official = { type: "OFFICIAL", room: null, otherLocation: "", officialTask: " สอบปลายภาค " } as const;
+    const room = { type: "ROOM_ACTIVITY", room: 1, otherLocation: "" } as const;
+    const official = { type: "OFFICIAL", room: null, otherLocation: "" } as const;
     expect(buildPurchaseBody(existing, room)).toEqual({
       materialId: 3, quantity: 20, reason: "กระดาษหมด", neededDate: "2026-12-15",
-      requisitionType: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null,
+      requisitionType: "ROOM_ACTIVITY", roomId: 1, otherLocation: null,
     });
     expect(buildPurchaseBody({ ...brandNew, spec: " " }, official)).toEqual({
       materialName: "ปากกาเลเซอร์พรีเซนต์", spec: null, unit: "อัน", quantity: 2, reason: "ใช้สอน", neededDate: "2027-01-05",
-      requisitionType: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "สอบปลายภาค",
+      requisitionType: "OFFICIAL", roomId: null, otherLocation: null,
     });
+  });
+});
+
+describe("purchase quantity vs available (BR-15)", () => {
+  it("rejects a catalogue material whose total quantity is not more than available", () => {
+    expect(purchaseStockErrors([{ materialId: 1, quantity: "10", available: 10, unit: "ด้าม" }])).toEqual({
+      0: "ยอดที่เบิกได้ยังมี 10 ด้าม จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้",
+    });
+    expect(purchaseStockErrors([{ materialId: 1, quantity: "5", available: 10, unit: "ด้าม" }])[0]).toBeTruthy();
+    expect(purchaseStockErrors([{ materialId: 1, quantity: "11", available: 10, unit: "ด้าม" }])).toEqual({});
+  });
+
+  it("sums repeated lines and skips lines outside the catalogue", () => {
+    const lines = [
+      { materialId: 1, quantity: "4", available: 10, unit: "ด้าม" },
+      { materialId: null, quantity: "1", unit: "อัน" },
+      { materialId: 1, quantity: "6", available: 10, unit: "ด้าม" },
+    ];
+    expect(Object.keys(purchaseStockErrors(lines))).toEqual(["0", "2"]);
+    expect(purchaseStockErrors([lines[0], { ...lines[2], quantity: "7" }])).toEqual({});
   });
 });
 

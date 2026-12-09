@@ -86,7 +86,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
           ...USE,
           materialId: 12,
           materialName: 'อื่น',
-          quantity: 1,
+          quantity: 50,
           reason: 'สำรอง',
           neededDate: daysFromNow(0),
         })
@@ -130,15 +130,44 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
     });
 
+    it('400 when the requested quantity is not more than available (BR-15)', async () => {
+      const { available } = await ctx.stockOf(1);
+      expect(available).toBeGreaterThan(1);
+      const base = { ...USE, reason: 'x', neededDate: daysFromNow(1) };
+      const equal = await ctx
+        .as('requester1')
+        .post('/purchase-requests', { ...base, materialId: 1, quantity: available })
+        .expect(400);
+      expectError(equal.body, 'VALIDATION_ERROR');
+      expect(equal.body.error.details).toEqual([
+        {
+          field: 'quantity',
+          message: `ยอดที่เบิกได้ยังมี ${available} ด้าม จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้`,
+        },
+      ]);
+      // repeated lines of the same material are summed before comparing; free-text lines are skipped
+      const split = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          ...base,
+          materialId: 1,
+          quantity: 1,
+          additionalItems: [
+            { materialName: 'ของใหม่', quantity: 1 },
+            { materialId: 1, quantity: available - 1 },
+          ],
+        })
+        .expect(400);
+      expect(split.body.error.details.map((d: { field: string }) => d.field)).toEqual([
+        'quantity',
+        'additionalItems[1].quantity',
+      ]);
+    });
+
     it.each([
       ['missing requisitionType', { requisitionType: undefined }, 'requisitionType'],
       ['ROOM_ACTIVITY without room or place (BR-3)', { roomId: null }, 'otherLocation'],
       ['unknown room', { roomId: 999 }, 'roomId'],
-      [
-        'OFFICIAL without task (BR-3)',
-        { requisitionType: 'OFFICIAL', roomId: null },
-        'officialTask',
-      ],
     ])('400: %s', async (_name, override, field) => {
       const body = {
         ...USE,
@@ -292,7 +321,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const payload = {
         ...USE,
         materialId: 3,
-        quantity: 2,
+        quantity: 10,
         reason: 'เตรียมกิจกรรม',
         neededDate: daysFromNow(1),
         additionalItems: [{ materialName: 'กล่องเก็บเอกสาร', unit: 'ใบ', quantity: 4 }],
@@ -303,7 +332,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .get(`/purchase-requests/${result.body.id}`)
         .expect(200);
       expect(detail.body.items).toEqual([
-        { materialId: 3, materialName: 'กระดาษ A4 80 แกรม', spec: null, unit: 'รีม', quantity: 2 },
+        { materialId: 3, materialName: 'กระดาษ A4 80 แกรม', spec: null, unit: 'รีม', quantity: 10 },
         { materialId: null, materialName: 'กล่องเก็บเอกสาร', spec: null, unit: 'ใบ', quantity: 4 },
       ]);
       await ctx.as('requester2').get(`/purchase-requests/${result.body.id}`).expect(404);
@@ -326,31 +355,33 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .as('requester2')
         .post('/purchase-requests', {
           requisitionType: 'OFFICIAL',
-          officialTask: 'สอบปลายภาค',
           materialId: 12,
-          quantity: 2,
+          quantity: 20,
           reason: 'สำรองไว้ใช้',
           neededDate: daysFromNow(3),
           additionalItems: [
             { materialName: 'ปากกาเลเซอร์', unit: 'อัน', quantity: 1 },
-            { materialId: 1, quantity: 5 },
-            { materialId: 12, quantity: 3 },
+            { materialId: 1, quantity: 60 },
+            { materialId: 12, quantity: 30 },
           ],
         })
         .expect(201);
       expect(created.body).toMatchObject({
         requisitionType: 'OFFICIAL',
         room: null,
-        officialTask: 'สอบปลายภาค',
-        location: 'สอบปลายภาค',
+        officialTask: null,
+        location: '',
       });
       const uri = `/purchase-requests/${created.body.id}/status`;
       await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' }).expect(200);
       expect((await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' })).status).toBe(409);
-      for (const materialId of [1, 12]) {
+      for (const [materialId, quantity] of [
+        [1, 60],
+        [12, 50],
+      ]) {
         await ctx
           .as('officer')
-          .post('/stock-receipts', { materialId, quantity: 5, receivedAt: daysFromNow(0) })
+          .post('/stock-receipts', { materialId, quantity, receivedAt: daysFromNow(0) })
           .expect(201);
       }
       const done = await ctx.as('officer').patch(uri, { status: 'DONE' }).expect(200);
@@ -362,20 +393,21 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .expect(200);
       expect(requisition.body).toMatchObject({
         type: 'OFFICIAL',
-        officialTask: 'สอบปลายภาค',
+        officialTask: null,
+        location: '',
         purchaseRequestId: created.body.id,
         items: [
-          { materialId: 1, requestedQty: 5 },
-          { materialId: 12, requestedQty: 5 },
+          { materialId: 1, requestedQty: 60 },
+          { materialId: 12, requestedQty: 50 },
         ],
       });
-      // only the officer's receipts (+5 each) add stock; the requisition reserves 5 of each
+      // only the officer's receipts add stock; the requisition reserves the same quantities
       expect(await ctx.stockOf(1)).toEqual({
-        balance: before[1].balance + 5,
+        balance: before[1].balance + 60,
         available: before[1].available,
       });
       expect(await ctx.stockOf(12)).toEqual({
-        balance: before[12].balance + 5,
+        balance: before[12].balance + 50,
         available: before[12].available,
       });
     });
@@ -386,7 +418,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .post('/purchase-requests', {
           ...USE,
           materialId: 2,
-          quantity: 4,
+          quantity: 100,
           reason: 'เดิม',
           neededDate: daysFromNow(1),
         })
@@ -456,7 +488,6 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .as('requester1')
         .post('/requisitions', {
           type: 'OFFICIAL',
-          officialTask: 'พิมพ์ข้อสอบ',
           items: [{ materialId: 3, requestedQty: 20 }],
         })
         .expect(201);

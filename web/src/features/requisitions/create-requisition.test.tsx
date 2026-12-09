@@ -56,11 +56,10 @@ describe("NewRequisitionScreen (S-02)", () => {
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้สอน");
     await pickDate("pr-needed-date", todayBangkok());
     await userEvent.click(within(screen.getByTestId("pr-usage")).getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
-    await userEvent.type(screen.getByTestId("pr-official-task"), "สอนวิชาปฏิบัติการ");
     await userEvent.click(screen.getByTestId("pr-submit"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(screen.queryByTestId("purchase-request-dialog")).not.toBeInTheDocument());
-    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ materialName: "ปากกาเลเซอร์", quantity: 1, requisitionType: "OFFICIAL", officialTask: "สอนวิชาปฏิบัติการ" });
+    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ materialName: "ปากกาเลเซอร์", quantity: 1, requisitionType: "OFFICIAL" });
     expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("1 ด้าม");
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -76,7 +75,7 @@ describe("NewRequisitionScreen (S-02)", () => {
     await waitFor(() => expect(screen.getByTestId("pr-room-select")).toHaveTextContent("SC2-305"));
   });
 
-  it("type selection: room dropdown with 'สถานที่อื่น', free-text appears only for other location; official shows task field", async () => {
+  it("type selection: room dropdown with 'สถานที่อื่น', free-text appears only for other location; official asks for nothing more", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
     expect(await screen.findByTestId("material-list")).toBeInTheDocument();
@@ -96,7 +95,8 @@ describe("NewRequisitionScreen (S-02)", () => {
     expect(screen.getByTestId("other-location")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
     expect(screen.queryByTestId("room-select")).toBeNull();
-    expect(screen.getByTestId("official-task")).toBeInTheDocument();
+    expect(screen.queryByTestId("other-location")).toBeNull();
+    expect(screen.queryByTestId("official-task")).toBeNull();
   });
 
   it("search is debounced and sent with category and sort", async () => {
@@ -214,20 +214,23 @@ describe("NewRequisitionScreen (S-02)", () => {
     expect(router.push).toHaveBeenCalledWith("/requisitions/new/review");
   });
 
-  it("can change the draft type, validates the official task, and retains the cart", async () => {
+  it("can change the draft type, shows it in the cart, and retains the cart", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
+    expect(screen.getByTestId("cart-type-missing")).toHaveTextContent("กรุณาเลือกประเภทการเบิก");
+    expect(screen.getByTestId("cart-type-missing")).toHaveClass("text-danger-600");
     await chooseRoom();
     const cards = await screen.findAllByTestId("material-card");
     await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
+    expect(screen.queryByTestId("cart-type-missing")).toBeNull();
+    expect(screen.getByTestId("cart-type")).toHaveTextContent("เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม");
+    await waitFor(() => expect(screen.getByTestId("cart-location")).toHaveTextContent("SC2-201"));
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
-    await userEvent.click(screen.getByTestId("go-review"));
-    expect(screen.getByTestId("error-official-task")).toBeInTheDocument();
-    await userEvent.type(screen.getByTestId("official-task"), "งานประชุม");
+    expect(screen.getByTestId("cart-type")).toHaveTextContent("เพื่อใช้ในงานราชการ");
+    expect(screen.queryByTestId("cart-location")).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" }));
     expect(screen.getByTestId("room-select")).toHaveTextContent("SC2-201");
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
-    expect(screen.getByTestId("official-task")).toHaveValue("งานประชุม");
     expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("1 ด้าม");
     await userEvent.click(screen.getByTestId("go-review"));
     expect(router.push).toHaveBeenCalledWith("/requisitions/new/review");
@@ -235,9 +238,9 @@ describe("NewRequisitionScreen (S-02)", () => {
 
   it("opens the catalogue with a valid saved draft when returning from review", async () => {
     mockFetch(baseRoutes());
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "จัดประชุม" }, lines: [line(pen, 2)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "" }, lines: [line(pen, 2)] });
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
-    expect(await screen.findByTestId("official-task")).toHaveValue("จัดประชุม");
+    expect(await screen.findByRole("radio", { name: "เพื่อใช้ในงานราชการ" })).toBeChecked();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("2 ด้าม");
   });
@@ -256,7 +259,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("reviews an existing draft, omits legacy purpose and submits the items", async () => {
-    const savedHeader = { type: "ROOM_ACTIVITY" as const, room: 1, otherLocation: "", officialTask: "", purpose: "ใช้สอน" };
+    const savedHeader = { type: "ROOM_ACTIVITY" as const, room: 1, otherLocation: "", purpose: "ใช้สอน" };
     seedDraft({ header: savedHeader, lines: [line(pen, 2), line(brush, 1)] });
     const { calls } = mockFetch({
       ...baseRoutes(),
@@ -272,7 +275,7 @@ describe("ReviewScreen (S-03)", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/8"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     expect(post.body).toEqual({
-      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null,
+      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null,
       items: [{ materialId: 1, requestedQty: 2 }, { materialId: 4, requestedQty: 1 }],
     });
     expect(screen.getByTestId("toast")).toHaveTextContent("ส่งใบเบิกวัสดุ REQ-202612-0003 เรียบร้อย");
@@ -280,7 +283,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("409 INSUFFICIENT_AVAILABLE: stays on the page and highlights the rows with the latest available", async () => {
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม" }, lines: [line(pen, 2), line(brush, 3)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "" }, lines: [line(pen, 2), line(brush, 3)] });
     mockFetch({
       ...baseRoutes(),
       "POST /requisitions": {
@@ -313,7 +316,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("409: a conflicting row can be removed", async () => {
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม" }, lines: [line(pen, 2), line(brush, 3)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "" }, lines: [line(pen, 2), line(brush, 3)] });
     mockFetch({
       ...baseRoutes(),
       "POST /requisitions": {
@@ -329,7 +332,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("400: lists the server's validation messages", async () => {
-    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "", officialTask: "ประชุม" }, lines: [line(pen, 2)] });
+    seedDraft({ header: { type: "OFFICIAL", room: null, otherLocation: "" }, lines: [line(pen, 2)] });
     mockFetch({
       ...baseRoutes(),
       "POST /requisitions": {
@@ -343,7 +346,7 @@ describe("ReviewScreen (S-03)", () => {
   });
 
   it("incomplete header (e.g. no room) blocks submit and points back to edit", () => {
-    seedDraft({ header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" }, lines: [line(pen, 2)] });
+    seedDraft({ header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "" }, lines: [line(pen, 2)] });
     mockFetch(baseRoutes());
     renderWithProviders(<ReviewScreen />, { user: requester });
     expect(screen.getByTestId("review-local-errors")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่");

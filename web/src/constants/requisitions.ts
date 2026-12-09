@@ -47,7 +47,6 @@ export const REQUISITIONS_TEXT = {
   requisitionNumberExample: "REQ-202612",
   noRequisitions: "ไม่พบใบเบิกวัสดุ",
   noRequisitionsDetails: "ลองเปลี่ยนแท็บสถานะหรือตัวกรอง",
-  officialDuty: "งานราชการ",
   room: "ห้อง",
   otherLocation: "สถานที่อื่น",
   requestedOn: "วันที่ขอเบิก",
@@ -66,8 +65,6 @@ export const REQUISITIONS_TEXT = {
   activityLocation: "สถานที่จัดกิจกรรม",
   fromPurchaseRequest: "สร้างจากคำขอจัดซื้อเพิ่ม",
   locationExample: "เช่น ลานกิจกรรมหน้าคณะวิทยาศาสตร์",
-  officialTask: "งานราชการที่จะใช้",
-  officialTaskExample: "เช่น งานประชุมกรรมการภาควิชา",
   submissionSuccess: (requisitionNumber: string) => `ส่งใบเบิกวัสดุ ${requisitionNumber} เรียบร้อย`,
   emptyReview: "ยังไม่มีรายการในใบเบิกวัสดุ",
   emptyReviewDetails: "กลับไปเลือกวัสดุก่อนส่งใบเบิกวัสดุ",
@@ -90,6 +87,5 @@ export const REQUISITIONS_TEXT = {
   outOfStock: "วัสดุหมด ไม่สามารถเบิกได้",
   roomRequired: "กรุณาเลือกห้องหรือสถานที่",
   locationRequired: "กรุณาระบุสถานที่จัดกิจกรรม",
-  officialTaskRequired: "กรุณาระบุงานราชการที่จะใช้",
   itemsRequired: "กรุณาเพิ่มรายการวัสดุอย่างน้อย 1 รายการ",
 } as const;

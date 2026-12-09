@@ -91,7 +91,7 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
               </Link>
             </td>
             <td data-label={COMMON_TEXT.requester}>{r.requester.name}</td>
-            <td data-label={COMMON_TEXT.location}>{r.location}</td>
+            <td data-label={COMMON_TEXT.location}>{r.location || COMMON_TEXT.unavailable}</td>
             <td data-label={COMMON_TEXT.materialList}>
               <ul className="text-left">
                 {r.items.map((it, i) => (

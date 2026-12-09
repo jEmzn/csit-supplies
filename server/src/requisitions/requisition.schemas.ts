@@ -17,7 +17,6 @@ export const createRequisitionSchema = z
     }),
     roomId: idInt().nullable().optional(),
     otherLocation: optionalText(200),
-    officialTask: optionalText(200),
     purpose: optionalText(500),
     items: z
       .array(z.object({ materialId: idInt(), requestedQty: positiveInt() }), {
