@@ -42,8 +42,8 @@ describe("MonthlyReportView (S-09)", () => {
     expect(within(rows[1]).getByTestId("issued")).toHaveTextContent("6");
     expect(within(rows[1]).getByTestId("closing")).toHaveTextContent("30");
     expect(screen.getByText("สรุปยอดวัสดุ พฤศจิกายน 2569")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "ยอดตั้งต้น" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "ยอดคงเหลือ" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "ยอดคงเหลือต้นงวด" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "ยอดคงเหลือปลายงวด" })).toBeInTheDocument();
   });
 
   it("opens the officer detail from a requisition row, including cells outside the link", async () => {
@@ -60,8 +60,8 @@ describe("MonthlyReportView (S-09)", () => {
 
   it("shows an empty state in the requisitions view", () => {
     render(<MonthlyReportView report={september} mode="requisitions" />);
-    expect(screen.getByTestId("report-empty")).toHaveTextContent("ไม่พบรายการเบิกในเดือนที่เลือก");
-    expect(NO_REQUISITIONS_MESSAGE).toBe("ไม่พบรายการเบิกในเดือนที่เลือก");
+    expect(screen.getByTestId("report-empty")).toHaveTextContent("ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก");
+    expect(NO_REQUISITIONS_MESSAGE).toBe("ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก");
     expect(screen.queryByTestId("report-summary")).toBeNull();
     expect(screen.queryByTestId("report-requisitions")).toBeNull();
   });
@@ -93,14 +93,14 @@ describe("MonthlyReportScreen", () => {
     await userEvent.keyboard("{Escape}");
 
     await pickOption("month-select", "พฤศจิกายน");
-    await userEvent.click(screen.getByRole("tab", { name: "รายการเบิก" }));
+    await userEvent.click(screen.getByRole("tab", { name: "รายงานวัสดุตามใบเบิก" }));
     await waitFor(() => expect(screen.getByTestId("report-requisition-row")).toBeInTheDocument());
     expect(screen.queryByTestId("report-summary")).toBeNull();
     expect(calls.at(-1)?.search).toContain("month=11");
 
     await userEvent.click(screen.getByTestId("period-select"));
     await pickOption("month-select", "กันยายน");
-    expect(await screen.findByTestId("report-empty")).toHaveTextContent("ไม่พบรายการเบิกในเดือนที่เลือก");
+    expect(await screen.findByTestId("report-empty")).toHaveTextContent("ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก");
     await userEvent.click(screen.getByRole("tab", { name: "สรุปยอด" }));
     expect(screen.getByTestId("report-summary")).toBeInTheDocument();
   });
@@ -151,10 +151,10 @@ describe("MonthlyReportScreen", () => {
 
     await userEvent.unhover(bar);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(screen.getByText("ใบเบิกที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("ใบเบิกวัสดุที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
     expect(screen.getByText("คำขอจัดซื้อเพิ่ม").nextElementSibling).toHaveTextContent("2");
 
-    await userEvent.click(screen.getByRole("tab", { name: "รายการเบิก" }));
+    await userEvent.click(screen.getByRole("tab", { name: "รายงานวัสดุตามใบเบิก" }));
     const expand = screen.getByRole("button", { name: "ขยายตาราง" });
     expect(expand.textContent).toBe("");
     expect(expand).toHaveAttribute("aria-expanded", "false");

@@ -55,6 +55,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         startedBy: null,
         completedAt: null,
         completedBy: null,
+        cancelledAt: null,
       });
     });
 
@@ -86,7 +87,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
           ...USE,
           materialId: 12,
           materialName: 'อื่น',
-          quantity: 1,
+          quantity: 50,
           reason: 'สำรอง',
           neededDate: daysFromNow(0),
         })
@@ -130,15 +131,44 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
     });
 
+    it('400 when the requested quantity is not more than available (BR-15)', async () => {
+      const { available } = await ctx.stockOf(1);
+      expect(available).toBeGreaterThan(1);
+      const base = { ...USE, reason: 'x', neededDate: daysFromNow(1) };
+      const equal = await ctx
+        .as('requester1')
+        .post('/purchase-requests', { ...base, materialId: 1, quantity: available })
+        .expect(400);
+      expectError(equal.body, 'VALIDATION_ERROR');
+      expect(equal.body.error.details).toEqual([
+        {
+          field: 'quantity',
+          message: `ยอดที่เบิกได้ยังมี ${available} ด้าม จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้`,
+        },
+      ]);
+      // repeated lines of the same material are summed before comparing; free-text lines are skipped
+      const split = await ctx
+        .as('requester1')
+        .post('/purchase-requests', {
+          ...base,
+          materialId: 1,
+          quantity: 1,
+          additionalItems: [
+            { materialName: 'ของใหม่', quantity: 1 },
+            { materialId: 1, quantity: available - 1 },
+          ],
+        })
+        .expect(400);
+      expect(split.body.error.details.map((d: { field: string }) => d.field)).toEqual([
+        'quantity',
+        'additionalItems[1].quantity',
+      ]);
+    });
+
     it.each([
       ['missing requisitionType', { requisitionType: undefined }, 'requisitionType'],
       ['ROOM_ACTIVITY without room or place (BR-3)', { roomId: null }, 'otherLocation'],
       ['unknown room', { roomId: 999 }, 'roomId'],
-      [
-        'OFFICIAL without task (BR-3)',
-        { requisitionType: 'OFFICIAL', roomId: null },
-        'officialTask',
-      ],
     ])('400: %s', async (_name, override, field) => {
       const body = {
         ...USE,
@@ -245,7 +275,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         requester: { id: 1, name: 'อ.สมชาย ใจดี' },
         type: 'ROOM_ACTIVITY',
         location: 'SC2-201',
-        purpose: 'เบิกตามคำขอจัดซื้อ PR-0002',
+        purpose: 'เบิกตามคำขอจัดซื้อเพิ่ม PR-0002',
         status: 'PENDING',
         purchaseRequestId: 2,
         items: [{ materialId: 3, requestedQty: 20, issuedQty: null }],
@@ -259,7 +289,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .patch('/purchase-requests/2/status', { status: 'DONE' })
         .expect(409);
       expect(again.body).toEqual({
-        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว' },
+        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อเพิ่มนี้ดำเนินการเสร็จสิ้นแล้ว' },
       });
     });
 
@@ -292,7 +322,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const payload = {
         ...USE,
         materialId: 3,
-        quantity: 2,
+        quantity: 10,
         reason: 'เตรียมกิจกรรม',
         neededDate: daysFromNow(1),
         additionalItems: [{ materialName: 'กล่องเก็บเอกสาร', unit: 'ใบ', quantity: 4 }],
@@ -303,7 +333,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .get(`/purchase-requests/${result.body.id}`)
         .expect(200);
       expect(detail.body.items).toEqual([
-        { materialId: 3, materialName: 'กระดาษ A4 80 แกรม', spec: null, unit: 'รีม', quantity: 2 },
+        { materialId: 3, materialName: 'กระดาษ A4 80 แกรม', spec: null, unit: 'รีม', quantity: 10 },
         { materialId: null, materialName: 'กล่องเก็บเอกสาร', spec: null, unit: 'ใบ', quantity: 4 },
       ]);
       await ctx.as('requester2').get(`/purchase-requests/${result.body.id}`).expect(404);
@@ -326,31 +356,33 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .as('requester2')
         .post('/purchase-requests', {
           requisitionType: 'OFFICIAL',
-          officialTask: 'สอบปลายภาค',
           materialId: 12,
-          quantity: 2,
+          quantity: 20,
           reason: 'สำรองไว้ใช้',
           neededDate: daysFromNow(3),
           additionalItems: [
             { materialName: 'ปากกาเลเซอร์', unit: 'อัน', quantity: 1 },
-            { materialId: 1, quantity: 5 },
-            { materialId: 12, quantity: 3 },
+            { materialId: 1, quantity: 60 },
+            { materialId: 12, quantity: 30 },
           ],
         })
         .expect(201);
       expect(created.body).toMatchObject({
         requisitionType: 'OFFICIAL',
         room: null,
-        officialTask: 'สอบปลายภาค',
-        location: 'สอบปลายภาค',
+        officialTask: null,
+        location: '',
       });
       const uri = `/purchase-requests/${created.body.id}/status`;
       await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' }).expect(200);
       expect((await ctx.as('officer').patch(uri, { status: 'IN_PROGRESS' })).status).toBe(409);
-      for (const materialId of [1, 12]) {
+      for (const [materialId, quantity] of [
+        [1, 60],
+        [12, 50],
+      ]) {
         await ctx
           .as('officer')
-          .post('/stock-receipts', { materialId, quantity: 5, receivedAt: daysFromNow(0) })
+          .post('/stock-receipts', { materialId, quantity, receivedAt: daysFromNow(0) })
           .expect(201);
       }
       const done = await ctx.as('officer').patch(uri, { status: 'DONE' }).expect(200);
@@ -362,20 +394,21 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .expect(200);
       expect(requisition.body).toMatchObject({
         type: 'OFFICIAL',
-        officialTask: 'สอบปลายภาค',
+        officialTask: null,
+        location: '',
         purchaseRequestId: created.body.id,
         items: [
-          { materialId: 1, requestedQty: 5 },
-          { materialId: 12, requestedQty: 5 },
+          { materialId: 1, requestedQty: 60 },
+          { materialId: 12, requestedQty: 50 },
         ],
       });
-      // only the officer's receipts (+5 each) add stock; the requisition reserves 5 of each
+      // only the officer's receipts add stock; the requisition reserves the same quantities
       expect(await ctx.stockOf(1)).toEqual({
-        balance: before[1].balance + 5,
+        balance: before[1].balance + 60,
         available: before[1].available,
       });
       expect(await ctx.stockOf(12)).toEqual({
-        balance: before[12].balance + 5,
+        balance: before[12].balance + 50,
         available: before[12].available,
       });
     });
@@ -386,7 +419,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .post('/purchase-requests', {
           ...USE,
           materialId: 2,
-          quantity: 4,
+          quantity: 100,
           reason: 'เดิม',
           neededDate: daysFromNow(1),
         })
@@ -456,7 +489,6 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .as('requester1')
         .post('/requisitions', {
           type: 'OFFICIAL',
-          officialTask: 'พิมพ์ข้อสอบ',
           items: [{ materialId: 3, requestedQty: 20 }],
         })
         .expect(201);
@@ -525,6 +557,77 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       const page = await ctx.as('officer').get('/stock-receipts?pageSize=1&page=2').expect(200);
       expect(page.body).toMatchObject({ total: 4, page: 2, pageSize: 1 });
       expect(page.body.items).toHaveLength(1);
+    });
+  });
+
+  describe('POST /purchase-requests/{id}/cancel (BR-16)', () => {
+    const create = async () =>
+      (
+        await ctx
+          .as('requester1')
+          .post('/purchase-requests', {
+            ...USE,
+            materialName: 'แฟ้มเอกสาร',
+            unit: 'อัน',
+            quantity: 3,
+            reason: 'ใช้เก็บเอกสารรายวิชา',
+            neededDate: daysFromNow(7),
+          })
+          .expect(201)
+      ).body.id as number;
+
+    it('owner cancels a PENDING request; officers still see it but cannot act on it', async () => {
+      const id = await create();
+      const res = await ctx.as('requester1').post(`/purchase-requests/${id}/cancel`).expect(200);
+      expect(res.body).toMatchObject({
+        id,
+        status: 'CANCELLED',
+        cancelledAt: expect.stringMatching(BANGKOK_ISO),
+        completionShortages: [],
+      });
+      const again = await ctx.as('requester1').post(`/purchase-requests/${id}/cancel`).expect(409);
+      expect(again.body).toEqual({
+        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อเพิ่มนี้ถูกยกเลิกไปแล้ว' },
+      });
+
+      const list = await ctx.as('officer').get('/purchase-requests?status=CANCELLED').expect(200);
+      expect(list.body.items.map((p: { id: number }) => p.id)).toEqual([id]);
+      const all = await ctx.as('officer').get('/purchase-requests').expect(200);
+      expect(all.body.items.at(-1)).toMatchObject({ id, status: 'CANCELLED' });
+
+      const start = await ctx
+        .as('officer')
+        .patch(`/purchase-requests/${id}/status`, { status: 'IN_PROGRESS' })
+        .expect(409);
+      expect(start.body.error.message).toBe(
+        'ไม่สามารถดำเนินการได้ เนื่องจากผู้เบิกยกเลิกคำขอจัดซื้อเพิ่มนี้แล้ว',
+      );
+    });
+
+    it('409 once the officer has started; 404 for someone else or an unknown id; 403 for officers', async () => {
+      const id = await create();
+      expectError(
+        (await ctx.as('requester2').post(`/purchase-requests/${id}/cancel`).expect(404)).body,
+        'NOT_FOUND',
+      );
+      expectError(
+        (await ctx.as('requester1').post('/purchase-requests/999/cancel').expect(404)).body,
+        'NOT_FOUND',
+      );
+      await ctx.as('officer').post(`/purchase-requests/${id}/cancel`).expect(403);
+
+      await ctx
+        .as('officer')
+        .patch(`/purchase-requests/${id}/status`, { status: 'IN_PROGRESS' })
+        .expect(200);
+      const res = await ctx.as('requester1').post(`/purchase-requests/${id}/cancel`).expect(409);
+      expect(res.body.error).toEqual({
+        code: 'INVALID_STATUS_TRANSITION',
+        message: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุเริ่มดำเนินการคำขอนี้แล้ว',
+      });
+      expect((await ctx.as('requester1').get(`/purchase-requests/${id}`)).body.status).toBe(
+        'IN_PROGRESS',
+      );
     });
   });
 });

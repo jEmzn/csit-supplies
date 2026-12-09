@@ -74,7 +74,7 @@ export function notification(over: Partial<Notification> = {}): Notification {
   return {
     id: 31,
     type: "NEW_REQUISITION",
-    message: "ใบเบิกใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม",
+    message: "ใบเบิกวัสดุใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม",
     refType: "REQUISITION",
     refId: 7,
     isRead: false,

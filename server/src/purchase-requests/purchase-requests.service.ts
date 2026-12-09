@@ -63,6 +63,7 @@ export function toPurchaseRequestDto(p: PurchaseRequestRow) {
     startedBy: p.startedBy,
     completedAt: toBangkokIsoOrNull(p.completedAt),
     completedBy: p.completedBy,
+    cancelledAt: toBangkokIsoOrNull(p.cancelledAt),
   };
 }
 export type PurchaseRequestDto = ReturnType<typeof toPurchaseRequestDto>;
@@ -71,6 +72,13 @@ export type PurchaseRequestDetailDto = PurchaseRequestDto & { completionShortage
 
 const SHORTAGE_MESSAGE =
   'ยอดที่เบิกได้ของวัสดุบางรายการยังไม่พอกับจำนวนที่ขอ กรุณาบันทึกรับเข้าวัสดุก่อนกดดำเนินการเสร็จสิ้น';
+
+const COVERED_BY_STOCK_SUMMARY =
+  'วัสดุบางรายการยังมียอดที่เบิกได้พอกับจำนวนที่ขอ กรุณาส่งใบเบิกแทนการขอจัดซื้อเพิ่ม';
+
+function coveredByStockMessage(available: number, unit: string | null): string {
+  return `ยอดที่เบิกได้ยังมี ${available}${unit ? ` ${unit}` : ''} จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้`;
+}
 
 /** Requested quantity per catalogue material: repeated lines are summed (a requisition lists each material once, BR-4). */
 function requestedByMaterial(request: PurchaseRequestRow): Map<number, { name: string; qty: number }> {
@@ -132,6 +140,7 @@ export class PurchaseRequestsService {
           quantity: line.quantity,
         };
       });
+      await this.assertNotCoveredByStock([primary, ...additional], tx);
       const pr = await tx.purchaseRequest.create({
         data: {
           requesterId: user.id,
@@ -154,6 +163,35 @@ export class PurchaseRequestsService {
       return pr;
     }));
     return toPurchaseRequestDto(created);
+  }
+
+  /**
+   * BR-15: a catalogue material may only be requested when its total requested quantity
+   * (repeated lines summed) is more than `available`; otherwise it can be requisitioned now.
+   */
+  private async assertNotCoveredByStock(
+    lines: { materialId: number | null; unit: string | null; quantity: number }[],
+    db: Db,
+  ): Promise<void> {
+    const totals = new Map<number, number>();
+    for (const line of lines) {
+      if (line.materialId == null) continue;
+      totals.set(line.materialId, (totals.get(line.materialId) ?? 0) + line.quantity);
+    }
+    if (totals.size === 0) return;
+    const stock = await this.stock.getStockSummary([...totals.keys()], db);
+    const details = lines.flatMap((line, index) => {
+      if (line.materialId == null) return [];
+      const available = Math.max(0, stock.get(line.materialId)!.available);
+      if (totals.get(line.materialId)! > available) return [];
+      return [
+        {
+          field: index === 0 ? 'quantity' : `additionalItems[${index - 1}].quantity`,
+          message: coveredByStockMessage(available, line.unit),
+        },
+      ];
+    });
+    if (details.length > 0) throw AppException.validation(details, COVERED_BY_STOCK_SUMMARY);
   }
 
   /** GET /purchase-requests/mine — newest first. */
@@ -179,7 +217,7 @@ export class PurchaseRequestsService {
   /** GET /purchase-requests (officer) — workflow order, newest first within each status. */
   async listAll(query: ListPurchaseRequestsQuery): Promise<Page<PurchaseRequestDto>> {
     const where = query.status ? { status: query.status } : {};
-    // SQLite compares the enum strings in descending order: PENDING, IN_PROGRESS, DONE.
+    // SQLite compares the enum strings in descending order: PENDING, IN_PROGRESS, DONE, CANCELLED.
     const [rows, total] = await Promise.all([
       this.prisma.purchaseRequest.findMany({
         where,
@@ -233,6 +271,30 @@ export class PurchaseRequestsService {
   }
 
   /**
+   * POST /purchase-requests/{id}/cancel — owner only (others 404), PENDING only (BR-16).
+   * Nothing is reserved by a purchase request, so cancelling only changes its status.
+   */
+  async cancel(user: AuthUser, id: number): Promise<PurchaseRequestDetailDto> {
+    const res = await this.prisma.purchaseRequest.updateMany({
+      where: { id, requesterId: user.id, status: 'PENDING' },
+      data: { status: 'CANCELLED', cancelledAt: new Date() },
+    });
+    if (res.count === 0) {
+      const current = await this.prisma.purchaseRequest.findUnique({
+        where: { id },
+        select: { status: true, requesterId: true },
+      });
+      if (!current || current.requesterId !== user.id) throw AppException.notFound();
+      throw AppException.invalidTransition(
+        current.status === 'CANCELLED'
+          ? 'คำขอจัดซื้อเพิ่มนี้ถูกยกเลิกไปแล้ว'
+          : 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุเริ่มดำเนินการคำขอนี้แล้ว',
+      );
+    }
+    return this.getForUser(user, id);
+  }
+
+  /**
    * PATCH /purchase-requests/{id}/status — PENDING -> IN_PROGRESS -> DONE.
    * DONE needs `available` >= the requested quantity of every catalogue material (409
    * INSUFFICIENT_AVAILABLE otherwise; the officer records receipts first). In the same
@@ -261,10 +323,13 @@ export class PurchaseRequestsService {
           });
           if (!current) throw AppException.notFound();
           if (current.status === 'DONE') {
-            throw AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
+            throw AppException.invalidTransition('คำขอจัดซื้อเพิ่มนี้ดำเนินการเสร็จสิ้นแล้ว');
+          }
+          if (current.status === 'CANCELLED') {
+            throw AppException.invalidTransition('ไม่สามารถดำเนินการได้ เนื่องจากผู้เบิกยกเลิกคำขอจัดซื้อเพิ่มนี้แล้ว');
           }
           throw AppException.invalidTransition(
-            starting ? 'คำขอจัดซื้อนี้เริ่มดำเนินการแล้ว' : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น',
+            starting ? 'คำขอจัดซื้อเพิ่มนี้เริ่มดำเนินการแล้ว' : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น',
           );
         }
         const request = await tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
@@ -313,7 +378,7 @@ export class PurchaseRequestsService {
         otherLocation: request.otherLocation,
         officialTask: request.officialTask,
       },
-      purpose: `เบิกตามคำขอจัดซื้อ ${code}`,
+      purpose: `เบิกตามคำขอจัดซื้อเพิ่ม ${code}`,
       items: materials.map((m) => ({
         materialId: m.id,
         requestedQty: requested.get(m.id)!.qty,

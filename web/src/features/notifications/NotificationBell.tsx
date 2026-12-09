@@ -24,8 +24,8 @@ function notificationReference(item: Notification): string {
 
 function notificationKeywords(item: Notification): string {
   const code = notificationReference(item);
-  const newRequestBy = item.message.match(/^(?:ใบเบิกใหม่ REQ-\d{6}-\d+ |คำขอจัดซื้อใหม่)จาก\s+([^:]+):/)?.[1];
-  const cancelledBy = item.message.match(/^(.+?) ยกเลิกใบเบิก REQ-/)?.[1];
+  const newRequestBy = item.message.match(/^(?:ใบเบิกวัสดุใหม่ REQ-\d{6}-\d+ |คำขอจัดซื้อเพิ่มใหม่)จาก\s+([^:]+):/)?.[1];
+  const cancelledBy = item.message.match(/^(.+?) ยกเลิกใบเบิกวัสดุ REQ-/)?.[1];
   const purchaseCode = item.type === "REQUISITION_AUTO_CREATED" ? item.message.match(/\bPR-\d+\b/)?.[0] : undefined;
   const keyword = (newRequestBy ?? cancelledBy ?? purchaseCode)?.trim();
   return keyword ? `${code} · ${keyword}` : code;

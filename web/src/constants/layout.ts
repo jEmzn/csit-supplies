@@ -6,7 +6,7 @@ export const LAYOUT_TEXT = {
   menuItemCount: (count: number) => `${count} รายการ`,
   notifications: "การแจ้งเตือน",
   noNotifications: "ยังไม่มีการแจ้งเตือน",
-  accountMenu: "เมนูผู้ใช้",
+  accountMenu: "เมนูบัญชีผู้ใช้งาน",
   logOut: "ออกจากระบบ",
   confirmLogOutTitle: "ยืนยันการออกจากระบบ",
   confirmLogOutBody: "คุณต้องการออกจากระบบหรือไม่?",
@@ -19,7 +19,7 @@ export const LAYOUT_TEXT = {
   openMenu: "เปิดเมนู",
   collapseSidebar: "ย่อแถบด้านข้าง",
   expandSidebar: "ขยายแถบด้านข้าง",
-  officerWorkspace: "งานพัสดุ",
+  officerWorkspace: "เมนูสำหรับเจ้าหน้าที่พัสดุ",
   systemName: "ระบบจัดการวัสดุ",
   departmentName: "ภาควิชาวิทยาการคอมพิวเตอร์และเทคโนโลยีสารสนเทศ",
 } as const;

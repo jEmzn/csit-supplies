@@ -270,7 +270,6 @@ paths:
                   type: ROOM_ACTIVITY
                   roomId: 1
                   otherLocation: null
-                  officialTask: null
                   purpose: ใช้ในวิชา Software Engineering
                   items:
                     - { materialId: 1, requestedQty: 2 }
@@ -281,7 +280,6 @@ paths:
                   type: ROOM_ACTIVITY
                   roomId: null
                   otherLocation: ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์)
-                  officialTask: null
                   purpose: null
                   items:
                     - { materialId: 14, requestedQty: 5 }
@@ -291,7 +289,6 @@ paths:
                   type: OFFICIAL
                   roomId: null
                   otherLocation: null
-                  officialTask: งานประชุมกรรมการภาควิชา
                   purpose: null
                   items:
                     - { materialId: 5, requestedQty: 10 }
@@ -397,8 +394,8 @@ paths:
   /requisitions/{id}/location:
     patch:
       tags: [Requisitions]
-      summary: แก้ไขสถานที่หรืองานราชการในใบเบิก
-      description: 'Role: OFFICER. ใช้ประเภทของใบเบิกเดิมในการตรวจสอบข้อมูล'
+      summary: แก้ไขสถานที่ใช้งานในใบเบิกวัสดุ (เฉพาะ ROOM_ACTIVITY)
+      description: 'Role: OFFICER. ใช้ประเภทของใบเบิกวัสดุเดิมในการตรวจสอบข้อมูล ใบเบิกวัสดุประเภท OFFICIAL ตอบ 400 (ไม่มีสถานที่ใช้งาน)'
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -642,6 +639,7 @@ paths:
         Role: REQUESTER
         ส่ง `materialId` (วัสดุที่มีในระบบ) หรือ `materialName` (วัสดุที่ไม่มีในระบบ) อย่างใดอย่างหนึ่ง
         ถ้าส่ง materialId, BE เติม materialName และ unit จากข้อมูลวัสดุเอง
+        วัสดุที่มีในระบบต้องขอจำนวนมากกว่า available (รวมจำนวนของวัสดุเดียวกัน) ถ้าไม่เกินตอบ 400 VALIDATION_ERROR ที่ quantity ของรายการนั้น (BR-15)
         ส่ง additionalItems เพื่อเพิ่มวัสดุในคำขอเดียวกัน โดยทุกวัสดุใช้ reason และ neededDate ร่วมกัน
         BE สร้าง Notification `NEW_PURCHASE_REQUEST` ให้ OFFICER ทุกคน
       requestBody:
@@ -683,7 +681,7 @@ paths:
     get:
       tags: [PurchaseRequests]
       summary: รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
-      description: 'Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE แต่ละสถานะเรียงจากใหม่ไปเก่า'
+      description: 'Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE → CANCELLED แต่ละสถานะเรียงจากใหม่ไปเก่า'
       parameters:
         - name: status
           in: query
@@ -741,6 +739,31 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /purchase-requests/{id}/cancel:
+    post:
+      tags: [PurchaseRequests]
+      summary: ยกเลิกคำขอจัดซื้อ ได้เฉพาะตอนสถานะ PENDING (BR-16)
+      description: |
+        Role: REQUESTER (เจ้าของคำขอเท่านั้น คำขอของคนอื่นตอบ 404)
+        เปลี่ยน status เป็น CANCELLED และบันทึก cancelledAt · ไม่สร้าง Notification
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
 
   /purchase-requests/{id}/status:
     patch:
@@ -1007,7 +1030,7 @@ components:
       enum: [PENDING, ACKNOWLEDGED, PREPARED, CANCELLED]
     PurchaseRequestStatus:
       type: string
-      enum: [PENDING, IN_PROGRESS, DONE]
+      enum: [PENDING, IN_PROGRESS, DONE, CANCELLED]
     NotificationType:
       type: string
       enum:
@@ -1237,7 +1260,7 @@ components:
       required: [type, items]
       description: |
         type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
-        type = OFFICIAL → ต้องมี officialTask
+        type = OFFICIAL → ไม่ต้องระบุสถานที่หรืองานราชการ
         field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
       properties:
         type:
@@ -1251,11 +1274,6 @@ components:
           nullable: true
           maxLength: 200
           description: สถานที่อื่น (กรณีจัดกิจกรรมนอกสถานที่ที่มีในรายการ)
-        officialTask:
-          type: string
-          nullable: true
-          maxLength: 200
-          description: งานราชการที่จะใช้
         purpose:
           type: string
           nullable: true
@@ -1275,7 +1293,6 @@ components:
       properties:
         roomId: { type: integer, nullable: true }
         otherLocation: { type: string, nullable: true, maxLength: 200 }
-        officialTask: { type: string, nullable: true, maxLength: 200 }
     AcknowledgeRequisitionRequest:
       type: object
       required: [items]
@@ -1325,10 +1342,10 @@ components:
             - $ref: '#/components/schemas/Room'
           nullable: true
         otherLocation: { type: string, nullable: true }
-        officialTask: { type: string, nullable: true }
+        officialTask: { type: string, nullable: true, description: 'ข้อมูลเดิม ระบบไม่ถามแล้ว ค่าใหม่เป็น null เสมอ' }
         location:
           type: string
-          description: 'ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อสถานที่ / สถานที่อื่น / งานราชการ ตามประเภท'
+          description: 'ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อสถานที่ / สถานที่อื่น (OFFICIAL เป็นค่าว่าง)'
         purpose: { type: string, nullable: true }
         status:
           $ref: '#/components/schemas/RequisitionStatus'
@@ -1473,7 +1490,6 @@ components:
               $ref: '#/components/schemas/RequisitionType'
             roomId: { type: integer, nullable: true, description: สถานที่ที่เลือกจาก GET /rooms (ROOM_ACTIVITY) }
             otherLocation: { type: string, nullable: true, maxLength: 200, description: สถานที่อื่น (ROOM_ACTIVITY) }
-            officialTask: { type: string, nullable: true, maxLength: 200, description: งานราชการที่จะใช้ (OFFICIAL) }
             reason: { type: string, maxLength: 500 }
             neededDate: { type: string, format: date, description: 'วันที่ต้องการรับ ต้องไม่เป็นวันในอดีต' }
             additionalItems:
@@ -1520,7 +1536,7 @@ components:
             - $ref: '#/components/schemas/Room'
           nullable: true
         otherLocation: { type: string, nullable: true }
-        officialTask: { type: string, nullable: true }
+        officialTask: { type: string, nullable: true, description: 'ข้อมูลเดิม ระบบไม่ถามแล้ว ค่าใหม่เป็น null เสมอ' }
         location:
           type: string
           nullable: true
@@ -1562,6 +1578,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/UserRef'
           nullable: true
+        cancelledAt: { type: string, format: date-time, nullable: true }
       example:
         id: 2
         requester: { id: 1, name: อ.สมชาย ใจดี }
@@ -1718,7 +1735,7 @@ components:
       properties:
         year: { type: integer }
         month: { type: integer }
-        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ }
+        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ ไม่นับที่ถูกยกเลิก }
         summary:
           type: array
           items:

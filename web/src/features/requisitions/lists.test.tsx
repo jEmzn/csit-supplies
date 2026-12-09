@@ -19,6 +19,7 @@ describe("MyRequisitionsScreen (S-04 list)", () => {
     mockFetch({ "GET /requisitions/mine": page([summary(), summary({ id: 6, number: "REQ-202612-0001", status: "ACKNOWLEDGED", location: "SC2-305", itemCount: 1 })]) });
     renderWithProviders(<MyRequisitionsScreen />, { user: requester });
     const rows = await screen.findAllByTestId("requisition-row");
+    expect(screen.getByRole("columnheader", { name: "สถานะใบเบิก" })).toBeInTheDocument();
     expect(rows[0]).toHaveTextContent("REQ-202612-0002");
     expect(rows[0]).toHaveTextContent("6 ธ.ค. 2569");
     expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("ยังไม่ได้จัดเตรียม");
@@ -30,7 +31,7 @@ describe("MyRequisitionsScreen (S-04 list)", () => {
   it("empty state links to creating a requisition", async () => {
     mockFetch({ "GET /requisitions/mine": page([]) });
     renderWithProviders(<MyRequisitionsScreen />, { user: requester });
-    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ยังไม่มีใบเบิก");
+    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ยังไม่มีใบเบิกวัสดุ");
   });
 
   it("shows an error state with retry", async () => {
@@ -120,8 +121,8 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
     await screen.findByTestId("requisition-row");
     await userEvent.type(screen.getByPlaceholderText("ค้นหาชื่อผู้เบิก"), "สมชาย");
-    await userEvent.type(screen.getByPlaceholderText("ค้นหาสถานที่"), "SC2");
-    await userEvent.type(screen.getByPlaceholderText("ค้นหาเลขที่ใบเบิก"), "REQ-2026");
+    await userEvent.type(screen.getByPlaceholderText("ค้นหาสถานที่ใช้งาน"), "SC2");
+    await userEvent.type(screen.getByPlaceholderText("ค้นหาเลขที่ใบเบิกวัสดุ"), "REQ-2026");
     await pickDate("filter-month", "2026-12");
     await waitFor(() => {
       const sp = new URLSearchParams(calls.at(-1)!.search);
@@ -135,6 +136,6 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
   it("empty result", async () => {
     mockFetch({ "GET /requisitions": page([]) });
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
-    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ไม่พบใบเบิก");
+    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ไม่พบใบเบิกวัสดุ");
   });
 });

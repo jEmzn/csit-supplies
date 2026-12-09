@@ -20,7 +20,7 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
 import { cn } from "@/lib/cn";
 
-/** S-03 ตรวจทานใบเบิกก่อนส่ง */
+/** S-03 ตรวจทานใบเบิกวัสดุก่อนส่ง */
 export function ReviewScreen() {
   const router = useRouter();
   const toast = useToast();
@@ -96,9 +96,8 @@ export function ReviewScreen() {
   }
 
   const roomName = typeof header.room === "number" ? rooms.data?.find((r) => r.id === header.room)?.name ?? COMMON_TEXT.roomFallback(header.room) : null;
-  const locationLabel = header.type === "OFFICIAL" ? REQUISITIONS_TEXT.officialTask : header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.otherActivityLocation : REQUISITIONS_TEXT.roomToUse;
-  const locationValue =
-    header.type === "OFFICIAL" ? header.officialTask : header.room === OTHER_LOCATION ? header.otherLocation : roomName;
+  const locationLabel = header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.otherActivityLocation : REQUISITIONS_TEXT.roomToUse;
+  const locationValue = header.room === OTHER_LOCATION ? header.otherLocation : roomName;
 
   const blockedByConflict = lines.some((l) => conflicts[l.materialId] !== undefined && l.qty > conflicts[l.materialId]);
 
@@ -137,7 +136,7 @@ export function ReviewScreen() {
             className="grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:wrap-break-word"
             items={[
               { label: COMMON_TEXT.requisitionType, value: header.type ? requisitionTypeLabel(header.type) : COMMON_TEXT.unavailable, testId: "review-type" },
-              { label: locationLabel, value: locationValue || "-", testId: "review-location" },
+              ...(header.type === "ROOM_ACTIVITY" ? [{ label: locationLabel, value: locationValue || "-", testId: "review-location" }] : []),
             ]}
           />
         </CardSection>
@@ -148,7 +147,7 @@ export function ReviewScreen() {
               <thead>
                 <tr>
                   <th>{COMMON_TEXT.code}</th>
-                  <th>{COMMON_TEXT.material}</th>
+                  <th>{COMMON_TEXT.materialName}</th>
                   <th className="num">{REQUISITIONS_TEXT.requestedQuantity}</th>
                   <th>{COMMON_TEXT.unit}</th>
                   <th>{COMMON_TEXT.status}</th>
@@ -161,7 +160,7 @@ export function ReviewScreen() {
                   return (
                     <tr key={l.materialId} data-testid="review-row" data-material-id={l.materialId} data-conflict={isConflict ? "true" : "false"} className={cn(isConflict && "!border-danger-600 bg-danger-50")}>
                       <td data-label={COMMON_TEXT.code}>{l.code}</td>
-                      <td data-label={COMMON_TEXT.material}>
+                      <td data-label={COMMON_TEXT.materialName}>
                         <span className="font-semibold">{l.name}</span>
                         {l.model && <span className="block text-sm text-muted">{l.model}</span>}
                       </td>

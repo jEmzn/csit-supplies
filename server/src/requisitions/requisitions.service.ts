@@ -52,7 +52,9 @@ export class RequisitionsService {
     const materialIds = input.items.map((i) => i.materialId);
     const id = await this.stock.runExclusive(() =>
       this.prisma.$transaction(async (tx) => {
-        const materials = await tx.material.findMany({ where: { id: { in: materialIds }, archivedAt: null } });
+        const materials = await tx.material.findMany({
+          where: { id: { in: materialIds }, archivedAt: null },
+        });
         const materialById = new Map(materials.map((m) => [m.id, m]));
         const details: FieldError[] = [];
         input.items.forEach((item, index) => {
@@ -224,12 +226,21 @@ export class RequisitionsService {
 
   async updateLocation(id: number, input: UpdateRequisitionLocationInput): Promise<RequisitionDto> {
     return this.prisma.$transaction(async (tx) => {
-      const requisition = await tx.requisition.findUnique({ where: { id }, select: { type: true } });
+      const requisition = await tx.requisition.findUnique({
+        where: { id },
+        select: { type: true },
+      });
       if (!requisition) throw AppException.notFound();
+      // OFFICIAL requisitions have no usage location (the official task is no longer asked for)
+      if (requisition.type === 'OFFICIAL')
+        throw AppException.field('type', 'ใบเบิกวัสดุประเภทเพื่อใช้ในงานราชการไม่มีสถานที่ใช้งานให้แก้ไข');
 
       const location = resolveLocation({ ...input, type: requisition.type });
       if (location.roomId !== null) {
-        const place = await tx.room.findUnique({ where: { id: location.roomId }, select: { id: true } });
+        const place = await tx.room.findUnique({
+          where: { id: location.roomId },
+          select: { id: true },
+        });
         if (!place) throw AppException.field('roomId', 'ไม่พบสถานที่ที่เลือก');
       }
       const updated = await tx.requisition.update({
@@ -270,7 +281,7 @@ export class RequisitionsService {
       const current = await tx.requisition.findUnique({ where: { id }, select: { status: true } });
       if (!current) throw AppException.notFound();
       assertTransition(current.status, action);
-      throw AppException.invalidTransition('สถานะของใบเบิกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลใหม่');
+      throw AppException.invalidTransition('สถานะใบเบิกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลใหม่');
     }
   }
 

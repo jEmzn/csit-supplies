@@ -1,9 +1,13 @@
 "use client";
 
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
+import { COMMON_TEXT } from "@/constants/common";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { cartTotalQty, type CartLine } from "@/lib/cart";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/endpoints";
+import { cartTotalQty, OTHER_LOCATION, type CartLine, type RequisitionDraftHeader } from "@/lib/cart";
+import { requisitionTypeLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/cn";
 
@@ -38,6 +42,7 @@ function CartRow({ line, onRemove }: RowProps) {
 
 interface PanelProps {
   lines: CartLine[];
+  header: RequisitionDraftHeader;
   onRemove: (materialId: number) => void;
   onContinue: () => "header-invalid" | void;
   formError?: string | null;
@@ -46,9 +51,16 @@ interface PanelProps {
 /**
  * Cart. A single DOM instance: a sticky sidebar on >= lg, a collapsible bottom sheet on phones.
  */
-export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps) {
+export function CartPanel({ lines, header, onRemove, onContinue, formError }: PanelProps) {
   const [expanded, setExpanded] = useState(false);
   const total = cartTotalQty(lines);
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms, enabled: typeof header.room === "number", staleTime: 5 * 60_000 });
+  const location = header.room === OTHER_LOCATION
+    ? header.otherLocation.trim()
+    : typeof header.room === "number" ? rooms.data?.find((room) => room.id === header.room)?.name ?? "" : "";
+  const locationMissing = header.room === null
+    ? REQUISITIONS_TEXT.roomRequired
+    : header.room === OTHER_LOCATION && !location ? REQUISITIONS_TEXT.locationRequired : null;
 
   return (
     <aside
@@ -76,6 +88,26 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
         <h2 className="hidden shrink-0 px-4 pb-2 pt-4 text-lg font-bold text-primary-800 lg:block">
           {REQUISITIONS_TEXT.cartTitle} <span className="text-base font-medium text-muted" data-testid="cart-count">{REQUISITIONS_TEXT.cartCount(lines.length)}</span>
         </h2>
+        <dl className="grid shrink-0 gap-1 border-b border-line px-4 pt-3 pb-3 text-sm lg:pt-0" data-testid="cart-header">
+          <div className="flex justify-between gap-3">
+            <dt className="shrink-0 text-muted">{COMMON_TEXT.requisitionType}</dt>
+            {header.type ? (
+              <dd className="text-right font-medium text-ink" data-testid="cart-type">{requisitionTypeLabel(header.type)}</dd>
+            ) : (
+              <dd className="text-right font-medium text-danger-600" data-testid="cart-type-missing">{REQUISITIONS_TEXT.typeRequired}</dd>
+            )}
+          </div>
+          {header.type === "ROOM_ACTIVITY" && (
+            <div className="flex justify-between gap-3">
+              <dt className="shrink-0 text-muted">{COMMON_TEXT.location}</dt>
+              {locationMissing ? (
+                <dd className="text-right font-medium text-danger-600" data-testid="cart-location-missing">{locationMissing}</dd>
+              ) : (
+                <dd className="text-right font-medium text-ink" data-testid="cart-location">{location || COMMON_TEXT.unavailable}</dd>
+              )}
+            </div>
+          )}
+        </dl>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-4" data-testid="cart-items">
           {lines.length === 0 ? (
             <p className="py-6 text-center text-muted" data-testid="cart-empty">

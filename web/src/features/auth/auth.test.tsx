@@ -176,7 +176,7 @@ describe("AppShell menu by role (FR-03)", () => {
     const nav = screen.getByTestId("main-nav");
     expect(nav).toHaveTextContent("เบิกวัสดุ");
     expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "รายการ"]);
-    expect(nav).not.toHaveTextContent("รายงานรายเดือน");
+    expect(nav).not.toHaveTextContent("รายงานวัสดุรายเดือน");
     expect(screen.queryByTestId("officer-sidebar")).not.toBeInTheDocument();
     expect(screen.getByTestId("user-name")).toHaveTextContent("อ.สมชาย ใจดี");
     expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${requester.name} ผู้เบิก`);
@@ -197,10 +197,10 @@ describe("AppShell menu by role (FR-03)", () => {
     const { client } = renderWithProviders(<AppShell><OfficerRequisitionsScreen /></AppShell>, { user: officer });
     const nav = screen.getByTestId("main-nav");
     expect(screen.getByTestId("officer-sidebar")).toContainElement(nav);
-    expect(within(nav).getAllByRole("link")[0]).toHaveTextContent("รายงานรายเดือน");
+    expect(within(nav).getAllByRole("link")[0]).toHaveTextContent("รายงานวัสดุรายเดือน");
     expect(nav).toHaveTextContent("ใบเบิกวัสดุ");
     expect(nav).toHaveTextContent("คลังวัสดุ");
-    expect(nav).toHaveTextContent("รายงานรายเดือน");
+    expect(nav).toHaveTextContent("รายงานวัสดุรายเดือน");
     expect(nav).not.toHaveTextContent("แจ้งจัดซื้อเพิ่ม");
     expect(screen.getByTestId("nav-officer-requisitions")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${officer.name} เจ้าหน้าที่พัสดุ`);
@@ -224,7 +224,7 @@ describe("AppShell menu by role (FR-03)", () => {
     expect(collapse).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(collapse);
     expect(screen.getByRole("button", { name: "ขยายแถบด้านข้าง" })).toHaveAttribute("aria-expanded", "false");
-    expect(within(nav).getByRole("link", { name: "รายงานรายเดือน" })).toHaveAttribute("href", "/officer/reports/monthly");
+    expect(within(nav).getByRole("link", { name: "รายงานวัสดุรายเดือน" })).toHaveAttribute("href", "/officer/reports/monthly");
     expect(requisitions.getByTestId("nav-item-count")).toHaveTextContent("2");
     expect(purchases.getByTestId("nav-item-count")).toHaveTextContent("3");
     await userEvent.click(screen.getByRole("button", { name: "ขยายแถบด้านข้าง" }));

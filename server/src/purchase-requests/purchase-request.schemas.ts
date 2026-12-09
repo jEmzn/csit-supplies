@@ -30,9 +30,9 @@ export const createPurchaseRequestSchema = purchaseItemSchema
   .safeExtend({
     additionalItems: z.array(purchaseItemSchema).max(49).default([]),
     reason: z
-      .string({ error: 'กรุณาระบุเหตุผลการขอจัดซื้อ' })
+      .string({ error: 'กรุณาระบุเหตุผลการขอจัดซื้อเพิ่ม' })
       .trim()
-      .min(1, { error: 'กรุณาระบุเหตุผลการขอจัดซื้อ' })
+      .min(1, { error: 'กรุณาระบุเหตุผลการขอจัดซื้อเพิ่ม' })
       .max(500),
     neededDate: z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับ' })
@@ -43,7 +43,6 @@ export const createPurchaseRequestSchema = purchaseItemSchema
     }),
     roomId: idInt().nullable().optional(),
     otherLocation: optionalText(200),
-    officialTask: optionalText(200),
   })
   .superRefine((v, ctx) => {
     if (isValidDateOnly(v.neededDate) && v.neededDate < bangkokDateString(new Date())) {
@@ -61,7 +60,9 @@ export const listPurchaseRequestsSchema = z.object({
   status: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z
-      .enum(['PENDING', 'IN_PROGRESS', 'DONE'], { error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE' })
+      .enum(['PENDING', 'IN_PROGRESS', 'DONE', 'CANCELLED'], {
+        error: 'ค่าที่ใช้ได้: PENDING, IN_PROGRESS, DONE, CANCELLED',
+      })
       .optional(),
   ),
   ...paginationShape,

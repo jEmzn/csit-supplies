@@ -36,6 +36,7 @@ describe("StockScreen (S-10)", () => {
     const tab = within(screen.getByRole("tabpanel", { name: "คลังวัสดุ" }));
     await userEvent.click(tab.getByRole("button", { name: "บันทึกรับเข้า" }));
     expect(await screen.findByRole("dialog", { name: "บันทึกรับเข้าวัสดุ" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("หมายเหตุ")).toBeNull();
   });
 
   it("receives stock from the row action and closes the form without a toast", async () => {
@@ -61,10 +62,9 @@ describe("StockScreen (S-10)", () => {
     expect(screen.getByTestId("error-receive-quantity")).toBeInTheDocument();
 
     await userEvent.type(screen.getByTestId("receive-quantity"), "50");
-    await userEvent.type(screen.getByTestId("receive-note"), "ตามคำขอ");
     await userEvent.click(screen.getByTestId("receive-submit"));
     await waitFor(() => expect(screen.queryByTestId("receive-modal")).toBeNull());
-    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ materialId: 3, quantity: 50, receivedAt: null, note: "ตามคำขอ" });
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ materialId: 3, quantity: 50, receivedAt: null });
     expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
   });
 
@@ -114,11 +114,11 @@ describe("StockScreen (S-10)", () => {
     await screen.findByRole("button", { name: `จัดการ ${paper.name}` });
     await userEvent.click(screen.getByRole("button", { name: "เพิ่มวัสดุเข้าคลัง" }));
     const create = within(await screen.findByRole("dialog", { name: "เพิ่มวัสดุเข้าคลัง" }));
-    await userEvent.type(create.getByRole("textbox", { name: "รหัส" }), "PP-NEW");
+    await userEvent.type(create.getByRole("textbox", { name: "รหัสวัสดุ" }), "PP-NEW");
     await userEvent.type(create.getByRole("textbox", { name: "ชื่อวัสดุ" }), "กระดาษใหม่");
-    await userEvent.click(create.getByRole("combobox", { name: "หมวดหมู่" }));
+    await userEvent.click(create.getByRole("combobox", { name: "หมวดหมู่วัสดุ" }));
     await userEvent.click(await screen.findByRole("option", { name: "กระดาษ" }));
-    await userEvent.type(create.getByRole("textbox", { name: "หน่วย" }), "รีม");
+    await userEvent.type(create.getByRole("textbox", { name: "หน่วยนับ" }), "รีม");
     await userEvent.click(create.getByRole("button", { name: "บันทึกวัสดุ" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ code: "PP-NEW", name: "กระดาษใหม่", categoryId: 2, unit: "รีม", openingQuantity: 0 });

@@ -21,6 +21,7 @@ const NEXT_STATUS = {
   PENDING: "IN_PROGRESS",
   IN_PROGRESS: "DONE",
   DONE: null,
+  CANCELLED: null,
 } satisfies Record<PurchaseRequestStatus, PurchaseRequestStatus | null>;
 
 export function OfficerPurchaseRequestDetailScreen() {

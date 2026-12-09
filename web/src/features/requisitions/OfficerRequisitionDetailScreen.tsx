@@ -195,7 +195,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   );
 }
 
-/** S-07 รายละเอียดใบเบิก (เจ้าหน้าที่) */
+/** S-07 รายละเอียดใบเบิกวัสดุ (เจ้าหน้าที่) */
 export function OfficerRequisitionDetailScreen() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);

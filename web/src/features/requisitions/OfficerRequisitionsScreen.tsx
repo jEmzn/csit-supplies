@@ -28,7 +28,7 @@ const PREPARATION_TABS = ([
 ] as const).map((item) => ({ ...item, label: requisitionStatusLabel(item.value) }));
 const TAB_VALUES: RequisitionTab[] = [...PREPARATION_TABS.map(({ value }) => value), "CANCELLED", "ALL"];
 
-/** S-07 รายการใบเบิก (เจ้าหน้าที่): ตัวกรอง FR-14 + แท็บสถานะ */
+/** S-07 รายการใบเบิกวัสดุ (เจ้าหน้าที่): ตัวกรอง FR-14 + แท็บสถานะ */
 export function OfficerRequisitionsScreen() {
   const { user } = useAuth();
   const [tab, setTab] = useState<RequisitionTab>("PENDING");

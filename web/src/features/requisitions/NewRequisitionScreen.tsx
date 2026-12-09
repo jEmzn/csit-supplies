@@ -40,7 +40,7 @@ async function loadSortedCatalogue(q: string, sort: MaterialSort, signal: AbortS
   return { ...first, items };
 }
 
-/** S-02 สร้างใบเบิก: เลือกประเภท + ค้นหาวัสดุ + ตะกร้า */
+/** S-02 สร้างใบเบิกวัสดุ: เลือกประเภท + ค้นหาวัสดุ + ตะกร้า */
 export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: string }) {
   const router = useRouter();
   const draft = useDraft();
@@ -230,7 +230,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
           )}
         </CardSection>
 
-        <CartPanel lines={draft.lines} onRemove={draft.remove} onContinue={goReview} formError={cartError} />
+        <CartPanel lines={draft.lines} header={draft.header} onRemove={draft.remove} onContinue={goReview} formError={cartError} />
       </div>
     </div>
   );

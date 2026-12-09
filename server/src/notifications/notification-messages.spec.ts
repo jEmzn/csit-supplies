@@ -8,12 +8,12 @@ describe('notification messages (03-api-contract)', () => {
         { materialName: 'แปรงลบกระดานไวท์บอร์ด', quantity: 1, unit: 'อัน' },
       ]),
     ).toBe(
-      'ใบเบิกใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน',
+      'ใบเบิกวัสดุใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน',
     );
   });
   it('REQUISITION_CANCELLED', () => {
     expect(M.requisitionCancelled('อ.สมหญิง รักเรียน', 'REQ-202612-0001')).toBe(
-      'อ.สมหญิง รักเรียน ยกเลิกใบเบิก REQ-202612-0001',
+      'อ.สมหญิง รักเรียน ยกเลิกใบเบิกวัสดุ REQ-202612-0001',
     );
   });
   it('REQUISITION_ACKNOWLEDGED / PREPARED', () => {
@@ -21,15 +21,15 @@ describe('notification messages (03-api-contract)', () => {
       'เจ้าหน้าที่พัสดุรับทราบใบเบิก REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
     );
     expect(M.requisitionPrepared('REQ-202612-0001')).toBe(
-      'ใบเบิก REQ-202612-0001 จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้',
+      'ใบเบิกวัสดุ REQ-202612-0001 จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้',
     );
   });
   it('NEW_PURCHASE_REQUEST / PURCHASE_REQUEST_DONE', () => {
     const line = { materialName: 'กระดาษ A4 80 แกรม', quantity: 20, unit: 'รีม' };
     expect(M.newPurchaseRequest('อ.สมชาย ใจดี', line)).toBe(
-      'คำขอจัดซื้อใหม่จาก อ.สมชาย ใจดี: กระดาษ A4 80 แกรม 20 รีม',
+      'คำขอจัดซื้อเพิ่มใหม่จาก อ.สมชาย ใจดี: กระดาษ A4 80 แกรม 20 รีม',
     );
-    expect(M.purchaseRequestDone(line)).toBe('คำขอจัดซื้อ กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว');
+    expect(M.purchaseRequestDone(line)).toBe('คำขอจัดซื้อเพิ่ม กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว');
   });
   it('omits a missing unit cleanly', () => {
     expect(formatQtyLine({ materialName: 'ปากกาเลเซอร์', quantity: 2, unit: null })).toBe(

@@ -98,10 +98,10 @@ describe("requester detail (S-04): button visibility per status", () => {
     routes("CANCELLED");
     navState.pathname = "/requisitions/7";
     renderWithProviders(<AppShell><MyRequisitionDetailScreen /></AppShell>, { user: requester });
-    expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิก");
+    expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิกวัสดุ");
     expect(screen.queryByTestId("timeline-ack")).toBeNull();
     expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
-    const back = screen.getByRole("link", { name: "กลับไปใบเบิกของฉัน" });
+    const back = screen.getByRole("link", { name: "กลับไปใบเบิกวัสดุของฉัน" });
     expect(back).toHaveAttribute("href", "/requisitions/status");
     expect(back.textContent).toBe("");
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("requester detail (S-04): button visibility per status", () => {
     navState.params = { id: "7" };
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     await userEvent.click(await screen.findByTestId("cancel-requisition"));
-    expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกใบเบิก REQ-202612-0002?");
+    expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกใบเบิกวัสดุ REQ-202612-0002?");
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/requisitions/7/cancel")).toBe(true));
     await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
@@ -169,7 +169,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     if (status === "PREPARED") expect(pdf).toHaveAttribute("aria-haspopup", "dialog");
     else expect(pdf).not.toBeInTheDocument();
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
-    const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิก" });
+    const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิกวัสดุ" });
     expect(back).toHaveAttribute("href", "/officer/requisitions");
     expect(back.textContent).toBe("");
     if (expected.acknowledge) {
@@ -218,7 +218,7 @@ describe("officer detail (S-07): button visibility per status", () => {
 
     const trigger = screen.getByRole("button", { name: "ส่งออก PDF" });
     await userEvent.click(trigger);
-    const preview = await screen.findByRole("dialog", { name: "เลขที่ใบเบิก REQ-202612-0007" });
+    const preview = await screen.findByRole("dialog", { name: "เลขที่ใบเบิกวัสดุ REQ-202612-0007" });
     const scrollArea = await within(preview).findByRole("region", { name: "ใบเบิก PDF" });
     expect(scrollArea).toHaveClass("overflow-y-auto");
     expect(await within(scrollArea).findByText("หน้าตัวอย่าง")).toBeInTheDocument();
@@ -258,17 +258,17 @@ describe("officer detail (S-07): button visibility per status", () => {
       },
     });
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
-    const edit = await screen.findByRole("button", { name: "แก้ไขสถานที่" });
+    const edit = await screen.findByRole("button", { name: "แก้ไขสถานที่ใช้งาน" });
     await userEvent.click(edit);
     const list = await screen.findByRole("listbox");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(await within(list).findByRole("option", { name: "SC2-202" }));
-    const form = screen.getByRole("form", { name: "แก้ไขสถานที่" });
+    const form = screen.getByRole("form", { name: "แก้ไขสถานที่ใช้งาน" });
     expect(screen.getByTestId("req-location")).not.toContainElement(form);
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
     await userEvent.click(within(form).getByRole("button", { name: "บันทึก" }));
     await waitFor(() => expect(screen.getByTestId("req-location")).toHaveTextContent("SC2-202"));
-    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ roomId: 2, otherLocation: null, officialTask: null });
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ roomId: 2, otherLocation: null });
     expect(screen.queryByTestId("toast")).not.toBeInTheDocument();
     await waitFor(() => expect(edit).toHaveFocus());
   });
@@ -303,14 +303,14 @@ describe("officer detail (S-07): button visibility per status", () => {
       "GET /materials": { body: materials },
       "POST /requisitions/7/acknowledge": () => {
         status = "CANCELLED";
-        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ผู้เบิกยกเลิกใบเบิกนี้แล้ว" } } };
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว" } } };
       },
     });
     navState.params = { id: "7" };
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("acknowledge"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
-    expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกนี้แล้ว");
+    expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว");
     await waitFor(() => expect(screen.getByTestId("timeline-cancelled")).toHaveAttribute("aria-current", "step"));
     expect(screen.queryByTestId("acknowledge")).toBeNull();
   });

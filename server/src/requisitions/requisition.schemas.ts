@@ -12,7 +12,6 @@ const REQUISITION_STATUSES = ['PENDING', 'ACKNOWLEDGED', 'PREPARED', 'CANCELLED'
 export const updateRequisitionLocationSchema = z.object({
   roomId: idInt().nullable().optional(),
   otherLocation: optionalText(200),
-  officialTask: optionalText(200),
 });
 export type UpdateRequisitionLocationInput = z.output<typeof updateRequisitionLocationSchema>;
 
@@ -38,7 +37,7 @@ export const createRequisitionSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['items', index, 'materialId'],
-          message: 'วัสดุนี้มีอยู่ในใบเบิกแล้ว (ห้ามเลือกวัสดุซ้ำ)',
+          message: 'วัสดุนี้มีอยู่ในใบเบิกวัสดุแล้ว (ห้ามเลือกวัสดุซ้ำ)',
         });
       }
       seen.add(item.materialId);

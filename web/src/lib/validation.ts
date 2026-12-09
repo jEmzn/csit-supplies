@@ -36,6 +36,30 @@ export function validatePurchaseForm(v: PurchaseFormValues, today: string = toda
   return e;
 }
 
+/**
+ * BR-15: a catalogue material may only be requested when the total quantity of its lines is
+ * more than `available` (otherwise requisition it instead). Returns the quantity error per line index.
+ */
+export function purchaseStockErrors(
+  lines: { materialId: number | null; quantity: string; available?: number; unit: string }[],
+): Record<number, string> {
+  const totals = new Map<number, number>();
+  for (const line of lines) {
+    const qty = parseQty(line.quantity);
+    if (line.materialId === null || qty === null) continue;
+    totals.set(line.materialId, (totals.get(line.materialId) ?? 0) + qty);
+  }
+  const errors: Record<number, string> = {};
+  lines.forEach((line, index) => {
+    if (line.materialId === null || line.available === undefined || !totals.has(line.materialId)) return;
+    const available = Math.max(0, line.available);
+    if (totals.get(line.materialId)! <= available) {
+      errors[index] = VALIDATION_TEXT.purchaseCoveredByStock(available, line.unit);
+    }
+  });
+  return errors;
+}
+
 export function buildPurchaseItem(v: PurchaseFormValues): CreatePurchaseRequestItem {
   const quantity = parseQty(v.quantity) ?? 0;
   if (v.mode === "existing") {
@@ -60,7 +84,6 @@ export interface ReceiptFormValues {
   materialId: number | null;
   quantity: string;
   receivedDate: string; // YYYY-MM-DD
-  note: string;
 }
 export type ReceiptErrors = Partial<Record<"materialId" | "quantity" | "receivedDate", string>>;
 
@@ -79,7 +102,6 @@ export function buildReceiptBody(v: ReceiptFormValues, today: string = todayBang
     quantity: parseQty(v.quantity) ?? 0,
     // today -> let the server use "now"; past dates are sent as noon Bangkok time
     receivedAt: v.receivedDate === today ? null : `${v.receivedDate}T12:00:00+07:00`,
-    note: v.note.trim() || null,
   };
 }
 

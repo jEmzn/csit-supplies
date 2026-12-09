@@ -30,12 +30,11 @@ describe('Requisitions (e2e)', () => {
     type: 'OFFICIAL',
     roomId: null,
     otherLocation: null,
-    officialTask: 'งานประชุมกรรมการภาควิชา',
     purpose: null,
     items: [{ materialId: 5, requestedQty: 10 }],
   };
 
-  it('allows officers to update places and official tasks, and uses the saved values in detail', async () => {
+  it('allows officers to update places (not on OFFICIAL), and uses the saved values in detail', async () => {
     const place = '/requisitions/1/location';
     const task = '/requisitions/2/location';
     const roomRecord = (await ctx.as('officer').get('/requisitions/1').expect(200)).body;
@@ -44,17 +43,30 @@ describe('Requisitions (e2e)', () => {
     expect(officialRecord.type).toBe('OFFICIAL');
     await ctx.as('requester1').patch(place, { roomId: 2 }).expect(403);
     await ctx.as('officer').patch(place, { roomId: 99999 }).expect(400);
-    const updated = (await ctx.as('officer').patch(place, { otherLocation: 'ลานกิจกรรม' }).expect(200)).body;
-    expect(updated).toMatchObject({ status: roomRecord.status, room: null, location: 'ลานกิจกรรม', items: roomRecord.items });
-    expect((await ctx.as('officer').get('/requisitions/1').expect(200)).body.location).toBe('ลานกิจกรรม');
-    await ctx.as('officer').patch(place, {
-      roomId: roomRecord.room?.id ?? null,
-      otherLocation: roomRecord.otherLocation,
-    }).expect(200);
-    await ctx.as('officer').patch(task, { roomId: 2 }).expect(400);
-    const revised = (await ctx.as('officer').patch(task, { officialTask: 'ประชุมฝ่ายพัสดุ' }).expect(200)).body;
-    expect(revised).toMatchObject({ status: officialRecord.status, room: null, location: 'ประชุมฝ่ายพัสดุ' });
-    await ctx.as('officer').patch(task, { officialTask: officialRecord.officialTask }).expect(200);
+    const updated = (
+      await ctx.as('officer').patch(place, { otherLocation: 'ลานกิจกรรม' }).expect(200)
+    ).body;
+    expect(updated).toMatchObject({
+      status: roomRecord.status,
+      room: null,
+      location: 'ลานกิจกรรม',
+      items: roomRecord.items,
+    });
+    expect((await ctx.as('officer').get('/requisitions/1').expect(200)).body.location).toBe(
+      'ลานกิจกรรม',
+    );
+    await ctx
+      .as('officer')
+      .patch(place, {
+        roomId: roomRecord.room?.id ?? null,
+        otherLocation: roomRecord.otherLocation,
+      })
+      .expect(200);
+    const rejected = await ctx.as('officer').patch(task, { roomId: 2 }).expect(400);
+    expect(rejected.body.error.details[0].field).toBe('type');
+    expect((await ctx.as('officer').get('/requisitions/2').expect(200)).body.location).toBe(
+      officialRecord.location,
+    );
   });
 
   describe('POST /requisitions — 3 location variants (F1)', () => {
@@ -118,7 +130,7 @@ describe('Requisitions (e2e)', () => {
       expect(res.body.number.startsWith(currentPrefix())).toBe(true);
     });
 
-    it('official: location = officialTask; unrelated fields stored as null', async () => {
+    it('official: no location is asked for; unrelated fields stored as null', async () => {
       const res = await ctx
         .as('requester2')
         .post('/requisitions', { ...officialBody, roomId: 2, otherLocation: 'ignored' })
@@ -127,8 +139,8 @@ describe('Requisitions (e2e)', () => {
         type: 'OFFICIAL',
         room: null,
         otherLocation: null,
-        officialTask: 'งานประชุมกรรมการภาควิชา',
-        location: 'งานประชุมกรรมการภาควิชา',
+        officialTask: null,
+        location: '',
       });
     });
 
@@ -172,7 +184,6 @@ describe('Requisitions (e2e)', () => {
         { ...activityBody, otherLocation: '   ' },
         'otherLocation',
       ],
-      ['OFFICIAL without officialTask', { ...officialBody, officialTask: null }, 'officialTask'],
       [
         'requestedQty 0',
         { ...roomBody, items: [{ materialId: 1, requestedQty: 0 }] },
@@ -189,7 +200,7 @@ describe('Requisitions (e2e)', () => {
         'items[0].requestedQty',
       ],
       ['empty items', { ...roomBody, items: [] }, 'items'],
-      ['missing items', { type: 'OFFICIAL', officialTask: 'x' }, 'items'],
+      ['missing items', { type: 'OFFICIAL' }, 'items'],
       ['unknown type', { ...roomBody, type: 'PERSONAL' }, 'type'],
       [
         'duplicate material (BR-4)',

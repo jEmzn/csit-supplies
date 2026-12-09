@@ -73,7 +73,7 @@ class Swim:
         p = ""
         if pts:
             p = '<Array as="points">' + "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in pts) + "</Array>"
-        self.cells.append(f'<mxCell id="{cid}" value="{escape(label)}" style="{st}" edge="1" parent="1" '
+        self.cells.append(f'<mxCell id="{cid}" value="{escape(label, {'"': '&quot;'})}" style="{st}" edge="1" parent="1" '
                           f'source="{s}" target="{t}"><mxGeometry relative="1" as="geometry">{p}</mxGeometry></mxCell>')
 
     def write(self, path, diagram_id):

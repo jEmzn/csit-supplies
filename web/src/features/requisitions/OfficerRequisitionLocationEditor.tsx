@@ -18,7 +18,7 @@ export function OfficerRequisitionLocationEditor({ requisition }: { requisition:
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<RequisitionDraftHeader | null>(null);
   const [errors, setErrors] = useState<HeaderErrors>({});
-  const title = requisition.type === "OFFICIAL" ? REQUISITIONS_TEXT.editOfficialTask : REQUISITIONS_TEXT.editLocation;
+  const title = REQUISITIONS_TEXT.editLocation;
   const update = useMutation({
     mutationFn: (body: UpdateRequisitionLocationRequest) => api.updateRequisitionLocation(requisition.id, body),
     onSuccess: (updated) => {
@@ -35,7 +35,6 @@ export function OfficerRequisitionLocationEditor({ requisition }: { requisition:
       type: requisition.type,
       room: requisition.room?.id ?? (requisition.otherLocation ? OTHER_LOCATION : null),
       otherLocation: requisition.otherLocation ?? "",
-      officialTask: requisition.officialTask ?? "",
     });
   }
 
@@ -45,8 +44,8 @@ export function OfficerRequisitionLocationEditor({ requisition }: { requisition:
     const fieldErrors = validateRequisitionHeader(draft);
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) return;
-    const { roomId, otherLocation, officialTask } = buildRequisitionLocation(draft);
-    update.mutate({ roomId, otherLocation, officialTask });
+    const { roomId, otherLocation } = buildRequisitionLocation(draft);
+    update.mutate({ roomId, otherLocation });
   }
 
   return (

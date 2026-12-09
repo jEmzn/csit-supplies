@@ -117,7 +117,9 @@ export const api = {
   purchaseRequests: (status?: PurchaseRequestStatus | "", page = 1, pageSize = 50) =>
     apiFetch<PurchaseRequestPage>("/purchase-requests", { query: { status, page, pageSize } }),
   purchaseRequest: (id: number) => apiFetch<PurchaseRequest>(`/purchase-requests/${id}`),
-  updatePurchaseRequestStatus: (id: number, status: Exclude<PurchaseRequestStatus, "PENDING">) =>
+  cancelPurchaseRequest: (id: number) =>
+    apiFetch<PurchaseRequest>(`/purchase-requests/${id}/cancel`, { method: "POST" }),
+  updatePurchaseRequestStatus: (id: number, status: Exclude<PurchaseRequestStatus, "PENDING" | "CANCELLED">) =>
     apiFetch<PurchaseRequest>(`/purchase-requests/${id}/status`, {
       method: "PATCH",
       body: { status },

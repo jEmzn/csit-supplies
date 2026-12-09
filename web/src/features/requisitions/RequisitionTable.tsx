@@ -28,7 +28,7 @@ export function RequisitionTable({ items, basePath, showRequester }: Props) {
             {showRequester && <th>{COMMON_TEXT.requester}</th>}
             <th>{COMMON_TEXT.location}</th>
             <th className="num">{REQUISITIONS_TEXT.itemCount}</th>
-            <th>{COMMON_TEXT.status}</th>
+            <th>{REQUISITIONS_TEXT.timelineLabel}</th>
           </tr>
         </thead>
         <tbody>
@@ -53,11 +53,11 @@ export function RequisitionTable({ items, basePath, showRequester }: Props) {
               </td>
               <td data-label={REQUISITIONS_TEXT.requestedOn}>{formatThaiDate(r.requestedAt)}</td>
               {showRequester && <td data-label={COMMON_TEXT.requester}>{r.requester.name}</td>}
-              <td data-label={COMMON_TEXT.location}>{r.location}</td>
+              <td data-label={COMMON_TEXT.location}>{r.location || COMMON_TEXT.unavailable}</td>
               <td className="num" data-label={REQUISITIONS_TEXT.itemCount}>
                 {r.itemCount}
               </td>
-              <td data-label={COMMON_TEXT.status}>
+              <td data-label={REQUISITIONS_TEXT.timelineLabel}>
                 <StatusBadge status={r.status} />
               </td>
             </tr>

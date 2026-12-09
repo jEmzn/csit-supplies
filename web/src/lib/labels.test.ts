@@ -19,8 +19,8 @@ describe("enum -> Thai label mapping (01-domain.md section 2)", () => {
   });
 
   it("maps RequisitionType", () => {
-    expect(requisitionTypeLabel("ROOM_ACTIVITY")).toBe("ใช้ในสถานที่และกิจกรรม");
-    expect(requisitionTypeLabel("OFFICIAL")).toBe("ใช้ในราชการ");
+    expect(requisitionTypeLabel("ROOM_ACTIVITY")).toBe("เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม");
+    expect(requisitionTypeLabel("OFFICIAL")).toBe("เพื่อใช้ในงานราชการ");
   });
 
   it("maps RequisitionStatus", () => {
@@ -33,12 +33,12 @@ describe("enum -> Thai label mapping (01-domain.md section 2)", () => {
   it("maps PurchaseRequestStatus", () => {
     expect(purchaseStatusLabel("PENDING")).toBe("รอดำเนินการ");
     expect(purchaseStatusLabel("IN_PROGRESS")).toBe("กำลังดำเนินการ");
-    expect(purchaseStatusLabel("DONE")).toBe("ดำเนินการเสร็จสิ้น");
+    expect(purchaseStatusLabel("DONE")).toBe("เสร็จสิ้น");
   });
 
   it("has a Thai label for every NotificationType", () => {
     expect(Object.keys(NOTIFICATION_TYPE_LABEL)).toHaveLength(7);
-    expect(notificationTypeLabel("NEW_PURCHASE_REQUEST")).toBe("คำขอจัดซื้อใหม่");
+    expect(notificationTypeLabel("NEW_PURCHASE_REQUEST")).toBe("คำขอจัดซื้อเพิ่มใหม่");
   });
 
   it("falls back to a dash for unknown / empty values instead of leaking enum text", () => {

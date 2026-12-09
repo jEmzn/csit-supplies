@@ -6,8 +6,8 @@ import { mockFetch, renderWithProviders } from "@/test/utils";
 import { notification, officer, requester } from "@/test/fixtures";
 import { navState, router } from "@/test/navigation-mock";
 
-const unread = notification({ id: 31, type: "NEW_REQUISITION", refId: 7, message: "ใบเบิกใหม่ REQ-202612-0007 จาก อ.สมชาย ใจดี: ปากกา 12 ด้าม" });
-const read = notification({ id: 2, type: "PURCHASE_REQUEST_DONE", refType: "PURCHASE_REQUEST", refId: 1, isRead: true, message: "คำขอจัดซื้อ ปากกา 12 ด้าม ดำเนินการเสร็จสิ้นแล้ว" });
+const unread = notification({ id: 31, type: "NEW_REQUISITION", refId: 7, message: "ใบเบิกวัสดุใหม่ REQ-202612-0007 จาก อ.สมชาย ใจดี: ปากกา 12 ด้าม" });
+const read = notification({ id: 2, type: "PURCHASE_REQUEST_DONE", refType: "PURCHASE_REQUEST", refId: 1, isRead: true, message: "คำขอจัดซื้อเพิ่ม ปากกา 12 ด้าม ดำเนินการเสร็จสิ้นแล้ว" });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -37,7 +37,7 @@ describe("NotificationBell (C-01)", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAttribute("data-read", "false");
     expect(items[1]).toHaveAttribute("data-read", "true");
-    expect(items[0]).toHaveTextContent("ใบเบิกใหม่");
+    expect(items[0]).toHaveTextContent("ใบเบิกวัสดุใหม่");
     expect(items[0]).toHaveTextContent("REQ-202612-0007 · อ.สมชาย ใจดี");
     expect(items[0]).not.toHaveTextContent("ปากกา 12 ด้าม");
     expect(items[1]).toHaveTextContent("PR-0001");
@@ -116,7 +116,7 @@ describe("NotificationBell (C-01)", () => {
 
   it("refreshes data and shows popups only for newly submitted requests", async () => {
     let n = 0;
-    const purchase = notification({ id: 32, type: "NEW_PURCHASE_REQUEST", refType: "PURCHASE_REQUEST", refId: 2, message: "คำขอจัดซื้อใหม่จาก อ.สมชาย ใจดี: ปากกา 12 ด้าม" });
+    const purchase = notification({ id: 32, type: "NEW_PURCHASE_REQUEST", refType: "PURCHASE_REQUEST", refId: 2, message: "คำขอจัดซื้อเพิ่มใหม่จาก อ.สมชาย ใจดี: ปากกา 12 ด้าม" });
     const statusUpdate = { ...read, id: 33, isRead: false };
     mockFetch({
       "GET /notifications": () => {
@@ -139,8 +139,8 @@ describe("NotificationBell (C-01)", () => {
     expect(toaster).toHaveAttribute("data-x-position", "center");
     expect(toaster).toHaveAttribute("data-y-position", "bottom");
     expect(notices.map((notice) => notice.textContent)).toEqual(expect.arrayContaining([
-      "คำขอจัดซื้อใหม่ PR-0002",
-      "ใบเบิกใหม่ REQ-202612-0007",
+      "คำขอจัดซื้อเพิ่มใหม่ PR-0002",
+      "ใบเบิกวัสดุใหม่ REQ-202612-0007",
     ]));
     expect(screen.getByTestId("notification-badge")).toHaveTextContent("3");
   });

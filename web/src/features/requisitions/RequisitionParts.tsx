@@ -16,7 +16,7 @@ interface StatusCardProps {
 }
 
 export function RequisitionStatusCard({ requisition: r, officerActions, locationEditor }: StatusCardProps) {
-  const locationLabel = r.type === "OFFICIAL" ? REQUISITIONS_TEXT.officialDuty : COMMON_TEXT.location;
+  const locationLabel = COMMON_TEXT.location;
   return (
     <CardSection className="grid shrink-0 gap-3 p-3 sm:p-4">
       <section aria-label={REQUISITIONS_TEXT.requisitionInfo} className="min-w-0">
@@ -26,11 +26,7 @@ export function RequisitionStatusCard({ requisition: r, officerActions, location
             { label: COMMON_TEXT.requester, value: r.requester.name, testId: "req-requester" },
             { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at" },
             { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(r.type), testId: "req-type" },
-            {
-              label: locationLabel,
-              value: locationEditor ?? r.location,
-              testId: "req-location",
-            },
+            ...(r.type === "ROOM_ACTIVITY" ? [{ label: locationLabel, value: locationEditor ?? r.location, testId: "req-location" }] : []),
             ...(r.purchaseRequestId ? [{
               label: REQUISITIONS_TEXT.fromPurchaseRequest,
               value: (

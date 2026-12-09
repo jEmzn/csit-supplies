@@ -22,7 +22,7 @@ export interface DraftState {
 }
 
 export const EMPTY_DRAFT: DraftState = {
-  header: { type: null, room: null, otherLocation: "", officialTask: "" },
+  header: { type: null, room: null, otherLocation: "" },
   lines: [],
 };
 
@@ -43,8 +43,8 @@ function load(): DraftState {
     if (raw) {
       const parsed = JSON.parse(raw) as DraftState;
       if (parsed?.header && Array.isArray(parsed.lines)) {
-        const { type, room, otherLocation, officialTask } = parsed.header;
-        return { header: { type, room, otherLocation, officialTask }, lines: parsed.lines };
+        const { type, room, otherLocation } = parsed.header;
+        return { header: { type, room, otherLocation }, lines: parsed.lines };
       }
     }
   } catch {

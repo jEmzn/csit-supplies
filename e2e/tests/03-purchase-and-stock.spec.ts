@@ -13,21 +13,45 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByTestId('purchase-request-dialog')).toBeVisible();
     await expect(page.getByTestId('selected-material')).toContainText('กระดาษ A4');
     // "where will it be used" starts with the room already chosen on the requisition page
-    await expect(page.getByTestId('pr-usage').getByRole('radio', { name: 'ใช้ในสถานที่และกิจกรรม' })).toBeChecked();
+    await expect(page.getByTestId('pr-usage').getByRole('radio', { name: 'เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม' })).toBeChecked();
     await expect(page.getByTestId('pr-room-select')).toContainText('SC2-201');
     await page.getByTestId('pr-quantity').fill('20');
     await pickCalendarDate(page, 'pr-needed-date', futureDate());
     await page.getByTestId('pr-reason').fill('กระดาษหมด ใช้พิมพ์เอกสารประกอบการสอน');
     await page.getByTestId('pr-submit').click();
-    await expect(page.getByTestId('pr-summary-usage')).toContainText('ใช้ในสถานที่และกิจกรรม · SC2-201');
+    await expect(page.getByTestId('pr-summary-usage')).toContainText('เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม');
+    await expect(page.getByTestId('pr-summary-location')).toHaveText('SC2-201');
     await confirmModal(page);
     await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
     await expect(page).toHaveURL(/\/requisitions\/new$/);
     await page.getByTestId('nav-item-status').click();
-    await expect(page.getByRole('tab', { name: 'ใบเบิกของฉัน' })).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('tab', { name: 'คำขอจัดซื้อของฉัน' }).click();
+    await expect(page.getByRole('tab', { name: 'ใบเบิกวัสดุของฉัน' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'คำขอจัดซื้อเพิ่มของฉัน' }).click();
     await expect(page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(page.getByTestId('purchase-row').first()).toHaveAttribute('data-status', 'PENDING');
+  });
+
+  test('F2 (BR-15): cannot request a material whose available stock already covers the quantity', async ({ page }) => {
+    await login(page, USERS.requester2);
+    await chooseRoom(page);
+    await page.getByTestId('open-purchase-request').click();
+    await page.getByTestId('material-autocomplete').fill('PP-002');
+    const option = page.getByTestId('autocomplete-option').filter({ hasText: 'กระดาษ A3' });
+    await expect(option).toContainText('ยอดที่เบิกได้ตอนนี้ 5 รีม');
+    await option.click();
+    await expect(page.getByTestId('selected-material-available')).toHaveText('ยอดที่เบิกได้ตอนนี้ 5 รีม');
+    await expect(page.getByTestId('purchase-form')).toContainText('ต้องขอจัดซื้อมากกว่า 5 รีม');
+    await page.getByTestId('pr-quantity').fill('3');
+    await pickCalendarDate(page, 'pr-needed-date', futureDate());
+    await page.getByTestId('pr-reason').fill('สำรองไว้ใช้');
+    await page.getByTestId('pr-submit').click();
+    await expect(page.getByTestId('pr-form-error')).toContainText('ขอจัดซื้อเพิ่มไม่ได้');
+    await expect(page.getByTestId('error-pr-quantity')).toHaveText('ยอดที่เบิกได้ยังมี 5 รีม จำนวนที่ขอจัดซื้อเพิ่มต้องมากกว่ายอดที่เบิกได้');
+    await expect(page.getByTestId('pr-quantity')).toBeFocused();
+    await expect(page.getByTestId('pr-summary')).toHaveCount(0);
+    await page.getByTestId('pr-quantity').fill('8');
+    await page.getByTestId('pr-submit').click();
+    await expect(page.getByTestId('pr-summary')).toContainText('8 รีม');
   });
 
   test('F2: requester can also request a material that is not in the system', async ({ page }) => {
@@ -44,14 +68,37 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await confirmModal(page);
     await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
     await page.getByTestId('nav-item-status').click();
-    await page.getByRole('tab', { name: 'คำขอจัดซื้อของฉัน' }).click();
+    await page.getByRole('tab', { name: 'คำขอจัดซื้อเพิ่มของฉัน' }).click();
     await expect(page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(page.getByTestId('purchase-table')).toContainText('ปากกาเลเซอร์พอยเตอร์');
   });
 
+  test('F2 (BR-16): requester cancels a pending purchase request; the officer sees it as cancelled', async ({ page, browser }) => {
+    await login(page, USERS.requester2);
+    await page.goto('/requisitions/status?tab=purchases');
+    await page.getByTestId('purchase-row').filter({ hasText: 'ปากกาเลเซอร์พอยเตอร์' }).click();
+    await expect(page).toHaveURL(/\/purchase-requests\/\d+$/);
+    const code = (await page.getByTestId('page-title').textContent())!.trim();
+    await page.getByTestId('cancel-purchase-request').click();
+    await expect(page.getByRole('dialog')).toContainText(`ยืนยันการยกเลิกคำขอจัดซื้อเพิ่ม ${code}?`);
+    await confirmModal(page);
+    await expect(page.getByTestId('status-badge')).toHaveText('ยกเลิก');
+    await expect(page.getByTestId('cancel-purchase-request')).toHaveCount(0);
+    await expect(page.getByTestId('timeline-CANCELLED')).toBeVisible();
+
+    const o = await loginInNewContext(browser, USERS.officer);
+    await o.page.goto('/officer/purchase-requests');
+    await o.page.getByRole('tab', { name: /ยกเลิก/ }).click();
+    await o.page.getByTestId('purchase-row').filter({ hasText: 'ปากกาเลเซอร์พอยเตอร์' }).click();
+    await expect(o.page.getByTestId('status-badge')).toHaveText('ยกเลิก');
+    await expect(o.page.getByTestId('mark-in-progress')).toHaveCount(0);
+    await o.context.close();
+  });
+
   test('F2: officer receives the stock, then marks the request done → PENDING requisition for the requester', async ({ page, browser }) => {
     await login(page, USERS.officer);
-    await openNotification(page, 'กระดาษ A4');
+    // the bell shows the request code and requester (newest first), not the materials
+    await openNotification(page, /PR-\d+ · อ\.สมชาย/);
     await expect(page).toHaveURL(/\/officer\/purchase-requests\/\d+$/);
     const detailUrl = page.url();
     await expect(page.getByTestId('pr-usage')).toContainText('SC2-201');
@@ -72,7 +119,8 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await page.goto(detailUrl);
     await expect(page.getByTestId('completion-shortages')).toHaveCount(0);
     await page.getByTestId('mark-done').click();
-    await expect(page.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ/)).toBeVisible();
+    await expect(page.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ$/)).toBeVisible();
+    await expect(page.getByTestId('confirm-modal-confirm')).toHaveText('ยืนยัน');
     await confirmModal(page);
     await expect(page.getByTestId('mark-done')).toHaveCount(0);
     const link = page.getByTestId('pr-requisition-link');
@@ -90,7 +138,7 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByText(number).first()).toBeVisible();
 
     const r = await loginInNewContext(browser, USERS.requester1);
-    await openNotification(r.page, 'ระบบสร้างใบเบิก');
+    await openNotification(r.page, 'ระบบสร้างใบเบิกวัสดุ');
     await expect(r.page).toHaveURL(/\/requisitions\/\d+$/);
     await expect(r.page.getByTestId('req-location')).toContainText('SC2-201');
     await expect(r.page.getByTestId('req-source-purchase')).toContainText(/PR-\d{4}/);

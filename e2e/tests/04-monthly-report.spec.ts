@@ -27,7 +27,7 @@ test.describe('F3 monthly report', () => {
     await expect(pp.getByTestId('carried-over')).toHaveText(/18/);
     await expect(pp.getByTestId('issued')).toHaveText(/18/);
     await expect(pp.getByTestId('closing')).toHaveText(/^\s*0\s*$/);
-    await page.getByRole('tab', { name: 'รายการเบิก' }).click();
+    await page.getByRole('tab', { name: 'รายงานวัสดุตามใบเบิก' }).click();
     for (const n of ['REQ-202611-0001', 'REQ-202611-0002', 'REQ-202611-0003']) {
       await expect(page.locator(`[data-testid="report-requisition-row"][data-number="${n}"]`).first()).toBeVisible();
     }
@@ -36,8 +36,8 @@ test.describe('F3 monthly report', () => {
   test('September 2026 shows the table but the empty-requisitions message', async ({ page }) => {
     await pickMonth(page, 2026, 9);
     await expect(page.getByTestId('report-summary')).toBeVisible();
-    await page.getByRole('tab', { name: 'รายการเบิก' }).click();
-    await expect(page.getByTestId('report-empty')).toContainText('ไม่พบรายการเบิกในเดือนที่เลือก');
+    await page.getByRole('tab', { name: 'รายงานวัสดุตามใบเบิก' }).click();
+    await expect(page.getByTestId('report-empty')).toContainText('ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก');
   });
 
   test('December 2026 now contains what the earlier flows issued and received', async ({ page }) => {
@@ -45,7 +45,7 @@ test.describe('F3 monthly report', () => {
     // 25 reams received by the officer before marking the purchase request DONE (03-purchase-and-stock)
     await expect(summary(page, 'PP-001').getByTestId('received')).toHaveText(/25/);
     await expect(summary(page, 'ST-001').getByTestId('issued')).toHaveText(/3/);
-    await page.getByRole('tab', { name: 'รายการเบิก' }).click();
+    await page.getByRole('tab', { name: 'รายงานวัสดุตามใบเบิก' }).click();
     await expect(page.getByTestId('report-requisition-row').first()).toBeVisible();
     // switch months without refreshing
     await page.getByTestId('period-select').click();

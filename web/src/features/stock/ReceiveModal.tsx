@@ -10,7 +10,7 @@ import type { Material } from "@/api/types";
 import { todayBangkok } from "@/lib/date";
 import { buildReceiptBody, validateReceiptForm, type ReceiptErrors } from "@/lib/validation";
 import { Button } from "@/components/ui/shadcn/button";
-import { SelectField, TextAreaField, TextField } from "@/components/patterns/FormFields";
+import { SelectField, TextField } from "@/components/patterns/FormFields";
 import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Modal } from "@/components/patterns/AppDialog";
@@ -28,14 +28,13 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
   const [materialId, setMaterialId] = useState<number | null>(initialMaterialId);
   const [quantity, setQuantity] = useState("");
   const [receivedDate, setReceivedDate] = useState(today);
-  const [note, setNote] = useState("");
   const [errors, setErrors] = useState<ReceiptErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const material = materials.find((m) => m.id === materialId) ?? null;
 
   const save = useMutation({
-    mutationFn: () => api.createStockReceipt(buildReceiptBody({ materialId, quantity, receivedDate, note }, today)),
+    mutationFn: () => api.createStockReceipt(buildReceiptBody({ materialId, quantity, receivedDate }, today)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["stock-receipts"] });
@@ -53,7 +52,7 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const errs = validateReceiptForm({ materialId, quantity, receivedDate, note }, today);
+    const errs = validateReceiptForm({ materialId, quantity, receivedDate }, today);
     setErrors(errs);
     setFormError(null);
     if (Object.keys(errs).length === 0) save.mutate();
@@ -105,7 +104,6 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
         data-testid="receive-date"
         id="receive-date"
       />
-      <TextAreaField label={STOCK_TEXT.note} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} data-testid="receive-note" id="receive-note" />
       {formError && <Alert variant="destructive">{formError}</Alert>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onClose} disabled={save.isPending} data-testid="receive-cancel">

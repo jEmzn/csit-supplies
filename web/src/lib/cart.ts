@@ -118,10 +118,9 @@ export interface RequisitionDraftHeader {
   /** room id, or "OTHER" for "สถานที่อื่น", or null when nothing chosen. */
   room: number | typeof OTHER_LOCATION | null;
   otherLocation: string;
-  officialTask: string;
 }
 
-export type HeaderErrors = Partial<Record<"type" | "room" | "otherLocation" | "officialTask", string>>;
+export type HeaderErrors = Partial<Record<"type" | "room" | "otherLocation", string>>;
 type DraftErrors = HeaderErrors & { items?: string };
 
 export function validateRequisitionHeader(header: RequisitionDraftHeader): HeaderErrors {
@@ -133,8 +132,6 @@ export function validateRequisitionHeader(header: RequisitionDraftHeader): Heade
     } else if (header.room === OTHER_LOCATION && !header.otherLocation.trim()) {
       errors.otherLocation = REQUISITIONS_TEXT.locationRequired;
     }
-  } else if (!header.officialTask.trim()) {
-    errors.officialTask = REQUISITIONS_TEXT.officialTaskRequired;
   }
   return errors;
 }
@@ -146,18 +143,18 @@ export function validateRequisitionDraft(header: RequisitionDraftHeader, cart: C
   return errors;
 }
 
-export type RequisitionLocation = Pick<CreateRequisitionRequest, "type" | "roomId" | "otherLocation" | "officialTask">;
+export type RequisitionLocation = Pick<CreateRequisitionRequest, "type" | "roomId" | "otherLocation">;
 
 /** Type + location fields of the API body (fields unrelated to the type are sent as null). */
 export function buildRequisitionLocation(header: RequisitionDraftHeader): RequisitionLocation {
   if (!header.type) throw new Error(REQUISITIONS_TEXT.typeRequired);
   if (header.type === "OFFICIAL") {
-    return { type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: header.officialTask.trim() };
+    return { type: "OFFICIAL", roomId: null, otherLocation: null };
   }
   if (typeof header.room === "number") {
-    return { type: "ROOM_ACTIVITY", roomId: header.room, otherLocation: null, officialTask: null };
+    return { type: "ROOM_ACTIVITY", roomId: header.room, otherLocation: null };
   }
-  return { type: "ROOM_ACTIVITY", roomId: null, otherLocation: header.otherLocation.trim(), officialTask: null };
+  return { type: "ROOM_ACTIVITY", roomId: null, otherLocation: header.otherLocation.trim() };
 }
 
 export function buildCreateRequisitionBody(header: RequisitionDraftHeader, cart: CartLine[]): CreateRequisitionRequest {

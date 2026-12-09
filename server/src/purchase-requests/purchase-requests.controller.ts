@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { ParseIdPipe } from '../common/http/parse-id.pipe';
@@ -45,6 +45,13 @@ export class PurchaseRequestsController {
   @Get(':id')
   detail(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
     return this.purchaseRequests.getForUser(user, id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @Roles('REQUESTER')
+  cancel(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.purchaseRequests.cancel(user, id);
   }
 
   @Patch(':id/status')

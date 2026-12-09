@@ -6,6 +6,8 @@ import { Search, SlidersHorizontal } from "lucide-react";
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUESTER_STATUS_TEXT as text } from "@/constants/requester-status";
 import { PURCHASE_STATUS_LABEL, REQUISITION_STATUS_LABEL } from "@/constants/status-labels";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
+import { PURCHASE_TEXT } from "@/constants/purchase";
 import { requesterStatusPath } from "@/lib/nav";
 import { MyRequisitionsScreen } from "@/features/requisitions/MyRequisitionsScreen";
 import { MyPurchaseRequestsScreen } from "@/features/purchase/MyPurchaseRequestsScreen";
@@ -21,14 +23,15 @@ import { EMPTY_HISTORY_FILTERS, hasHistoryFilters, type HistoryFilters } from ".
 
 const VIEW_TRIGGER = "min-h-10 min-w-0 flex-1 rounded-md border-0 px-1.5 py-1.5 text-center text-sm leading-tight text-balance whitespace-normal data-[state=active]:bg-primary-800 data-[state=active]:text-white";
 
-function HistoryFilterFields({ filters, statuses, update }: {
+function HistoryFilterFields({ filters, statuses, statusLabel, update }: {
   filters: HistoryFilters;
   statuses: Record<string, string>;
+  statusLabel: string;
   update: (patch: Partial<HistoryFilters>) => void;
 }) {
   return (
     <>
-      <SelectField label={COMMON_TEXT.status} value={filters.status} onValueChange={(status) => update({ status })} className="text-sm" data-testid="history-status">
+      <SelectField label={statusLabel} value={filters.status} onValueChange={(status) => update({ status })} className="text-sm" data-testid="history-status">
         <option value="">{COMMON_TEXT.all}</option>
         {Object.entries(statuses).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
       </SelectField>
@@ -45,6 +48,7 @@ export function RequesterStatusScreen() {
   const active = filters[tab];
   const update = (patch: Partial<typeof active>) => setFilters((current) => ({ ...current, [tab]: { ...current[tab], ...patch } }));
   const statuses = tab === "requisitions" ? REQUISITION_STATUS_LABEL : PURCHASE_STATUS_LABEL;
+  const statusLabel = tab === "requisitions" ? REQUISITIONS_TEXT.timelineLabel : PURCHASE_TEXT.timelineLabel;
 
   return (
     <>
@@ -74,12 +78,12 @@ export function RequesterStatusScreen() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" aria-label={text.filters} className="grid w-60 gap-3 md:hidden">
-                  <HistoryFilterFields filters={active} statuses={statuses} update={update} />
+                  <HistoryFilterFields filters={active} statuses={statuses} statusLabel={statusLabel} update={update} />
                 </PopoverContent>
               </Popover>
             </div>
             <div className="mt-3 hidden gap-3 md:grid">
-              <HistoryFilterFields filters={active} statuses={statuses} update={update} />
+              <HistoryFilterFields filters={active} statuses={statuses} statusLabel={statusLabel} update={update} />
             </div>
           </CardSection>
         </div>

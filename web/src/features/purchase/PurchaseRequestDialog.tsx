@@ -1,7 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
@@ -10,7 +10,7 @@ import { COMMON_TEXT } from "@/constants/common";
 import { PURCHASE_TEXT } from "@/constants/purchase";
 import { useToast } from "@/providers/ToastProvider";
 import { todayBangkok, formatThaiDate } from "@/lib/date";
-import { buildPurchaseBody, buildPurchaseItem, validatePurchaseForm, type PurchaseErrors, type PurchaseFormValues, type PurchaseMode } from "@/lib/validation";
+import { buildPurchaseBody, buildPurchaseItem, purchaseStockErrors, validatePurchaseForm, type PurchaseErrors, type PurchaseFormValues, type PurchaseMode } from "@/lib/validation";
 import { Button } from "@/components/ui/shadcn/button";
 import { DetailList } from "@/components/patterns/PageSections";
 import { TextAreaField, TextField } from "@/components/patterns/FormFields";
@@ -24,8 +24,8 @@ import { RequisitionTypeFields } from "@/features/requisitions/RequisitionTypeFi
 import { MaterialAutocomplete } from "./MaterialAutocomplete";
 
 const MAX_MATERIALS = 50;
-const USAGE_FIELDS = ["requisitionType", "roomId", "otherLocation", "officialTask"];
-const EMPTY_USAGE: RequisitionDraftHeader = { type: null, room: null, otherLocation: "", officialTask: "" };
+const USAGE_FIELDS = ["requisitionType", "roomId", "otherLocation"];
+const EMPTY_USAGE: RequisitionDraftHeader = { type: null, room: null, otherLocation: "" };
 
 type DraftItem = {
   key: number;
@@ -41,6 +41,11 @@ function newItem(key: number, material?: Material | null): DraftItem {
   return { key, material, mode: "existing", materialName: "", spec: "", unit: "", quantity: "1" };
 }
 
+/** A line counts as filled once it names a material: picked from the catalogue, or typed for one outside it. */
+function isFilled(item: DraftItem, material: Material | null): boolean {
+  return item.mode === "existing" ? material !== null : item.materialName.trim() !== "";
+}
+
 function PurchaseMaterialFields({ item, material, errors, onChange }: {
   item: DraftItem;
   material: Material | null;
@@ -49,6 +54,9 @@ function PurchaseMaterialFields({ item, material, errors, onChange }: {
 }) {
   const name = useId();
   const field = (key: string) => item.key === 0 ? key : `${key}-${item.key}`;
+  const stockHint = item.mode === "existing" && material && material.available > 0
+    ? PURCHASE_TEXT.quantityMustExceed(material.available, material.unit)
+    : undefined;
   return (
     <div className="grid gap-3">
       <fieldset className="flex flex-col gap-2 sm:flex-row">
@@ -76,7 +84,7 @@ function PurchaseMaterialFields({ item, material, errors, onChange }: {
         label={PURCHASE_TEXT.quantityLabel(item.mode === "existing" ? material?.unit : item.unit)}
         required type="number" inputMode="numeric" min={1} step={1} value={item.quantity}
         onChange={(e) => onChange({ quantity: e.target.value })}
-        error={errors?.quantity} wrapperClassName="sm:max-w-52" data-testid={field("pr-quantity")} id={field("pr-quantity")}
+        hint={stockHint} error={errors?.quantity} className="sm:max-w-52" data-testid={field("pr-quantity")} id={field("pr-quantity")}
       />
     </div>
   );
@@ -90,6 +98,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   onClose: () => void;
 }) {
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const toast = useToast();
   const queryClient = useQueryClient();
   const nextKey = useRef(1);
@@ -112,13 +121,27 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   const roomName = rooms.data?.find((room) => room.id === usage.room)?.name ?? null;
   const preset = catalogue.data?.find((material) => material.id === initialMaterialId) ?? null;
   const picked = items.map((item) => item.material === undefined ? preset : item.material);
-  const values: PurchaseFormValues[] = items.map((item, index) => ({
+  const filled = items.map((item, index) => isFilled(item, picked[index]));
+  // Always keep exactly one empty line at the end: a new line appears once the last one names a material.
+  const lastFilled = filled[filled.length - 1];
+  const trailingEmpties = items.length >= 2 && !filled[filled.length - 1] && !filled[filled.length - 2];
+  useEffect(() => {
+    if (lastFilled && items.length < MAX_MATERIALS) {
+      setItems((current) => [...current, newItem(nextKey.current++, null)]);
+    } else if (trailingEmpties) {
+      setItems((current) => current.slice(0, -1));
+    }
+  }, [lastFilled, trailingEmpties, items.length]);
+  // Lines without a material are left out; if none has one, the first line is validated so its errors show.
+  const submitted = filled.some(Boolean) ? items.flatMap((_, index) => filled[index] ? [index] : []) : [0];
+  const allValues: PurchaseFormValues[] = items.map((item, index) => ({
     ...item,
     materialId: picked[index]?.id ?? null,
     unit: item.mode === "existing" ? picked[index]?.unit ?? "" : item.unit,
     reason,
     neededDate,
   }));
+  const values = submitted.map((index) => allValues[index]);
   const submit = useMutation({
     mutationFn: () => {
       const [first, ...rest] = values;
@@ -143,8 +166,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
             continue;
           }
           const match = /^additionalItems\[(\d+)\]\.(\w+)$/.exec(field);
-          const index = match ? Number(match[1]) + 1 : 0;
-          const row = next[index];
+          const row = next[submitted[match ? Number(match[1]) + 1 : 0]];
           if (row) (row as Record<string, string>)[match?.[2] ?? field] = message;
         }
         setErrors(next);
@@ -156,35 +178,61 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
 
   function onReview(event: FormEvent) {
     event.preventDefault();
-    const invalid = values.map((value) => validatePurchaseForm(value, today));
+    const invalid: PurchaseErrors[] = items.map(() => ({}));
+    for (const index of submitted) invalid[index] = validatePurchaseForm(allValues[index], today);
+    const stockErrors = purchaseStockErrors(submitted.map((index) => ({
+      ...allValues[index],
+      materialId: items[index].mode === "existing" ? allValues[index].materialId : null,
+      available: picked[index]?.available,
+    })));
+    let coveredByStock = false;
+    submitted.forEach((index, position) => {
+      if (stockErrors[position] && !invalid[index].quantity) {
+        invalid[index].quantity = stockErrors[position];
+        coveredByStock = true;
+      }
+    });
     const invalidUsage = validateRequisitionHeader(usage);
     setErrors(invalid);
     setUsageErrors(invalidUsage);
-    setFormError(null);
-    if (invalid.every((row) => Object.keys(row).length === 0) && Object.keys(invalidUsage).length === 0) setConfirmOpen(true);
+    setFormError(coveredByStock ? PURCHASE_TEXT.coveredByStockSummary : null);
+    if (invalid.every((row) => Object.keys(row).length === 0) && Object.keys(invalidUsage).length === 0) {
+      setConfirmOpen(true);
+    } else {
+      // The errors may sit above the visible part of the dialog: bring the first one into view.
+      setTimeout(() => {
+        const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        first?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+        first?.focus({ preventScroll: true });
+      });
+    }
   }
 
   return (
     <Modal
       open
       title={confirmOpen ? PURCHASE_TEXT.confirmSendTitle : COMMON_TEXT.requestPurchase}
-      onClose={confirmOpen ? () => setConfirmOpen(false) : onClose}
+      onClose={onClose}
       busy={submit.isPending}
       size="lg"
       testId="purchase-request-dialog"
       footer={confirmOpen ? (
         <>
-          <Button variant="outline" disabled={submit.isPending} onClick={() => setConfirmOpen(false)} data-testid="confirm-modal-cancel">{COMMON_TEXT.back}</Button>
-          <Button loading={submit.isPending} onClick={() => submit.mutate()} data-testid="confirm-modal-confirm">{PURCHASE_TEXT.confirmSend}</Button>
+          {/* distinct keys: if React reused the submit button's DOM node for "กลับ", the browser would finish the
+              click by submitting the re-rendered form and jump straight back to this confirm step */}
+          <Button key="back" type="button" variant="outline" disabled={submit.isPending} onClick={() => setConfirmOpen(false)} data-testid="confirm-modal-cancel">{COMMON_TEXT.back}</Button>
+          <Button key="confirm" type="button" loading={submit.isPending} onClick={() => submit.mutate()} data-testid="confirm-modal-confirm">{COMMON_TEXT.confirm}</Button>
         </>
       ) : (
-        <Button type="submit" form={formId} variant="accent" data-testid="pr-submit">{PURCHASE_TEXT.reviewAndSend}</Button>
+        <Button key="review" type="submit" form={formId} variant="accent" data-testid="pr-submit">{PURCHASE_TEXT.reviewAndSend}</Button>
       )}
     >
       {confirmOpen ? (
         <div className="grid gap-4" data-testid="pr-summary">
           <ul className="divide-y divide-line rounded-md border border-line">
-            {values.map((value, index) => (
+            {submitted.map((index) => {
+              const value = allValues[index];
+              return (
               <li key={items[index].key} className="flex justify-between gap-3 p-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{value.mode === "existing" ? picked[index]?.name : value.materialName.trim()}</p>
@@ -192,12 +240,13 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
                 </div>
                 <span className="shrink-0">{value.quantity} {value.unit}</span>
               </li>
-            ))}
+              );
+            })}
           </ul>
           <DetailList items={[
             { label: PURCHASE_TEXT.neededDate, value: formatThaiDate(neededDate) },
             { label: PURCHASE_TEXT.reason, value: reason.trim() },
-            { label: PURCHASE_TEXT.usageSection, value: usageSummary(usage, roomName), testId: "pr-summary-usage" },
+            { label: COMMON_TEXT.requisitionType, value: usageSummary(usage, roomName), testId: "pr-summary-usage" },
           ]} />
           <p className="text-sm text-muted">{PURCHASE_TEXT.usageHint}</p>
           {values.some((value) => value.mode === "new") && (
@@ -205,12 +254,12 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
           )}
         </div>
       ) : (
-        <form id={formId} onSubmit={onReview} noValidate className="flex flex-col gap-4" data-testid="purchase-form">
+        <form ref={formRef} id={formId} onSubmit={onReview} noValidate className="flex flex-col gap-4" data-testid="purchase-form">
           {items.map((item, index) => (
             <section key={item.key} className="grid gap-3 rounded-lg border border-line p-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-semibold text-primary">{PURCHASE_TEXT.materialLine(index + 1)}</h3>
-                {items.length > 1 && <Button variant="ghost" size="icon" aria-label={PURCHASE_TEXT.removeMaterial} onClick={() => {
+                {items.length > 1 && filled[index] && <Button variant="ghost" size="icon" aria-label={PURCHASE_TEXT.removeMaterial} onClick={() => {
                   setItems((current) => current.filter((entry) => entry.key !== item.key));
                   setErrors([]);
                   setFormError(null);
@@ -222,12 +271,8 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
               }} />
             </section>
           ))}
-          <Button type="button" variant="outline" className="justify-self-start self-start" disabled={items.length >= MAX_MATERIALS} onClick={() => {
-            const item = newItem(nextKey.current++, null);
-            setItems((current) => [...current, item]);
-          }}><Plus aria-hidden />{PURCHASE_TEXT.addMaterial}</Button>
           <fieldset className="grid gap-2 rounded-lg border border-line p-3" data-testid="pr-usage">
-            <legend className="px-1 font-semibold text-primary">{PURCHASE_TEXT.usageSection}<span className="text-danger-700"> *</span></legend>
+            <legend className="px-1 font-semibold text-primary">{COMMON_TEXT.requisitionType}<span className="text-danger-700"> *</span></legend>
             <p className="text-sm text-muted">{PURCHASE_TEXT.usageHint}</p>
             <RequisitionTypeFields
               header={usage}
@@ -244,17 +289,22 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
             <DatePickerField label={PURCHASE_TEXT.neededDate} required min={today} value={neededDate} onValueChange={setNeededDate} error={errors[0]?.neededDate} data-testid="pr-needed-date" id="pr-needed-date" />
             <TextAreaField label={PURCHASE_TEXT.requestReason} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} error={errors[0]?.reason} data-testid="pr-reason" id="pr-reason" />
           </div>
-          {formError && <Alert variant="destructive">{formError}</Alert>}
+          {formError && <Alert variant="destructive" data-testid="pr-form-error">{formError}</Alert>}
         </form>
       )}
     </Modal>
   );
 }
 
-function usageSummary(usage: RequisitionDraftHeader, roomName: string | null): string {
+/** Type on the first line; for room/activity requisitions the usage location on its own line below. */
+function usageSummary(usage: RequisitionDraftHeader, roomName: string | null): ReactNode {
   if (!usage.type) return "";
-  const where = usage.type === "OFFICIAL"
-    ? usage.officialTask.trim()
-    : typeof usage.room === "number" ? roomName ?? "" : usage.otherLocation.trim();
-  return `${requisitionTypeLabel(usage.type)} · ${where}`;
+  if (usage.type === "OFFICIAL") return requisitionTypeLabel(usage.type);
+  const where = typeof usage.room === "number" ? roomName ?? "" : usage.otherLocation.trim();
+  return (
+    <>
+      <span className="block">{requisitionTypeLabel(usage.type)}</span>
+      <span className="block" data-testid="pr-summary-location">{where}</span>
+    </>
+  );
 }

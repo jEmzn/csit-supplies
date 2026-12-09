@@ -5,7 +5,6 @@ export interface LocationInput {
   type: RequisitionType;
   roomId?: number | null;
   otherLocation: string | null;
-  officialTask: string | null;
 }
 
 export interface ResolvedLocation {
@@ -17,7 +16,7 @@ export interface ResolvedLocation {
 /**
  * BR-3 (stage 2 of POST /requisitions):
  * - ROOM_ACTIVITY needs roomId OR otherLocation (roomId wins when both are sent)
- * - OFFICIAL needs officialTask
+ * - OFFICIAL needs no location (the official task is no longer asked for)
  * Fields unrelated to the chosen type are stored as null.
  */
 export function resolveLocation(input: LocationInput): ResolvedLocation {
@@ -29,18 +28,15 @@ export function resolveLocation(input: LocationInput): ResolvedLocation {
       return { roomId: null, otherLocation: input.otherLocation, officialTask: null };
     throw AppException.field('otherLocation', 'กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม');
   }
-  if (input.officialTask)
-    return { roomId: null, otherLocation: null, officialTask: input.officialTask };
-  throw AppException.field('officialTask', 'กรุณาระบุงานราชการที่จะใช้');
+  return { roomId: null, otherLocation: null, officialTask: null };
 }
 
-/** `location` display text: room name ?? otherLocation ?? officialTask. */
+/** `location` display text: room name ?? otherLocation; empty for OFFICIAL (no location). */
 export function displayLocation(r: {
   room?: { name: string } | null;
   otherLocation: string | null;
-  officialTask: string | null;
 }): string {
-  return r.room?.name ?? r.otherLocation ?? r.officialTask ?? '';
+  return r.room?.name ?? r.otherLocation ?? '';
 }
 
 export interface RequisitionItemForAck {
@@ -66,7 +62,7 @@ export function validateAcknowledgeItems(
     if (seen.has(s.materialId)) {
       errors.push({ field: `items[${index}].materialId`, message: 'ระบุวัสดุนี้ซ้ำ' });
     } else if (!item) {
-      errors.push({ field: `items[${index}].materialId`, message: 'วัสดุนี้ไม่อยู่ในใบเบิก' });
+      errors.push({ field: `items[${index}].materialId`, message: 'วัสดุนี้ไม่อยู่ในใบเบิกวัสดุ' });
     } else if (s.issuedQty < 0 || s.issuedQty > item.requestedQty) {
       errors.push({
         field: `items[${index}].issuedQty`,

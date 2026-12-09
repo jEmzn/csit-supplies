@@ -83,7 +83,7 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
         requisitionId: 3,
         number: 'REQ-202611-0001',
         requester: { id: 1, name: 'อ.สมชาย ใจดี' },
-        location: 'งานรับสมัครนิสิตใหม่',
+        location: '',
         issuedAt: '2026-11-04T11:00:00+07:00',
         items: [{ materialName: 'แฟลชไดรฟ์', unit: 'อัน', issuedQty: 2 }],
       },
@@ -160,7 +160,6 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
       .as('requester1')
       .post('/requisitions', {
         type: 'OFFICIAL',
-        officialTask: 'x',
         items: [{ materialId: 2, requestedQty: 1 }],
       })
       .expect(201);
@@ -170,9 +169,25 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
       .post('/requisitions/6/acknowledge', { items: [{ materialId: 1, issuedQty: 2 }] })
       .expect(200);
     await ctx.as('officer').post('/stock-receipts', { materialId: 3, quantity: 50 }).expect(201);
+    const cancelledPurchase = await ctx
+      .as('requester1')
+      .post('/purchase-requests', {
+        requisitionType: 'OFFICIAL',
+        materialName: 'แฟ้มเอกสาร',
+        unit: 'อัน',
+        quantity: 3,
+        reason: 'ใช้เก็บเอกสาร',
+        neededDate: '2026-12-31',
+      })
+      .expect(201);
+    await ctx
+      .as('requester1')
+      .post(`/purchase-requests/${cancelledPurchase.body.id}/cancel`)
+      .expect(200);
 
     const now = bangkokParts(new Date());
     const r = await report(now.year, now.month);
+    expect(r.purchaseRequestCount).toBe(1);
     expect(r.requisitions).toHaveLength(1);
     expect(r.requisitions[0]).toMatchObject({
       requisitionId: 6,

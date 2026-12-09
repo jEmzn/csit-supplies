@@ -21,10 +21,10 @@ const WORKFLOW_TABS = [
   { value: "IN_PROGRESS", icon: ClipboardList, label: purchaseStatusLabel("IN_PROGRESS") },
   { value: "DONE", icon: ClipboardCheck, label: purchaseStatusLabel("DONE") },
 ] as const;
-const TAB_VALUES: PurchaseRequestTab[] = [...WORKFLOW_TABS.map(({ value }) => value), "ALL"];
+const TAB_VALUES: PurchaseRequestTab[] = [...WORKFLOW_TABS.map(({ value }) => value), "CANCELLED", "ALL"];
 const PAGE_SIZE = 20;
 
-/** S-08 รายการคำขอจัดซื้อ (เจ้าหน้าที่) */
+/** S-08 รายการคำขอจัดซื้อเพิ่ม (เจ้าหน้าที่) */
 export function OfficerPurchaseRequestsScreen() {
   const { user } = useAuth();
   const [tab, setTab] = useState<PurchaseRequestTab>("PENDING");
@@ -50,7 +50,7 @@ export function OfficerPurchaseRequestsScreen() {
         }}
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
       >
-        <StatusTabsList workflow={WORKFLOW_TABS} counts={counts} />
+        <StatusTabsList workflow={WORKFLOW_TABS} cancelledLabel={purchaseStatusLabel("CANCELLED")} counts={counts} />
         {TAB_VALUES.map((value) => (
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
             {value === tab && (

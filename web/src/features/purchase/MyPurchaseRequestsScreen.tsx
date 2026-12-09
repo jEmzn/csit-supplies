@@ -14,7 +14,7 @@ import { purchaseMaterials } from "./purchase-materials";
 import { REQUESTER_STATUS_TEXT } from "@/constants/requester-status";
 import { useRequesterHistory, type HistoryFilters } from "@/features/status/requester-history";
 
-/** S-06 คำขอจัดซื้อของฉัน */
+/** S-06 คำขอจัดซื้อเพิ่มของฉัน */
 export function MyPurchaseRequestsScreen({ filters }: { filters?: HistoryFilters }) {
   const { query, data, setPage, filtered } = useRequesterHistory({
     key: "purchase-requests",

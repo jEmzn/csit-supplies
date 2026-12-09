@@ -52,13 +52,13 @@ describe("addToCart", () => {
     }
   });
 
-  it("BR-5: rejects quantity above available with the 'เบิกได้สูงสุด' message", () => {
+  it("BR-5: rejects quantity above available with the 'ยอดที่เบิกได้' message", () => {
     const stuff = material({ id: 4, code: "ST-004", name: "แปรงลบกระดาน", unit: "อัน", available: 8 });
     const r = addToCart([], stuff, 9);
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.reason).toBe("EXCEEDS_AVAILABLE");
-      expect(r.message).toBe("เบิกได้สูงสุด 8 อัน");
+      expect(r.message).toBe("ยอดที่เบิกได้ 8 อัน");
       expect(r.max).toBe(8);
     }
   });
@@ -70,7 +70,7 @@ describe("addToCart", () => {
     const r = addToCart(first.cart, stuff, 3);
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.message).toBe("เบิกได้สูงสุด 8 อัน (ในตะกร้ามีแล้ว 6)");
+      expect(r.message).toBe("ยอดที่เบิกได้ 8 อัน (ในตะกร้ามีแล้ว 6)");
       expect(r.max).toBe(2);
     }
     expect(addToCart(first.cart, stuff, 2).ok).toBe(true);
@@ -101,7 +101,7 @@ describe("cart editing", () => {
     expect(ok.ok && ok.cart[0].qty).toBe(5);
     const tooMany = setLineQty(cart, 1, 11);
     expect(tooMany.ok).toBe(false);
-    if (!tooMany.ok) expect(tooMany.message).toBe("เบิกได้สูงสุด 10 ด้าม");
+    if (!tooMany.ok) expect(tooMany.message).toBe("ยอดที่เบิกได้ 10 ด้าม");
     expect(setLineQty(cart, 1, 0).ok).toBe(false);
     expect(setLineQty(cart, 99, 1)).toEqual({ ok: true, cart });
   });
@@ -123,7 +123,7 @@ describe("cart editing", () => {
 
 describe("requisition header (BR-3)", () => {
   const line: CartLine = { materialId: 1, code: "A", name: "A", model: null, unit: "อัน", qty: 1, available: 5 };
-  const base: RequisitionDraftHeader = { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" };
+  const base: RequisitionDraftHeader = { type: "ROOM_ACTIVITY", room: null, otherLocation: "" };
 
   it("ROOM_ACTIVITY needs a room or an other-location", () => {
     expect(validateRequisitionDraft(base, [line]).room).toBeTruthy();
@@ -137,9 +137,8 @@ describe("requisition header (BR-3)", () => {
     expect(validateRequisitionDraft({ ...base, room: "OTHER", otherLocation: "ลานกิจกรรม" }, [line])).toEqual({});
   });
 
-  it("OFFICIAL requires officialTask", () => {
-    expect(validateRequisitionDraft({ ...base, type: "OFFICIAL" }, [line]).officialTask).toBeTruthy();
-    expect(validateRequisitionDraft({ ...base, type: "OFFICIAL", officialTask: "ประชุม" }, [line])).toEqual({});
+  it("OFFICIAL needs no room, place or task", () => {
+    expect(validateRequisitionDraft({ ...base, type: "OFFICIAL" }, [line])).toEqual({});
   });
 
   it("needs at least one item", () => {
@@ -148,13 +147,13 @@ describe("requisition header (BR-3)", () => {
 
   it("builds the three request body shapes (room / other location / official)", () => {
     expect(buildCreateRequisitionBody({ ...base, room: 1 }, [line])).toEqual({
-      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null, items: [{ materialId: 1, requestedQty: 1 }],
+      type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, items: [{ materialId: 1, requestedQty: 1 }],
     });
-    expect(buildCreateRequisitionBody({ ...base, room: "OTHER", otherLocation: " ลาน ", officialTask: "ignored" }, [line])).toEqual({
-      type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลาน", officialTask: null, items: [{ materialId: 1, requestedQty: 1 }],
+    expect(buildCreateRequisitionBody({ ...base, room: "OTHER", otherLocation: " ลาน " }, [line])).toEqual({
+      type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลาน", items: [{ materialId: 1, requestedQty: 1 }],
     });
-    expect(buildCreateRequisitionBody({ ...base, type: "OFFICIAL", officialTask: "ประชุม", room: 2 }, [line])).toEqual({
-      type: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "ประชุม", items: [{ materialId: 1, requestedQty: 1 }],
+    expect(buildCreateRequisitionBody({ ...base, type: "OFFICIAL", room: 2 }, [line])).toEqual({
+      type: "OFFICIAL", roomId: null, otherLocation: null, items: [{ materialId: 1, requestedQty: 1 }],
     });
   });
 });

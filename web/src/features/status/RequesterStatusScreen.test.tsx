@@ -14,14 +14,14 @@ it("switches between requisitions and purchase requests through one status page"
   });
   const { rerender } = renderWithProviders(<RequesterStatusScreen />, { user: requester });
   const tabs = within(screen.getByRole("tablist", { name: "รายการ" }));
-  expect(tabs.getByRole("tab", { name: "ใบเบิกของฉัน", selected: true })).toBeInTheDocument();
-  expect(await screen.findByText("ยังไม่มีใบเบิก")).toBeInTheDocument();
+  expect(tabs.getByRole("tab", { name: "ใบเบิกวัสดุของฉัน", selected: true })).toBeInTheDocument();
+  expect(await screen.findByText("ยังไม่มีใบเบิกวัสดุ")).toBeInTheDocument();
 
-  await userEvent.click(tabs.getByRole("tab", { name: "คำขอจัดซื้อของฉัน" }));
+  await userEvent.click(tabs.getByRole("tab", { name: "คำขอจัดซื้อเพิ่มของฉัน" }));
   expect(router.replace).toHaveBeenCalledWith("/requisitions/status?tab=purchases", { scroll: false });
   navState.search = new URLSearchParams("tab=purchases");
   rerender(<RequesterStatusScreen />);
-  expect(tabs.getByRole("tab", { name: "คำขอจัดซื้อของฉัน", selected: true })).toBeInTheDocument();
+  expect(tabs.getByRole("tab", { name: "คำขอจัดซื้อเพิ่มของฉัน", selected: true })).toBeInTheDocument();
   expect(await screen.findByTestId("purchase-row")).toBeInTheDocument();
   expect(screen.queryByText("ไทม์ไลน์รายการที่กำลังดำเนินการ")).not.toBeInTheDocument();
 });
@@ -59,7 +59,7 @@ it("combines text and status filters across history pages", async () => {
   expect(screen.queryByText(pending.number)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "ตัวกรองรายการ" }));
   const mobileFilters = within(await screen.findByRole("dialog", { name: "ตัวกรองรายการ" }));
-  await userEvent.click(mobileFilters.getByRole("combobox", { name: "สถานะ" }));
+  await userEvent.click(mobileFilters.getByRole("combobox", { name: "สถานะใบเบิก" }));
   await userEvent.click(await screen.findByRole("option", { name: "ยกเลิก" }));
   expect(await screen.findByText("ไม่พบรายการที่ตรงกับการค้นหา")).toBeInTheDocument();
   await userEvent.click(mobileFilters.getByRole("button", { name: "ล้างตัวกรอง" }));

@@ -59,7 +59,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
   test('F1: room is required, then submit with room SC2-201 succeeds', async ({ page }) => {
     await login(page, USERS.requester1);
-    await page.getByRole('radio', { name: 'ใช้ในสถานที่และกิจกรรม' }).check();
+    await page.getByRole('radio', { name: 'เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม' }).check();
     await page.getByTestId('go-review').click();
     await expect(page.getByTestId('error-room-select')).toBeVisible();
 
@@ -107,9 +107,14 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
   test('Officer corrects the activity place and the requester sees the update', async ({ page, browser }) => {
     await login(page, USERS.requester1);
+    await page.getByRole('radio', { name: 'เพื่อใช้ในงานราชการ' }).check();
+    await expect(page.getByTestId('official-task')).toHaveCount(0);
+    await expect(page.getByTestId('cart-type')).toContainText('เพื่อใช้ในงานราชการ');
+    // only room/activity requisitions have a usage location the officer can correct
     await chooseRoom(page);
     await addToCart(page, 'ST-002', 'ปากกาไวท์บอร์ด สีแดง', 4);
     const number = await reviewAndSubmit(page);
+    await expect(page.getByTestId('req-location')).toContainText('SC2-201');
 
     const o = await loginInNewContext(browser, USERS.officer);
     await o.page.goto('/officer/requisitions');
@@ -118,7 +123,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     const table = o.page.getByTestId('items-table');
     const layout = async () => ({ timeline: await timeline.boundingBox(), table: await table.boundingBox() });
     const beforeEdit = await layout();
-    await o.page.getByRole('button', { name: 'แก้ไขสถานที่' }).click();
+    await o.page.getByRole('button', { name: 'แก้ไขสถานที่ใช้งาน' }).click();
     await o.page.getByRole('option', { name: 'สถานที่อื่น (สำหรับกิจกรรม)' }).click();
     await o.page.getByTestId('edit-location-other-location').fill('ลานกิจกรรมหน้าคณะ');
     expect(await layout()).toEqual(beforeEdit);

@@ -93,22 +93,6 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
         </>
       )}
 
-      {header.type === "OFFICIAL" && (
-        <TextAreaField
-          label={REQUISITIONS_TEXT.officialTask}
-          autoFocus={focusLocation}
-          required
-          maxLength={200}
-          rows={4}
-          className="resize-none"
-          placeholder={REQUISITIONS_TEXT.officialTaskExample}
-          value={header.officialTask}
-          onChange={(event) => onChange({ officialTask: event.target.value })}
-          error={errors.officialTask}
-          data-testid={`${idPrefix}official-task`}
-          id={`${idPrefix}official-task`}
-        />
-      )}
     </div>
   );
 }
