@@ -543,7 +543,7 @@ describe('Requisitions (e2e)', () => {
       expect(res.body).toEqual({
         error: {
           code: 'INVALID_STATUS_TRANSITION',
-          message: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว',
+          message: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว',
         },
       });
     });

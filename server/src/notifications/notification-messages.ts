@@ -21,12 +21,12 @@ export const NotificationMessages = {
     `ใบเบิกวัสดุใหม่ ${number} จาก ${requesterName}: ${items.map(formatQtyLine).join(', ')}`,
   requisitionCancelled: (requesterName: string, number: string) =>
     `${requesterName} ยกเลิกใบเบิกวัสดุ ${number}`,
-  requisitionAcknowledged: (number: string) => `เจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุ ${number} แล้ว กำลังจัดเตรียมวัสดุ`,
+  requisitionAcknowledged: (number: string) => `เจ้าหน้าที่พัสดุรับทราบใบเบิก ${number} แล้ว กำลังจัดเตรียมวัสดุ`,
   requisitionPrepared: (number: string) => `ใบเบิกวัสดุ ${number} จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้`,
   newPurchaseRequest: (requesterName: string, line: QtyLine, additionalCount = 0) =>
     `คำขอจัดซื้อเพิ่มใหม่จาก ${requesterName}: ${purchaseMaterials(line, additionalCount)}`,
   purchaseRequestDone: (line: QtyLine, additionalCount = 0) =>
     `คำขอจัดซื้อเพิ่ม ${purchaseMaterials(line, additionalCount)} ดำเนินการเสร็จสิ้นแล้ว`,
   requisitionAutoCreated: (number: string, purchaseCode: string) =>
-    `ระบบสร้างใบเบิกวัสดุ ${number} ให้แล้วจากคำขอจัดซื้อเพิ่ม ${purchaseCode} รอเจ้าหน้าที่รับทราบ`,
+    `ระบบสร้างใบเบิกวัสดุ ${number} ให้แล้วจากคำขอจัดซื้อเพิ่ม ${purchaseCode} รอเจ้าหน้าที่พัสดุรับทราบ`,
 };

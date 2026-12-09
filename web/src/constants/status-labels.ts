@@ -14,8 +14,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const REQUISITION_TYPE_LABEL: Record<RequisitionType, string> = {
-  ROOM_ACTIVITY: "ใช้ในห้องและกิจกรรม",
-  OFFICIAL: "ใช้ในราชการ",
+  ROOM_ACTIVITY: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม",
+  OFFICIAL: "เพื่อใช้ในงานราชการ",
 };
 
 export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
@@ -28,13 +28,13 @@ export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
 export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
   PENDING: "รอดำเนินการ",
   IN_PROGRESS: "กำลังดำเนินการ",
-  DONE: COMMON_TEXT.purchaseDone,
+  DONE: "เสร็จสิ้น",
 };
 
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   NEW_REQUISITION: "ใบเบิกวัสดุใหม่",
   REQUISITION_CANCELLED: "ยกเลิกใบเบิกวัสดุ",
-  REQUISITION_ACKNOWLEDGED: "รับทราบใบเบิกวัสดุ",
+  REQUISITION_ACKNOWLEDGED: "รับทราบใบเบิก",
   REQUISITION_PREPARED: REQUISITION_STATUS_LABEL.PREPARED,
   NEW_PURCHASE_REQUEST: "คำขอจัดซื้อเพิ่มใหม่",
   PURCHASE_REQUEST_DONE: "คำขอจัดซื้อเพิ่มเสร็จสิ้น",

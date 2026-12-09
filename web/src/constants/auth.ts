@@ -15,6 +15,6 @@ export const AUTH_TEXT = {
   description: "ระบบจัดการวัสดุภาควิชา สำหรับผู้เบิกและเจ้าหน้าที่พัสดุ",
   email: "อีเมล",
   password: "รหัสผ่าน",
-  demoAccounts: "บัญชีสำหรับทดสอบ",
-  demoAccountsHeading: `บัญชีสำหรับทดสอบ (รหัสผ่าน ${DEMO_PASSWORD})`,
+  demoAccounts: "บัญชีผู้ใช้งานสำหรับทดสอบ",
+  demoAccountsHeading: `บัญชีผู้ใช้งานสำหรับทดสอบ (รหัสผ่าน ${DEMO_PASSWORD})`,
 } as const;

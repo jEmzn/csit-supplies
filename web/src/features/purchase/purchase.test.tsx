@@ -19,7 +19,7 @@ const catalogue = { items: [pen, paper], total: 2, page: 1, pageSize: 100 };
 
 /** Fill "where will it be used" with an official task (no rooms request needed). */
 async function fillUsage(task = "พิมพ์ข้อสอบ") {
-  await userEvent.click(screen.getByRole("radio", { name: "ใช้ในราชการ" }));
+  await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
   await userEvent.type(screen.getByTestId("pr-official-task"), task);
 }
 const OFFICIAL_USAGE = { requisitionType: "OFFICIAL", roomId: null, otherLocation: null, officialTask: "พิมพ์ข้อสอบ" };
@@ -74,7 +74,7 @@ describe("PurchaseRequestDialog (S-05)", () => {
     await userEvent.type(screen.getByTestId("pr-reason"), "กระดาษหมด");
     const date = addDays(10);
     await pickDate("pr-needed-date", date);
-    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในราชการ" }));
+    await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" }));
     await userEvent.click(screen.getByTestId("pr-submit"));
     expect(screen.getByTestId("error-pr-official-task")).toBeInTheDocument();
     await userEvent.type(screen.getByTestId("pr-official-task"), "พิมพ์ข้อสอบ");
@@ -85,7 +85,7 @@ describe("PurchaseRequestDialog (S-05)", () => {
     expect(summary).toHaveTextContent("20 รีม");
     expect(summary).toHaveTextContent("กระดาษหมด");
     expect(summary).toHaveTextContent(" 25"); // B.E. year shown (25xx)
-    expect(screen.getByTestId("pr-summary-usage")).toHaveTextContent("ใช้ในราชการ · พิมพ์ข้อสอบ");
+    expect(screen.getByTestId("pr-summary-usage")).toHaveTextContent("เพื่อใช้ในงานราชการ · พิมพ์ข้อสอบ");
     expect(screen.queryByTestId("pr-outside-catalogue-note")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
 
@@ -132,7 +132,7 @@ describe("PurchaseRequestDialog (S-05)", () => {
   it("sends multiple materials together using one reason and needed date", async () => {
     const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
     renderWithProviders(<PurchaseRequestDialog initialMaterial={paper} onClose={() => {}} />, { user: requester });
-    await userEvent.click(screen.getByRole("button", { name: "เพิ่มวัสดุในคำขอ" }));
+    await userEvent.click(screen.getByRole("button", { name: "เพิ่มวัสดุในคำขอจัดซื้อเพิ่ม" }));
     await userEvent.click(screen.getByTestId("mode-new-1"));
     await userEvent.type(screen.getByTestId("pr-material-name-1"), "กล่องเก็บเอกสาร");
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
@@ -203,7 +203,7 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     const back = screen.getByRole("link", { name: "กลับไปรายการ" });
     expect(back).toHaveAttribute("href", "/requisitions/status?tab=purchases");
     expect(back.textContent).toBe("");
-    expect(screen.getByRole("heading", { name: "เลขที่คำขอ PR-0002" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "เลขที่คำขอจัดซื้อเพิ่ม PR-0002" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "สถานะคำขอจัดซื้อเพิ่ม" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
   });
@@ -223,8 +223,9 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     renderWithProviders(<MyPurchaseRequestsScreen />, { user: requester });
     const rows = await screen.findAllByTestId("purchase-row");
     expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("รอดำเนินการ");
+    expect(screen.getByRole("columnheader", { name: "สถานะคำขอจัดซื้อเพิ่ม" })).toBeInTheDocument();
     expect(rows[0]).toHaveTextContent(`${purchaseRequest().materialName} (มีในระบบ)`);
-    expect(within(rows[1]).getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
+    expect(within(rows[1]).getByTestId("status-badge")).toHaveTextContent("เสร็จสิ้น");
     expect(rows[1]).toHaveTextContent("เสร็จเมื่อ 25 พ.ย. 2569");
     expect(rows[1]).toHaveTextContent("ปากกาไวท์บอร์ด สีดำ (ไม่มีในระบบ)");
     expect(rows[0]).toHaveTextContent("15 ธ.ค. 2569");
@@ -259,7 +260,7 @@ describe("Officer purchase requests (S-08)", () => {
     expect(await screen.findByText("แฟ้มเก็บเอกสาร")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "ยกเลิก" })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: "ดำเนินการเสร็จสิ้น" }));
+    await userEvent.click(screen.getByRole("tab", { name: "เสร็จสิ้น" }));
     expect(await screen.findByText("ปากกาดำ")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("tab-ALL"));
     expect(await screen.findAllByTestId("purchase-row")).toHaveLength(3);
@@ -296,7 +297,7 @@ describe("Officer purchase requests (S-08)", () => {
     expect(await screen.findByText("มีในระบบ")).toBeInTheDocument();
     // DONE records no receipt itself: the officer records it via the shortcut first
     expect(screen.getByTestId("go-receive")).toHaveAttribute("href", "/officer/stock?receiveMaterialId=3");
-    expect(screen.getByTestId("pr-usage")).toHaveTextContent("ใช้ในห้องและกิจกรรม · SC2-201");
+    expect(screen.getByTestId("pr-usage")).toHaveTextContent("เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม · SC2-201");
     expect(screen.getByTestId("pr-auto-requisition")).toHaveTextContent("สร้างให้เมื่อดำเนินการเสร็จสิ้น");
     expect(screen.getByRole("link", { name: "กลับไปรายการ" }).textContent).toBe("");
     expect(screen.queryByTestId("mark-done")).not.toBeInTheDocument();
@@ -312,7 +313,7 @@ describe("Officer purchase requests (S-08)", () => {
     expect(screen.getByTestId("pr-requisition-link")).toHaveAttribute("href", "/officer/requisitions/9");
     expect(screen.getByTestId("pr-requisition-link")).toHaveTextContent("REQ-202612-0009 (ยังไม่ได้จัดเตรียม)");
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ status: "IN_PROGRESS" }, { status: "DONE" }]);
-    expect(screen.getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
+    expect(screen.getByTestId("status-badge")).toHaveTextContent("เสร็จสิ้น");
   });
 
   it("detail (not in system): no receipt shortcut; DONE: no action buttons", async () => {
@@ -334,7 +335,7 @@ describe("Officer purchase requests (S-08)", () => {
     const { client } = renderWithProviders(<OfficerPurchaseRequestDetailScreen />, { user: officer });
     const finish = await screen.findByTestId("mark-done");
     expect(finish).toBeDisabled();
-    expect(screen.getByTestId("completion-shortages")).toHaveTextContent("กระดาษ A4 80 แกรม: ขอ 20 เบิกได้ 4");
+    expect(screen.getByTestId("completion-shortages")).toHaveTextContent("กระดาษ A4 80 แกรม: จำนวนที่ขอ 20 · ยอดที่เบิกได้ 4");
     expect(screen.getByTestId("go-receive")).toBeInTheDocument();
 
     // after the officer records the receipt the detail reloads without shortages

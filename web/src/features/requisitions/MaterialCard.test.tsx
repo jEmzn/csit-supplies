@@ -53,13 +53,13 @@ describe("MaterialCard (S-02)", () => {
     expect(onAdd).toHaveBeenCalledOnce();
   });
 
-  it("shows 'เบิกได้สูงสุด 8 อัน' when the quantity is over the available amount", async () => {
+  it("shows 'ยอดที่เบิกได้ 8 อัน' when the quantity is over the available amount", async () => {
     const m = material({ id: 4, code: "ST-004", name: "แปรงลบกระดานไวท์บอร์ด", unit: "อัน", balance: 8, available: 8, model: null });
     render(<MaterialCard material={m} inCartQty={1} {...actions} onSetQty={setQtyFor(m)} />);
     const qty = screen.getByTestId("qty-input");
     await userEvent.clear(qty);
     await userEvent.type(qty, "9");
-    expect(screen.getByTestId("qty-error")).toHaveTextContent("เบิกได้สูงสุด 8 อัน");
+    expect(screen.getByTestId("qty-error")).toHaveTextContent("ยอดที่เบิกได้ 8 อัน");
     expect(qty).toHaveValue("9");
   });
 

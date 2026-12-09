@@ -52,13 +52,13 @@ describe("addToCart", () => {
     }
   });
 
-  it("BR-5: rejects quantity above available with the 'เบิกได้สูงสุด' message", () => {
+  it("BR-5: rejects quantity above available with the 'ยอดที่เบิกได้' message", () => {
     const stuff = material({ id: 4, code: "ST-004", name: "แปรงลบกระดาน", unit: "อัน", available: 8 });
     const r = addToCart([], stuff, 9);
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.reason).toBe("EXCEEDS_AVAILABLE");
-      expect(r.message).toBe("เบิกได้สูงสุด 8 อัน");
+      expect(r.message).toBe("ยอดที่เบิกได้ 8 อัน");
       expect(r.max).toBe(8);
     }
   });
@@ -70,7 +70,7 @@ describe("addToCart", () => {
     const r = addToCart(first.cart, stuff, 3);
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.message).toBe("เบิกได้สูงสุด 8 อัน (ในตะกร้ามีแล้ว 6)");
+      expect(r.message).toBe("ยอดที่เบิกได้ 8 อัน (ในตะกร้ามีแล้ว 6)");
       expect(r.max).toBe(2);
     }
     expect(addToCart(first.cart, stuff, 2).ok).toBe(true);
@@ -101,7 +101,7 @@ describe("cart editing", () => {
     expect(ok.ok && ok.cart[0].qty).toBe(5);
     const tooMany = setLineQty(cart, 1, 11);
     expect(tooMany.ok).toBe(false);
-    if (!tooMany.ok) expect(tooMany.message).toBe("เบิกได้สูงสุด 10 ด้าม");
+    if (!tooMany.ok) expect(tooMany.message).toBe("ยอดที่เบิกได้ 10 ด้าม");
     expect(setLineQty(cart, 1, 0).ok).toBe(false);
     expect(setLineQty(cart, 99, 1)).toEqual({ ok: true, cart });
   });

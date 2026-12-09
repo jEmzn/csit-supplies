@@ -8,5 +8,5 @@ export const VALIDATION_TEXT = {
   receivedDateRequired: "กรุณาระบุวันที่รับเข้า",
   receivedDateInFuture: "วันที่รับเข้าต้องไม่เป็นวันในอนาคต",
   nonNegativeQuantityRequired: "กรอกจำนวนเต็มตั้งแต่ 0",
-  issuedQuantityTooHigh: (requestedQty: number) => `ไม่เกินจำนวนที่ขอ (${requestedQty})`,
+  issuedQuantityTooHigh: (requestedQty: number) => `ไม่เกินจำนวนที่ขอเบิก (${requestedQty})`,
 } as const;

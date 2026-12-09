@@ -18,7 +18,7 @@ describe('notification messages (03-api-contract)', () => {
   });
   it('REQUISITION_ACKNOWLEDGED / PREPARED', () => {
     expect(M.requisitionAcknowledged('REQ-202612-0001')).toBe(
-      'เจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุ REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
+      'เจ้าหน้าที่พัสดุรับทราบใบเบิก REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
     );
     expect(M.requisitionPrepared('REQ-202612-0001')).toBe(
       'ใบเบิกวัสดุ REQ-202612-0001 จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้',

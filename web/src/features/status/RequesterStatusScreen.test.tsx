@@ -59,7 +59,7 @@ it("combines text and status filters across history pages", async () => {
   expect(screen.queryByText(pending.number)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "ตัวกรองรายการ" }));
   const mobileFilters = within(await screen.findByRole("dialog", { name: "ตัวกรองรายการ" }));
-  await userEvent.click(mobileFilters.getByRole("combobox", { name: "สถานะ" }));
+  await userEvent.click(mobileFilters.getByRole("combobox", { name: "สถานะใบเบิก" }));
   await userEvent.click(await screen.findByRole("option", { name: "ยกเลิก" }));
   expect(await screen.findByText("ไม่พบรายการที่ตรงกับการค้นหา")).toBeInTheDocument();
   await userEvent.click(mobileFilters.getByRole("button", { name: "ล้างตัวกรอง" }));

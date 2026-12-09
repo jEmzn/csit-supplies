@@ -19,6 +19,7 @@ describe("MyRequisitionsScreen (S-04 list)", () => {
     mockFetch({ "GET /requisitions/mine": page([summary(), summary({ id: 6, number: "REQ-202612-0001", status: "ACKNOWLEDGED", location: "SC2-305", itemCount: 1 })]) });
     renderWithProviders(<MyRequisitionsScreen />, { user: requester });
     const rows = await screen.findAllByTestId("requisition-row");
+    expect(screen.getByRole("columnheader", { name: "สถานะใบเบิก" })).toBeInTheDocument();
     expect(rows[0]).toHaveTextContent("REQ-202612-0002");
     expect(rows[0]).toHaveTextContent("6 ธ.ค. 2569");
     expect(within(rows[0]).getByTestId("status-badge")).toHaveTextContent("ยังไม่ได้จัดเตรียม");

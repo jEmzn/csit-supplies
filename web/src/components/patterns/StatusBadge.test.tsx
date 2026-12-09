@@ -22,7 +22,7 @@ describe("StatusBadge (C-02)", () => {
     expect(screen.getByTestId("status-badge")).toHaveTextContent("รอดำเนินการ");
     expect(screen.getByTestId("status-badge").className).toContain("bg-st-pending-bg");
     rerender(<StatusBadge kind="purchase" status="DONE" />);
-    expect(screen.getByTestId("status-badge")).toHaveTextContent("ดำเนินการเสร็จสิ้น");
+    expect(screen.getByTestId("status-badge")).toHaveTextContent("เสร็จสิ้น");
     expect(screen.getByTestId("status-badge").className).toContain("bg-st-done-bg");
   });
 });

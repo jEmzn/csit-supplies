@@ -104,7 +104,7 @@ describe('Notifications (e2e) — all 7 types', () => {
       .expect(200);
     expect(await latest('requester2')).toMatchObject({
       type: 'REQUISITION_ACKNOWLEDGED',
-      message: 'เจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุ REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
+      message: 'เจ้าหน้าที่พัสดุรับทราบใบเบิก REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
       refType: 'REQUISITION',
       refId: 6,
       isRead: false,
@@ -169,7 +169,7 @@ describe('Notifications (e2e) — all 7 types', () => {
     });
     expect(auto).toMatchObject({
       type: 'REQUISITION_AUTO_CREATED',
-      message: `ระบบสร้างใบเบิกวัสดุ ${done.body.requisition.number} ให้แล้วจากคำขอจัดซื้อเพิ่ม PR-0002 รอเจ้าหน้าที่รับทราบ`,
+      message: `ระบบสร้างใบเบิกวัสดุ ${done.body.requisition.number} ให้แล้วจากคำขอจัดซื้อเพิ่ม PR-0002 รอเจ้าหน้าที่พัสดุรับทราบ`,
       refType: 'REQUISITION',
       refId: done.body.requisition.id,
     });

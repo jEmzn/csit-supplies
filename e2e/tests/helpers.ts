@@ -48,7 +48,7 @@ export async function addToCart(page: Page, code: string, search: string, qty: n
 }
 
 export async function chooseRoom(page: Page, roomLabel = 'SC2-201', otherLocation?: string) {
-  await page.getByRole('radio', { name: 'ใช้ในห้องและกิจกรรม' }).check();
+  await page.getByRole('radio', { name: 'เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม' }).check();
   await page.getByTestId('room-select').click();
   await page.getByRole('option', { name: roomLabel }).click();
   if (otherLocation) await page.getByTestId('other-location').fill(otherLocation);

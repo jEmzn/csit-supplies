@@ -130,14 +130,14 @@ describe("requester detail (S-04): button visibility per status", () => {
       "GET /requisitions/7": () => ({ body: withStatus(status) }),
       "POST /requisitions/7/cancel": () => {
         status = "ACKNOWLEDGED";
-        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว" } } };
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว" } } };
       },
     });
     navState.params = { id: "7" };
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     await userEvent.click(await screen.findByTestId("cancel-requisition"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
-    expect(await screen.findByTestId("cancel-notice")).toHaveTextContent("ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว");
+    expect(await screen.findByTestId("cancel-notice")).toHaveTextContent("ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว");
     await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม"));
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
   });
@@ -170,7 +170,7 @@ describe("officer detail (S-07): button visibility per status", () => {
       expect(screen.getByTestId("timeline-submitted")).toHaveAttribute("aria-current", "step");
       const step = within(screen.getByTestId("timeline-ack"));
       expect(step.getByText("กำลังจัดเตรียม")).toBeInTheDocument();
-      expect(step.getByRole("button", { name: "รับทราบใบเบิกวัสดุ" })).toBeVisible();
+      expect(step.getByRole("button", { name: "รับทราบใบเบิก" })).toBeVisible();
     }
     if (expected.prepare) {
       expect(screen.getByTestId("timeline-ack")).toHaveAttribute("aria-current", "step");
@@ -196,7 +196,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "1");
     expect(row).toHaveAttribute("data-short", "true");
-    expect(within(row).getByText("จ่ายน้อยกว่าที่ขอ")).toBeInTheDocument();
+    expect(within(row).getByText("จ่ายจริงน้อยกว่าจำนวนที่ขอเบิก")).toBeInTheDocument();
   });
 
   it("acknowledge: validates, confirms in a modal, then POSTs every item with issuedQty", async () => {
@@ -217,7 +217,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     await userEvent.clear(first);
     await userEvent.type(first, "5");
     await userEvent.click(screen.getByTestId("acknowledge"));
-    expect(screen.getByTestId("issued-qty-error")).toHaveTextContent("ไม่เกินจำนวนที่ขอ (2)");
+    expect(screen.getByTestId("issued-qty-error")).toHaveTextContent("ไม่เกินจำนวนที่ขอเบิก (2)");
     expect(screen.queryByRole("dialog")).toBeNull();
 
     // valid: pay 1 of 2

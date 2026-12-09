@@ -30,9 +30,9 @@ export const createPurchaseRequestSchema = purchaseItemSchema
   .safeExtend({
     additionalItems: z.array(purchaseItemSchema).max(49).default([]),
     reason: z
-      .string({ error: 'กรุณาระบุเหตุผลการขอจัดซื้อ' })
+      .string({ error: 'กรุณาระบุเหตุผลการขอจัดซื้อเพิ่ม' })
       .trim()
-      .min(1, { error: 'กรุณาระบุเหตุผลการขอจัดซื้อ' })
+      .min(1, { error: 'กรุณาระบุเหตุผลการขอจัดซื้อเพิ่ม' })
       .max(500),
     neededDate: z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับ' })

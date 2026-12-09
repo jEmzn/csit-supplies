@@ -32,7 +32,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
             <th className="num">{COMMON_TEXT.quantity}</th>
             <th>{PURCHASE_TEXT.requestedOn}</th>
             <th>{PURCHASE_TEXT.neededDate}</th>
-            <th>{COMMON_TEXT.status}</th>
+            <th>{PURCHASE_TEXT.timelineLabel}</th>
           </tr>
         </thead>
         <tbody>
@@ -72,7 +72,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
                 </td>
                 <td data-label={PURCHASE_TEXT.requestedOn}>{formatThaiDate(p.createdAt)}</td>
                 <td data-label={PURCHASE_TEXT.neededDate}>{formatThaiDate(p.neededDate)}</td>
-                <td data-label={COMMON_TEXT.status}>
+                <td data-label={PURCHASE_TEXT.timelineLabel}>
                   <StatusBadge kind="purchase" status={p.status} />
                   {p.status === "DONE" && p.completedAt && (
                     <span className="mt-1 block text-sm text-muted">{PURCHASE_TEXT.completedSince(formatThaiDate(p.completedAt))}</span>

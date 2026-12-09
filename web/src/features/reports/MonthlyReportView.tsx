@@ -27,9 +27,9 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
             <th>{COMMON_TEXT.materialName}</th>
             <th>{COMMON_TEXT.unit}</th>
             <th className="num">{REPORTS_TEXT.openingBalance}</th>
-            <th className="num">{COMMON_TEXT.receive}</th>
+            <th className="num">{REPORTS_TEXT.received}</th>
             <th className="num">{REPORTS_TEXT.issued}</th>
-            <th className="num">{COMMON_TEXT.balance}</th>
+            <th className="num">{REPORTS_TEXT.closingBalance}</th>
           </tr>
         </thead>
         <tbody>

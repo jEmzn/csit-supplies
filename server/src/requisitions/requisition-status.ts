@@ -15,8 +15,8 @@ export const REQUISITION_TRANSITIONS: Record<
 
 const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatus, string>>> = {
   cancel: {
-    ACKNOWLEDGED: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว',
-    PREPARED: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว',
+    ACKNOWLEDGED: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว',
+    PREPARED: 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว',
     CANCELLED: 'ใบเบิกวัสดุนี้ถูกยกเลิกไปแล้ว',
   },
   acknowledge: {
@@ -25,7 +25,7 @@ const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatu
     CANCELLED: 'ไม่สามารถรับทราบได้ เนื่องจากผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว',
   },
   prepare: {
-    PENDING: 'ต้องรับทราบใบเบิกวัสดุก่อน จึงจะกดจัดเตรียมเสร็จสิ้นได้',
+    PENDING: 'ต้องรับทราบใบเบิกก่อน จึงจะกดจัดเตรียมเสร็จสิ้นได้',
     PREPARED: 'ใบเบิกวัสดุนี้จัดเตรียมเสร็จสิ้นไปแล้ว',
     CANCELLED: 'ไม่สามารถจัดเตรียมได้ เนื่องจากใบเบิกวัสดุนี้ถูกยกเลิกแล้ว',
   },
@@ -42,6 +42,6 @@ export function assertTransition(
 ): RequisitionStatus {
   if (canTransition(current, action)) return REQUISITION_TRANSITIONS[action].to;
   throw AppException.invalidTransition(
-    REJECT_MESSAGES[action][current] ?? 'สถานะปัจจุบันของใบเบิกวัสดุไม่สามารถทำรายการนี้ได้',
+    REJECT_MESSAGES[action][current] ?? 'สถานะใบเบิกปัจจุบันไม่สามารถทำรายการนี้ได้',
   );
 }
