@@ -28,7 +28,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
           <tr>
             {showRequester && <th>{PURCHASE_TEXT.requester}</th>}
             {showRequestNumber && <th>{PURCHASE_TEXT.requestNumber}</th>}
-            <th>{COMMON_TEXT.material}</th>
+            <th>{PURCHASE_TEXT.materialName}</th>
             <th className="num">{COMMON_TEXT.quantity}</th>
             <th>{PURCHASE_TEXT.requestedOn}</th>
             <th>{PURCHASE_TEXT.neededDate}</th>
@@ -61,7 +61,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
                     <Link href={href} onClick={(event) => event.stopPropagation()} className="font-semibold text-primary-700 hover:underline">{code}</Link>
                   </td>
                 )}
-                <td data-label={COMMON_TEXT.material}>
+                <td data-label={PURCHASE_TEXT.materialName}>
                   {href && !showRequestNumber ? <Link href={href} onClick={(event) => event.stopPropagation()} className="hover:underline">{material}</Link> : material}
                   {materials.length > 1
                     ? <span className="block text-sm text-muted">{PURCHASE_TEXT.moreMaterials(materials.length - 1)}</span>

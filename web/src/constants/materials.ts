@@ -7,7 +7,7 @@ export const MATERIALS_TEXT = {
   sortByName: "ชื่อ ก–ฮ",
   sortByFrequency: "เบิกบ่อย",
   sortBy: "เรียงตาม",
-  materialAdded: (materialName: string) => `เพิ่ม ${materialName} ลงในใบเบิกแล้ว`,
+  materialAdded: (materialName: string) => `เพิ่ม ${materialName} ลงในใบเบิกวัสดุแล้ว`,
   filter: "กรอง",
   filters: "กรองวัสดุ",
   noMatchingMaterials: "ไม่พบวัสดุที่ค้นหา",

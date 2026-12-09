@@ -31,6 +31,7 @@ describe("StockScreen (S-10)", () => {
     const tab = within(screen.getByRole("tabpanel", { name: "คลังวัสดุ" }));
     await userEvent.click(tab.getByRole("button", { name: "บันทึกรับเข้า" }));
     expect(await screen.findByRole("dialog", { name: "บันทึกรับเข้าวัสดุ" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("หมายเหตุ")).toBeNull();
   });
 
   it("receive flow: row button -> modal with material selected -> POST -> toast and reload", async () => {
@@ -56,10 +57,9 @@ describe("StockScreen (S-10)", () => {
     expect(screen.getByTestId("error-receive-quantity")).toBeInTheDocument();
 
     await userEvent.type(screen.getByTestId("receive-quantity"), "50");
-    await userEvent.type(screen.getByTestId("receive-note"), "ตามคำขอ");
     await userEvent.click(screen.getByTestId("receive-submit"));
     await waitFor(() => expect(screen.queryByTestId("receive-modal")).toBeNull());
-    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ materialId: 3, quantity: 50, receivedAt: null, note: "ตามคำขอ" });
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ materialId: 3, quantity: 50, receivedAt: null });
     expect(screen.getByTestId("toast")).toHaveTextContent("รับเข้า กระดาษ A4 80 แกรม 50 รีม เรียบร้อย");
   });
 

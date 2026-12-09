@@ -204,7 +204,7 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     expect(back).toHaveAttribute("href", "/requisitions/status?tab=purchases");
     expect(back.textContent).toBe("");
     expect(screen.getByRole("heading", { name: "เลขที่คำขอ PR-0002" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "สถานะคำขอจัดซื้อ" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "สถานะคำขอจัดซื้อเพิ่ม" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
   });
 
@@ -233,7 +233,7 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
   it("empty state", async () => {
     mockFetch({ "GET /purchase-requests/mine": { body: { items: [], total: 0, page: 1, pageSize: 20 } } });
     renderWithProviders(<MyPurchaseRequestsScreen />, { user: requester });
-    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ยังไม่มีคำขอจัดซื้อ");
+    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ยังไม่มีคำขอจัดซื้อเพิ่ม");
   });
 });
 
@@ -308,7 +308,7 @@ describe("Officer purchase requests (S-08)", () => {
     expect(screen.getByText(/ในชื่อผู้เบิกให้อัตโนมัติ และจองยอดตามจำนวนที่ขอ/)).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(screen.queryByTestId("mark-done")).toBeNull());
-    expect(await screen.findByText(/สร้างใบเบิก REQ-202612-0009 ให้ผู้เบิกเรียบร้อย/)).toBeInTheDocument();
+    expect(await screen.findByText(/สร้างใบเบิกวัสดุ REQ-202612-0009 ให้ผู้เบิกเรียบร้อย/)).toBeInTheDocument();
     expect(screen.getByTestId("pr-requisition-link")).toHaveAttribute("href", "/officer/requisitions/9");
     expect(screen.getByTestId("pr-requisition-link")).toHaveTextContent("REQ-202612-0009 (ยังไม่ได้จัดเตรียม)");
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ status: "IN_PROGRESS" }, { status: "DONE" }]);

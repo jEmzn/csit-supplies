@@ -24,7 +24,7 @@ const WORKFLOW_TABS = [
 const TAB_VALUES: TabValue[] = [...WORKFLOW_TABS.map(({ value }) => value), "ALL"];
 const PAGE_SIZE = 20;
 
-/** S-08 รายการคำขอจัดซื้อ (เจ้าหน้าที่) */
+/** S-08 รายการคำขอจัดซื้อเพิ่ม (เจ้าหน้าที่) */
 export function OfficerPurchaseRequestsScreen() {
   const [tab, setTab] = useState<TabValue>("PENDING");
   const [page, setPage] = useState(1);

@@ -153,7 +153,6 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
                       <th>{STOCK_TEXT.receivedOn}</th>
                       <th>{COMMON_TEXT.material}</th>
                       <th className="num">{COMMON_TEXT.quantity}</th>
-                      <th>{STOCK_TEXT.note}</th>
                       <th>{STOCK_TEXT.recordedBy}</th>
                     </tr>
                   </thead>
@@ -168,7 +167,6 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
                         <td className="num" data-label={COMMON_TEXT.quantity}>
                           {r.quantity} {r.unit}
                         </td>
-                        <td data-label={STOCK_TEXT.note}>{r.note || "-"}</td>
                         <td data-label={STOCK_TEXT.recordedBy}>{r.recordedBy.name}</td>
                       </tr>
                     ))}

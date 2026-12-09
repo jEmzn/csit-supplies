@@ -32,11 +32,11 @@ export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
 };
 
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
-  NEW_REQUISITION: "ใบเบิกใหม่",
-  REQUISITION_CANCELLED: "ยกเลิกใบเบิก",
-  REQUISITION_ACKNOWLEDGED: "รับทราบใบเบิก",
+  NEW_REQUISITION: "ใบเบิกวัสดุใหม่",
+  REQUISITION_CANCELLED: "ยกเลิกใบเบิกวัสดุ",
+  REQUISITION_ACKNOWLEDGED: "รับทราบใบเบิกวัสดุ",
   REQUISITION_PREPARED: REQUISITION_STATUS_LABEL.PREPARED,
-  NEW_PURCHASE_REQUEST: "คำขอจัดซื้อใหม่",
-  PURCHASE_REQUEST_DONE: "คำขอจัดซื้อเสร็จสิ้น",
-  REQUISITION_AUTO_CREATED: "ระบบสร้างใบเบิกให้",
+  NEW_PURCHASE_REQUEST: "คำขอจัดซื้อเพิ่มใหม่",
+  PURCHASE_REQUEST_DONE: "คำขอจัดซื้อเพิ่มเสร็จสิ้น",
+  REQUISITION_AUTO_CREATED: "ระบบสร้างใบเบิกวัสดุให้",
 };

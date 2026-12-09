@@ -95,10 +95,10 @@ describe("requester detail (S-04): button visibility per status", () => {
     routes("CANCELLED");
     navState.pathname = "/requisitions/7";
     renderWithProviders(<AppShell><MyRequisitionDetailScreen /></AppShell>, { user: requester });
-    expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิก");
+    expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิกวัสดุ");
     expect(screen.queryByTestId("timeline-ack")).toBeNull();
     expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
-    const back = screen.getByRole("link", { name: "กลับไปใบเบิกของฉัน" });
+    const back = screen.getByRole("link", { name: "กลับไปใบเบิกวัสดุของฉัน" });
     expect(back).toHaveAttribute("href", "/requisitions/status");
     expect(back.textContent).toBe("");
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
@@ -116,12 +116,12 @@ describe("requester detail (S-04): button visibility per status", () => {
     navState.params = { id: "7" };
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     await userEvent.click(await screen.findByTestId("cancel-requisition"));
-    expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกใบเบิก REQ-202612-0002?");
+    expect(screen.getByRole("dialog")).toHaveTextContent("ยืนยันการยกเลิกใบเบิกวัสดุ REQ-202612-0002?");
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/requisitions/7/cancel")).toBe(true));
     await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
-    expect(screen.getByTestId("toast")).toHaveTextContent("ยกเลิกใบเบิก REQ-202612-0002 เรียบร้อย");
+    expect(screen.getByTestId("toast")).toHaveTextContent("ยกเลิกใบเบิกวัสดุ REQ-202612-0002 เรียบร้อย");
   });
 
   it("cancel 409 (officer acknowledged first): shows the message and reloads the new status", async () => {
@@ -130,14 +130,14 @@ describe("requester detail (S-04): button visibility per status", () => {
       "GET /requisitions/7": () => ({ body: withStatus(status) }),
       "POST /requisitions/7/cancel": () => {
         status = "ACKNOWLEDGED";
-        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว" } } };
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว" } } };
       },
     });
     navState.params = { id: "7" };
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     await userEvent.click(await screen.findByTestId("cancel-requisition"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
-    expect(await screen.findByTestId("cancel-notice")).toHaveTextContent("ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว");
+    expect(await screen.findByTestId("cancel-notice")).toHaveTextContent("ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว");
     await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม"));
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
   });
@@ -163,14 +163,14 @@ describe("officer detail (S-07): button visibility per status", () => {
     expect(screen.queryByTestId("acknowledge") !== null).toBe(expected.acknowledge);
     expect(screen.queryByTestId("prepare") !== null).toBe(expected.prepare);
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
-    const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิก" });
+    const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิกวัสดุ" });
     expect(back).toHaveAttribute("href", "/officer/requisitions");
     expect(back.textContent).toBe("");
     if (expected.acknowledge) {
       expect(screen.getByTestId("timeline-submitted")).toHaveAttribute("aria-current", "step");
       const step = within(screen.getByTestId("timeline-ack"));
       expect(step.getByText("กำลังจัดเตรียม")).toBeInTheDocument();
-      expect(step.getByRole("button", { name: "รับทราบใบเบิก" })).toBeVisible();
+      expect(step.getByRole("button", { name: "รับทราบใบเบิกวัสดุ" })).toBeVisible();
     }
     if (expected.prepare) {
       expect(screen.getByTestId("timeline-ack")).toHaveAttribute("aria-current", "step");
@@ -241,14 +241,14 @@ describe("officer detail (S-07): button visibility per status", () => {
       "GET /materials": { body: materials },
       "POST /requisitions/7/acknowledge": () => {
         status = "CANCELLED";
-        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ผู้เบิกยกเลิกใบเบิกนี้แล้ว" } } };
+        return { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "ผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว" } } };
       },
     });
     navState.params = { id: "7" };
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("acknowledge"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
-    expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกนี้แล้ว");
+    expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว");
     await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
     expect(screen.queryByTestId("acknowledge")).toBeNull();
   });

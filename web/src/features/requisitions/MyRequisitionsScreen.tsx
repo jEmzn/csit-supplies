@@ -11,7 +11,7 @@ import { RequisitionTable } from "./RequisitionTable";
 import { REQUESTER_STATUS_TEXT } from "@/constants/requester-status";
 import { useRequesterHistory, type HistoryFilters } from "@/features/status/requester-history";
 
-/** S-04 ใบเบิกของฉัน (รายการ) */
+/** S-04 ใบเบิกวัสดุของฉัน (รายการ) */
 export function MyRequisitionsScreen({ filters }: { filters?: HistoryFilters }) {
   const { query, data, setPage, filtered } = useRequesterHistory({
     key: "requisitions",

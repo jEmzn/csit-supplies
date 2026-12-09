@@ -24,8 +24,8 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
     await expect(page).toHaveURL(/\/requisitions\/new$/);
     await page.getByTestId('nav-item-status').click();
-    await expect(page.getByRole('tab', { name: 'ใบเบิกของฉัน' })).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('tab', { name: 'คำขอจัดซื้อของฉัน' }).click();
+    await expect(page.getByRole('tab', { name: 'ใบเบิกวัสดุของฉัน' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'คำขอจัดซื้อเพิ่มของฉัน' }).click();
     await expect(page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(page.getByTestId('purchase-row').first()).toHaveAttribute('data-status', 'PENDING');
   });
@@ -44,7 +44,7 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await confirmModal(page);
     await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
     await page.getByTestId('nav-item-status').click();
-    await page.getByRole('tab', { name: 'คำขอจัดซื้อของฉัน' }).click();
+    await page.getByRole('tab', { name: 'คำขอจัดซื้อเพิ่มของฉัน' }).click();
     await expect(page).toHaveURL(/\/requisitions\/status\?tab=purchases$/);
     await expect(page.getByTestId('purchase-table')).toContainText('ปากกาเลเซอร์พอยเตอร์');
   });
@@ -90,7 +90,7 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByText(number).first()).toBeVisible();
 
     const r = await loginInNewContext(browser, USERS.requester1);
-    await openNotification(r.page, 'ระบบสร้างใบเบิก');
+    await openNotification(r.page, 'ระบบสร้างใบเบิกวัสดุ');
     await expect(r.page).toHaveURL(/\/requisitions\/\d+$/);
     await expect(r.page.getByTestId('req-location')).toContainText('SC2-201');
     await expect(r.page.getByTestId('req-source-purchase')).toContainText(/PR-\d{4}/);

@@ -261,10 +261,10 @@ export class PurchaseRequestsService {
           });
           if (!current) throw AppException.notFound();
           if (current.status === 'DONE') {
-            throw AppException.invalidTransition('คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว');
+            throw AppException.invalidTransition('คำขอจัดซื้อเพิ่มนี้ดำเนินการเสร็จสิ้นแล้ว');
           }
           throw AppException.invalidTransition(
-            starting ? 'คำขอจัดซื้อนี้เริ่มดำเนินการแล้ว' : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น',
+            starting ? 'คำขอจัดซื้อเพิ่มนี้เริ่มดำเนินการแล้ว' : 'กรุณาเริ่มดำเนินการก่อนบันทึกว่าดำเนินการเสร็จสิ้น',
           );
         }
         const request = await tx.purchaseRequest.findUniqueOrThrow({ where: { id }, include });
@@ -313,7 +313,7 @@ export class PurchaseRequestsService {
         otherLocation: request.otherLocation,
         officialTask: request.officialTask,
       },
-      purpose: `เบิกตามคำขอจัดซื้อ ${code}`,
+      purpose: `เบิกตามคำขอจัดซื้อเพิ่ม ${code}`,
       items: materials.map((m) => ({
         materialId: m.id,
         requestedQty: requested.get(m.id)!.qty,

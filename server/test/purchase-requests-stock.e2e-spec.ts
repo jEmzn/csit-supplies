@@ -245,7 +245,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         requester: { id: 1, name: 'อ.สมชาย ใจดี' },
         type: 'ROOM_ACTIVITY',
         location: 'SC2-201',
-        purpose: 'เบิกตามคำขอจัดซื้อ PR-0002',
+        purpose: 'เบิกตามคำขอจัดซื้อเพิ่ม PR-0002',
         status: 'PENDING',
         purchaseRequestId: 2,
         items: [{ materialId: 3, requestedQty: 20, issuedQty: null }],
@@ -259,7 +259,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         .patch('/purchase-requests/2/status', { status: 'DONE' })
         .expect(409);
       expect(again.body).toEqual({
-        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อนี้ดำเนินการเสร็จสิ้นแล้ว' },
+        error: { code: 'INVALID_STATUS_TRANSITION', message: 'คำขอจัดซื้อเพิ่มนี้ดำเนินการเสร็จสิ้นแล้ว' },
       });
     });
 

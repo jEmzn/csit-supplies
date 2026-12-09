@@ -133,7 +133,7 @@ describe("MonthlyReportScreen", () => {
       "ปากกาไวท์บอร์ด สีน้ำเงิน 8 ด้าม",
       "กระดาษ A3 80 แกรม 0 รีม",
     ]);
-    expect(screen.getByText("ใบเบิกที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("ใบเบิกวัสดุที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
     expect(screen.getByText("คำขอจัดซื้อเพิ่ม").nextElementSibling).toHaveTextContent("2");
 
     await userEvent.click(screen.getByRole("tab", { name: "รายการเบิก" }));

@@ -73,7 +73,7 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
           <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2">
             <thead>
               <tr>
-                <th>{COMMON_TEXT.material}</th>
+                <th>{PURCHASE_TEXT.materialName}</th>
                 <th>{PURCHASE_TEXT.materialType}</th>
                 <th>{PURCHASE_TEXT.details}</th>
                 <th className="num">{COMMON_TEXT.quantity}</th>
@@ -83,7 +83,7 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
             <tbody>
               {items.map((item, index) => (
                 <tr key={index}>
-                  <td data-label={COMMON_TEXT.material}><span className="font-semibold" data-testid="pr-material">{item.materialName}</span></td>
+                  <td data-label={PURCHASE_TEXT.materialName}><span className="font-semibold" data-testid="pr-material">{item.materialName}</span></td>
                   <td data-label={PURCHASE_TEXT.materialType}>
                     <Pill tone={item.materialId ? "info" : "neutral"}>{item.materialId ? PURCHASE_TEXT.inCatalogue : PURCHASE_TEXT.outsideCatalogue}</Pill>
                   </td>

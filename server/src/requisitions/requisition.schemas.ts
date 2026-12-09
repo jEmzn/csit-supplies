@@ -33,7 +33,7 @@ export const createRequisitionSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['items', index, 'materialId'],
-          message: 'วัสดุนี้มีอยู่ในใบเบิกแล้ว (ห้ามเลือกวัสดุซ้ำ)',
+          message: 'วัสดุนี้มีอยู่ในใบเบิกวัสดุแล้ว (ห้ามเลือกวัสดุซ้ำ)',
         });
       }
       seen.add(item.materialId);

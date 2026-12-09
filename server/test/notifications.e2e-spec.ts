@@ -32,7 +32,7 @@ describe('Notifications (e2e) — all 7 types', () => {
       {
         id: 1,
         type: 'NEW_REQUISITION',
-        message: 'ใบเบิกใหม่ REQ-202612-0001 จาก อ.สมหญิง รักเรียน: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม',
+        message: 'ใบเบิกวัสดุใหม่ REQ-202612-0001 จาก อ.สมหญิง รักเรียน: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม',
         refType: 'REQUISITION',
         refId: 6,
         isRead: false,
@@ -41,7 +41,7 @@ describe('Notifications (e2e) — all 7 types', () => {
       {
         id: 2,
         type: 'NEW_PURCHASE_REQUEST',
-        message: 'คำขอจัดซื้อใหม่จาก อ.สมชาย ใจดี: กระดาษ A4 80 แกรม 20 รีม',
+        message: 'คำขอจัดซื้อเพิ่มใหม่จาก อ.สมชาย ใจดี: กระดาษ A4 80 แกรม 20 รีม',
         refType: 'PURCHASE_REQUEST',
         refId: 2,
         isRead: false,
@@ -70,7 +70,7 @@ describe('Notifications (e2e) — all 7 types', () => {
     expect(n).toEqual({
       id: expect.any(Number),
       type: 'NEW_REQUISITION',
-      message: `ใบเบิกใหม่ ${res.body.number} จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน`,
+      message: `ใบเบิกวัสดุใหม่ ${res.body.number} จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน`,
       refType: 'REQUISITION',
       refId: res.body.id,
       isRead: false,
@@ -91,7 +91,7 @@ describe('Notifications (e2e) — all 7 types', () => {
     await ctx.as('requester2').post(`/requisitions/${created.body.id}/cancel`).expect(200);
     expect(await latest('officer')).toMatchObject({
       type: 'REQUISITION_CANCELLED',
-      message: `อ.สมหญิง รักเรียน ยกเลิกใบเบิก ${created.body.number}`,
+      message: `อ.สมหญิง รักเรียน ยกเลิกใบเบิกวัสดุ ${created.body.number}`,
       refType: 'REQUISITION',
       refId: created.body.id,
     });
@@ -104,7 +104,7 @@ describe('Notifications (e2e) — all 7 types', () => {
       .expect(200);
     expect(await latest('requester2')).toMatchObject({
       type: 'REQUISITION_ACKNOWLEDGED',
-      message: 'เจ้าหน้าที่พัสดุรับทราบใบเบิก REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
+      message: 'เจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุ REQ-202612-0001 แล้ว กำลังจัดเตรียมวัสดุ',
       refType: 'REQUISITION',
       refId: 6,
       isRead: false,
@@ -115,7 +115,7 @@ describe('Notifications (e2e) — all 7 types', () => {
     await ctx.as('officer').post('/requisitions/6/prepare').expect(200);
     expect(await latest('requester2')).toMatchObject({
       type: 'REQUISITION_PREPARED',
-      message: 'ใบเบิก REQ-202612-0001 จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้',
+      message: 'ใบเบิกวัสดุ REQ-202612-0001 จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้',
       refType: 'REQUISITION',
       refId: 6,
     });
@@ -136,7 +136,7 @@ describe('Notifications (e2e) — all 7 types', () => {
       .expect(201);
     expect(await latest('officer')).toMatchObject({
       type: 'NEW_PURCHASE_REQUEST',
-      message: 'คำขอจัดซื้อใหม่จาก อ.สมชาย ใจดี: ปากกาเลเซอร์พรีเซนต์ 2 อัน',
+      message: 'คำขอจัดซื้อเพิ่มใหม่จาก อ.สมชาย ใจดี: ปากกาเลเซอร์พรีเซนต์ 2 อัน',
       refType: 'PURCHASE_REQUEST',
       refId: pr.body.id,
     });
@@ -163,13 +163,13 @@ describe('Notifications (e2e) — all 7 types', () => {
     const [auto, purchaseDone] = (await list('requester1')).items;
     expect(purchaseDone).toMatchObject({
       type: 'PURCHASE_REQUEST_DONE',
-      message: 'คำขอจัดซื้อ กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว',
+      message: 'คำขอจัดซื้อเพิ่ม กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว',
       refType: 'PURCHASE_REQUEST',
       refId: 2,
     });
     expect(auto).toMatchObject({
       type: 'REQUISITION_AUTO_CREATED',
-      message: `ระบบสร้างใบเบิก ${done.body.requisition.number} ให้แล้วจากคำขอจัดซื้อ PR-0002 รอเจ้าหน้าที่รับทราบ`,
+      message: `ระบบสร้างใบเบิกวัสดุ ${done.body.requisition.number} ให้แล้วจากคำขอจัดซื้อเพิ่ม PR-0002 รอเจ้าหน้าที่รับทราบ`,
       refType: 'REQUISITION',
       refId: done.body.requisition.id,
     });

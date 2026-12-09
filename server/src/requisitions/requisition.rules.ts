@@ -66,7 +66,7 @@ export function validateAcknowledgeItems(
     if (seen.has(s.materialId)) {
       errors.push({ field: `items[${index}].materialId`, message: 'ระบุวัสดุนี้ซ้ำ' });
     } else if (!item) {
-      errors.push({ field: `items[${index}].materialId`, message: 'วัสดุนี้ไม่อยู่ในใบเบิก' });
+      errors.push({ field: `items[${index}].materialId`, message: 'วัสดุนี้ไม่อยู่ในใบเบิกวัสดุ' });
     } else if (s.issuedQty < 0 || s.issuedQty > item.requestedQty) {
       errors.push({
         field: `items[${index}].issuedQty`,

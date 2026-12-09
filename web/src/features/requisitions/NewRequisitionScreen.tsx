@@ -41,7 +41,7 @@ async function loadSortedCatalogue(q: string, sort: MaterialSort, signal: AbortS
   return { ...first, items };
 }
 
-/** S-02 สร้างใบเบิก: เลือกประเภท + ค้นหาวัสดุ + ตะกร้า */
+/** S-02 สร้างใบเบิกวัสดุ: เลือกประเภท + ค้นหาวัสดุ + ตะกร้า */
 export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: string }) {
   const router = useRouter();
   const toast = useToast();

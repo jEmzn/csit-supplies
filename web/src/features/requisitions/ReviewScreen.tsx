@@ -20,7 +20,7 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
 import { cn } from "@/lib/cn";
 
-/** S-03 ตรวจทานใบเบิกก่อนส่ง */
+/** S-03 ตรวจทานใบเบิกวัสดุก่อนส่ง */
 export function ReviewScreen() {
   const router = useRouter();
   const toast = useToast();

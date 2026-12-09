@@ -23,7 +23,7 @@ const REPORT_MODES = [
   { value: "requisitions", label: REPORTS_TEXT.requisitions, icon: ClipboardList },
 ] as const;
 
-/** S-09 รายงานรายเดือน: เลือกเดือน/ปี (แสดง พ.ศ. ส่ง ค.ศ.) */
+/** S-09 รายงานวัสดุรายเดือน: เลือกเดือน/ปี (แสดง พ.ศ. ส่ง ค.ศ.) */
 export function MonthlyReportScreen() {
   const [{ year, month }, setYm] = useState(() => currentBangkokYearMonth());
   const [mode, setMode] = useState<ReportMode>("summary");

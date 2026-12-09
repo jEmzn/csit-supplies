@@ -60,7 +60,6 @@ export interface ReceiptFormValues {
   materialId: number | null;
   quantity: string;
   receivedDate: string; // YYYY-MM-DD
-  note: string;
 }
 export type ReceiptErrors = Partial<Record<"materialId" | "quantity" | "receivedDate", string>>;
 
@@ -79,7 +78,6 @@ export function buildReceiptBody(v: ReceiptFormValues, today: string = todayBang
     quantity: parseQty(v.quantity) ?? 0,
     // today -> let the server use "now"; past dates are sent as noon Bangkok time
     receivedAt: v.receivedDate === today ? null : `${v.receivedDate}T12:00:00+07:00`,
-    note: v.note.trim() || null,
   };
 }
 

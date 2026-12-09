@@ -40,7 +40,7 @@ describe('requisition status transitions', () => {
 
   it('cancelling an acknowledged requisition explains why (contract message)', () => {
     expect(() => assertTransition('ACKNOWLEDGED', 'cancel')).toThrow(
-      'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว',
+      'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกวัสดุนี้แล้ว',
     );
   });
 });

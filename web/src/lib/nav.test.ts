@@ -8,7 +8,7 @@ describe("role home pages and menus", () => {
   });
   it("shows the role-specific menu (FR-03)", () => {
     expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "รายการ"]);
-    expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ"]);
+    expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานวัสดุรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ"]);
   });
 });
 

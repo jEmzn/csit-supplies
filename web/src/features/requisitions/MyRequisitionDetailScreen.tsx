@@ -20,7 +20,7 @@ import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { RequisitionStatusCard } from "./RequisitionParts";
 
-/** S-04 รายละเอียดใบเบิกของฉัน: timeline, ขอ/จ่ายจริง, ปุ่มยกเลิก (เฉพาะ PENDING) */
+/** S-04 รายละเอียดใบเบิกวัสดุของฉัน: timeline, ขอ/จ่ายจริง, ปุ่มยกเลิก (เฉพาะ PENDING) */
 export function MyRequisitionDetailScreen() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);

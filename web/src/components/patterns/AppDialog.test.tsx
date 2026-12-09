@@ -7,7 +7,7 @@ describe("ConfirmModal", () => {
   const setup = (over: Partial<React.ComponentProps<typeof ConfirmModal>> = {}) => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
-    render(<ConfirmModal open title="ยืนยันการยกเลิกใบเบิก" message="ยืนยันการยกเลิกใบเบิก REQ-202612-0002?" onConfirm={onConfirm} onCancel={onCancel} {...over} />);
+    render(<ConfirmModal open title="ยืนยันการยกเลิกใบเบิกวัสดุ" message="ยืนยันการยกเลิกใบเบิกวัสดุ REQ-202612-0002?" onConfirm={onConfirm} onCancel={onCancel} {...over} />);
     return { onConfirm, onCancel };
   };
 
@@ -18,18 +18,18 @@ describe("ConfirmModal", () => {
 
   it("is an accessible dialog with title and message", () => {
     setup();
-    const dialog = screen.getByRole("dialog", { name: "ยืนยันการยกเลิกใบเบิก" });
+    const dialog = screen.getByRole("dialog", { name: "ยืนยันการยกเลิกใบเบิกวัสดุ" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(screen.getByText("ยืนยันการยกเลิกใบเบิก REQ-202612-0002?")).toBeInTheDocument();
+    expect(screen.getByText("ยืนยันการยกเลิกใบเบิกวัสดุ REQ-202612-0002?")).toBeInTheDocument();
   });
 
   it("calls onConfirm / onCancel from the buttons", async () => {
-    const { onConfirm, onCancel } = setup({ confirmLabel: "ยืนยันยกเลิกใบเบิก" });
+    const { onConfirm, onCancel } = setup({ confirmLabel: "ยืนยันยกเลิกใบเบิกวัสดุ" });
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(onConfirm).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByTestId("confirm-modal-cancel"));
     expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("confirm-modal-confirm")).toHaveTextContent("ยืนยันยกเลิกใบเบิก");
+    expect(screen.getByTestId("confirm-modal-confirm")).toHaveTextContent("ยืนยันยกเลิกใบเบิกวัสดุ");
   });
 
   it("closes with Escape and via the backdrop", async () => {

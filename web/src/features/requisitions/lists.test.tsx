@@ -30,7 +30,7 @@ describe("MyRequisitionsScreen (S-04 list)", () => {
   it("empty state links to creating a requisition", async () => {
     mockFetch({ "GET /requisitions/mine": page([]) });
     renderWithProviders(<MyRequisitionsScreen />, { user: requester });
-    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ยังไม่มีใบเบิก");
+    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ยังไม่มีใบเบิกวัสดุ");
   });
 
   it("shows an error state with retry", async () => {
@@ -135,6 +135,6 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
   it("empty result", async () => {
     mockFetch({ "GET /requisitions": page([]) });
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
-    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ไม่พบใบเบิก");
+    expect(await screen.findByTestId("empty-state")).toHaveTextContent("ไม่พบใบเบิกวัสดุ");
   });
 });

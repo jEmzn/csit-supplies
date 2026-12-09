@@ -252,7 +252,7 @@ export class RequisitionsService {
       const current = await tx.requisition.findUnique({ where: { id }, select: { status: true } });
       if (!current) throw AppException.notFound();
       assertTransition(current.status, action);
-      throw AppException.invalidTransition('สถานะของใบเบิกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลใหม่');
+      throw AppException.invalidTransition('สถานะของใบเบิกวัสดุเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลใหม่');
     }
   }
 

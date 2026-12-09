@@ -7,7 +7,7 @@ import { notification, officer, requester } from "@/test/fixtures";
 import { navState, router } from "@/test/navigation-mock";
 
 const unread = notification({ id: 31, type: "NEW_REQUISITION", refId: 7 });
-const read = notification({ id: 2, type: "PURCHASE_REQUEST_DONE", refType: "PURCHASE_REQUEST", refId: 1, isRead: true, message: "คำขอจัดซื้อ ปากกา 12 ด้าม ดำเนินการเสร็จสิ้นแล้ว" });
+const read = notification({ id: 2, type: "PURCHASE_REQUEST_DONE", refType: "PURCHASE_REQUEST", refId: 1, isRead: true, message: "คำขอจัดซื้อเพิ่ม ปากกา 12 ด้าม ดำเนินการเสร็จสิ้นแล้ว" });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -37,7 +37,7 @@ describe("NotificationBell (C-01)", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAttribute("data-read", "false");
     expect(items[1]).toHaveAttribute("data-read", "true");
-    expect(items[0]).toHaveTextContent("ใบเบิกใหม่");
+    expect(items[0]).toHaveTextContent("ใบเบิกวัสดุใหม่");
     expect(items[0]).toHaveTextContent("เมื่อสักครู่");
     expect(items[0].querySelector(".font-bold")).not.toBeNull();
   });

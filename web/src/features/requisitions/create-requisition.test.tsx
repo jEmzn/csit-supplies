@@ -275,7 +275,7 @@ describe("ReviewScreen (S-03)", () => {
       type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null, officialTask: null,
       items: [{ materialId: 1, requestedQty: 2 }, { materialId: 4, requestedQty: 1 }],
     });
-    expect(screen.getByTestId("toast")).toHaveTextContent("ส่งใบเบิก REQ-202612-0003 เรียบร้อย");
+    expect(screen.getByTestId("toast")).toHaveTextContent("ส่งใบเบิกวัสดุ REQ-202612-0003 เรียบร้อย");
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toContain('"lines":[]');
   });
 

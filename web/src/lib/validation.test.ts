@@ -58,7 +58,7 @@ describe("purchase request validation", () => {
 });
 
 describe("stock receipt validation (BR-14)", () => {
-  const ok = { materialId: 3, quantity: "50", receivedDate: TODAY, note: "" };
+  const ok = { materialId: 3, quantity: "50", receivedDate: TODAY };
   it("accepts a valid receipt", () => expect(validateReceiptForm(ok, TODAY)).toEqual({}));
   it("needs a material and an integer >= 1", () => {
     expect(validateReceiptForm({ ...ok, materialId: null }, TODAY).materialId).toBeTruthy();
@@ -70,9 +70,9 @@ describe("stock receipt validation (BR-14)", () => {
     expect(validateReceiptForm({ ...ok, receivedDate: "2026-12-01" }, TODAY)).toEqual({});
   });
   it("sends null for today (server time) and a Bangkok timestamp for past dates", () => {
-    expect(buildReceiptBody(ok, TODAY)).toEqual({ materialId: 3, quantity: 50, receivedAt: null, note: null });
-    expect(buildReceiptBody({ ...ok, receivedDate: "2026-12-01", note: " ตามคำขอ " }, TODAY)).toEqual({
-      materialId: 3, quantity: 50, receivedAt: "2026-12-01T12:00:00+07:00", note: "ตามคำขอ",
+    expect(buildReceiptBody(ok, TODAY)).toEqual({ materialId: 3, quantity: 50, receivedAt: null });
+    expect(buildReceiptBody({ ...ok, receivedDate: "2026-12-01" }, TODAY)).toEqual({
+      materialId: 3, quantity: 50, receivedAt: "2026-12-01T12:00:00+07:00",
     });
   });
 });
