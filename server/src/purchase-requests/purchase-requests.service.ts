@@ -103,17 +103,17 @@ export class PurchaseRequestsService {
   async create(user: AuthUser, input: CreatePurchaseRequestInput): Promise<PurchaseRequestDto> {
     if (input.requisitionType === 'ROOM_ACTIVITY' && input.roomId != null) {
       const room = await this.prisma.room.findUnique({ where: { id: input.roomId } });
-      if (!room) throw AppException.field('roomId', 'ไม่พบห้องที่เลือก');
+      if (!room) throw AppException.field('roomId', 'ไม่พบสถานที่ที่เลือก');
     }
     const location = resolveLocation({ ...input, type: input.requisitionType });
-    const created = await this.prisma.$transaction(async (tx) => {
+    const created = await this.stock.runExclusive(() => this.prisma.$transaction(async (tx) => {
       const lines = [input, ...input.additionalItems];
       const materialIds = lines.flatMap((line) =>
         line.materialId == null ? [] : [line.materialId],
       );
       const materials = materialIds.length
         ? await tx.material.findMany({
-            where: { id: { in: materialIds } },
+            where: { id: { in: materialIds }, archivedAt: null },
             select: { id: true, name: true, unit: true },
           })
         : [];
@@ -152,7 +152,7 @@ export class PurchaseRequestsService {
         message: NotificationMessages.newPurchaseRequest(user.name, primary, additional.length),
       });
       return pr;
-    });
+    }));
     return toPurchaseRequestDto(created);
   }
 

@@ -119,9 +119,9 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
     const { calls } = mockFetch({ "GET /requisitions": page([summary()]) });
     renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
     await screen.findByTestId("requisition-row");
-    await userEvent.type(screen.getByTestId("filter-requester"), "สมชาย");
-    await userEvent.type(screen.getByTestId("filter-location"), "SC2");
-    await userEvent.type(screen.getByTestId("filter-number"), "REQ-2026");
+    await userEvent.type(screen.getByPlaceholderText("ค้นหาชื่อผู้เบิก"), "สมชาย");
+    await userEvent.type(screen.getByPlaceholderText("ค้นหาสถานที่"), "SC2");
+    await userEvent.type(screen.getByPlaceholderText("ค้นหาเลขที่ใบเบิก"), "REQ-2026");
     await pickDate("filter-month", "2026-12");
     await waitFor(() => {
       const sp = new URLSearchParams(calls.at(-1)!.search);

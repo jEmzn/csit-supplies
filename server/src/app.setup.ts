@@ -11,7 +11,10 @@ export const STATIC_DIR = join(__dirname, '..', 'static');
 export function configureApp(app: NestExpressApplication): NestExpressApplication {
   app.disable('x-powered-by');
   app.setGlobalPrefix(API_PREFIX);
-  app.enableCors({ origin: appConfig().corsOrigins });
+  app.enableCors({
+    origin: appConfig().corsOrigins,
+    exposedHeaders: ['Content-Disposition', 'X-Document-Revision'],
+  });
   // Material images: /static/materials/* (outside the /api/v1 prefix)
   app.useStaticAssets(STATIC_DIR, { prefix: '/static/', index: false, fallthrough: true });
   app.useGlobalFilters(new AllExceptionsFilter());

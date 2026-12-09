@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardList, PackageSearch, ShoppingCart } from "lucide-react";
 import type { MonthlyReport } from "@/api/types";
 import { COMMON_TEXT } from "@/constants/common";
@@ -8,6 +8,14 @@ import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/cn";
 
 const formatNumber = new Intl.NumberFormat("th-TH");
+
+function tooltipOffset(anchor: number, size: number, viewportSize: number) {
+  const gap = 12;
+  const inset = 8;
+  const limit = viewportSize - size - inset;
+  const preferred = anchor + gap <= limit ? anchor + gap : anchor - size - gap;
+  return Math.max(inset, Math.min(preferred, limit));
+}
 
 export function MonthlyReportStats({ report }: { report?: MonthlyReport }) {
   const stats = [
@@ -65,12 +73,31 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
   fallback?: ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState<number>();
+  const [tooltipMaterialId, setTooltipMaterialId] = useState<number>();
+  const tooltipId = useId();
+  const tooltipCard = useRef<HTMLDivElement>(null);
+  const tooltipAnchor = useRef({ x: 0, y: 0 });
   const scrollArea = useRef<HTMLDivElement>(null);
   const [scrollEdges, setScrollEdges] = useState({ left: false, right: false });
   const sorted = [...(materials ?? [])].sort((a, b) => b.requested - a.requested);
   const selected = sorted.find((row) => row.materialId === selectedId) ?? sorted[0];
+  const tooltipMaterial = sorted.find((row) => row.materialId === tooltipMaterialId);
   const max = Math.max(1, Math.ceil((sorted[0]?.requested ?? 0) * 1.25));
   const canScroll = scrollEdges.left || scrollEdges.right;
+
+  const positionTooltip = useCallback(() => {
+    const viewport = scrollArea.current?.getBoundingClientRect();
+    const card = tooltipCard.current;
+    if (!viewport || !card) return;
+    const { x, y } = tooltipAnchor.current;
+    const left = tooltipOffset(x - viewport.left, card.offsetWidth, viewport.width);
+    const top = tooltipOffset(y - viewport.top, card.offsetHeight, viewport.height);
+    card.style.transform = `translate(${left}px, ${top}px)`;
+  }, []);
+
+  useLayoutEffect(() => {
+    if (tooltipMaterial) positionTooltip();
+  }, [tooltipMaterial, positionTooltip]);
 
   useEffect(() => {
     const viewport = scrollArea.current;
@@ -79,6 +106,7 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
       const left = viewport.scrollLeft > 1;
       const right = viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft > 1;
       setScrollEdges((previous) => previous.left === left && previous.right === right ? previous : { left, right });
+      positionTooltip();
     };
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     observer?.observe(viewport);
@@ -88,7 +116,7 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
       observer?.disconnect();
       viewport.removeEventListener("scroll", update);
     };
-  }, [materials]);
+  }, [materials, positionTooltip]);
 
   function scrollChart(direction: number) {
     const viewport = scrollArea.current;
@@ -96,6 +124,11 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
       left: viewport.clientWidth * 0.75 * direction,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
+  }
+
+  function moveTooltip(x: number, y: number) {
+    tooltipAnchor.current = { x, y };
+    positionTooltip();
   }
 
   return (
@@ -119,37 +152,76 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
                   <ChevronLeft aria-hidden />
                 </Button>
               )}
-              <div ref={scrollArea} className="h-full min-w-0 flex-1 overflow-auto overscroll-x-contain rounded-md [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin]">
-                <ol aria-labelledby="material-demand-heading" className="flex h-full min-h-20 w-max min-w-full">
-                  {sorted.map((row) => {
-                    const quantity = formatNumber.format(row.requested);
-                    const active = row.materialId === selected.materialId;
-                    return (
-                      <li key={row.materialId} className="flex min-w-14 flex-1">
-                        <button
-                          type="button"
-                          aria-label={`${row.materialName} ${quantity} ${row.unit}`}
-                          aria-pressed={active}
-                          title={`${row.materialName} · ${quantity} ${row.unit}`}
-                          onClick={() => setSelectedId(row.materialId)}
-                          className="group flex min-w-0 flex-1 flex-col rounded-sm text-xs focus-visible:-outline-offset-2"
-                        >
-                          <span aria-hidden className="flex min-h-0 w-full flex-1 items-end justify-center border-r border-b border-primary-100 bg-primary-50 bg-[repeating-linear-gradient(to_top,transparent_0%,transparent_calc(25%-1px),var(--color-primary-100)_calc(25%-1px),var(--color-primary-100)_25%)]">
-                            <span
-                              className={cn("relative w-1/2 max-w-7 rounded-t-sm", active ? "bg-primary-700" : "bg-primary-500 group-hover:bg-primary-700")}
-                              style={{ height: `${row.requested / max * 100}%` }}
-                            >
-                              <span className="absolute bottom-full left-1/2 -translate-x-1/2 text-[10px] font-semibold text-primary tabular-nums">
-                                {quantity}
+              <div className="relative h-full min-w-0 flex-1 overflow-hidden rounded-md">
+                <div ref={scrollArea} onScroll={() => setTooltipMaterialId(undefined)} className="h-full overflow-auto overscroll-x-contain rounded-md [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin]">
+                  <ol aria-labelledby="material-demand-heading" className="flex h-full min-h-20 w-max min-w-full">
+                    {sorted.map((row) => {
+                      const quantity = formatNumber.format(row.requested);
+                      const active = row.materialId === selected.materialId;
+                      return (
+                        <li key={row.materialId} className="flex min-w-14 flex-1">
+                          <button
+                            type="button"
+                            aria-label={`${row.materialName} ${quantity} ${row.unit}`}
+                            aria-pressed={active}
+                            aria-describedby={tooltipMaterial?.materialId === row.materialId ? tooltipId : undefined}
+                            onClick={() => setSelectedId(row.materialId)}
+                            onPointerEnter={(event) => {
+                              if (event.pointerType !== "touch") {
+                                moveTooltip(event.clientX, event.clientY);
+                                setTooltipMaterialId(row.materialId);
+                              }
+                            }}
+                            onPointerMove={(event) => {
+                              if (event.pointerType !== "touch") moveTooltip(event.clientX, event.clientY);
+                            }}
+                            onPointerLeave={() => setTooltipMaterialId(undefined)}
+                            onFocus={(event) => {
+                              if (event.currentTarget.matches(":focus-visible")) {
+                                const bar = event.currentTarget.getBoundingClientRect();
+                                moveTooltip(bar.left + bar.width / 2, bar.top + bar.height / 2);
+                                setTooltipMaterialId(row.materialId);
+                              }
+                            }}
+                            onBlur={() => setTooltipMaterialId(undefined)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Escape") setTooltipMaterialId(undefined);
+                            }}
+                            className="group flex min-w-0 flex-1 flex-col rounded-sm text-xs focus-visible:-outline-offset-2"
+                          >
+                            <span aria-hidden className="flex min-h-0 w-full flex-1 items-end justify-center border-r border-b border-primary-100 bg-primary-50 bg-[repeating-linear-gradient(to_top,transparent_0%,transparent_calc(25%-1px),var(--color-primary-100)_calc(25%-1px),var(--color-primary-100)_25%)]">
+                              <span
+                                className={cn("relative w-1/2 max-w-7 rounded-t-sm", active ? "bg-primary-700" : "bg-primary-500 group-hover:bg-primary-700")}
+                                style={{ height: `${row.requested / max * 100}%` }}
+                              >
+                                <span className="absolute bottom-full left-1/2 -translate-x-1/2 text-[10px] font-semibold text-primary tabular-nums">
+                                  {quantity}
+                                </span>
                               </span>
                             </span>
-                          </span>
-                          <span className="w-full px-0.5 pt-1 text-center text-[10px] whitespace-nowrap text-muted">{row.materialCode}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
+                            <span className="w-full px-0.5 pt-1 text-center text-[10px] whitespace-nowrap text-muted">{row.materialCode}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+                {tooltipMaterial && (
+                  <div
+                    ref={tooltipCard}
+                    id={tooltipId}
+                    role="tooltip"
+                    className="pointer-events-none absolute top-0 left-0 z-10 max-h-[calc(100%-1rem)] w-48 max-w-[calc(100%-1rem)] space-y-1 overflow-hidden rounded-md border border-line bg-surface/85 px-3 py-2 text-xs leading-snug shadow-pop backdrop-blur-[4px]"
+                  >
+                    <p className="font-semibold text-ink wrap-break-word">{tooltipMaterial.materialName}</p>
+                    <p className="flex items-baseline justify-between gap-2 text-muted">
+                      {tooltipMaterial.materialCode}
+                      <span className="text-right font-semibold text-primary tabular-nums">
+                        {formatNumber.format(tooltipMaterial.requested)} {tooltipMaterial.unit}
+                      </span>
+                    </p>
+                  </div>
+                )}
               </div>
               {canScroll && (
                 <Button variant="ghost" size="icon" className="h-10 w-7 text-primary" aria-label={REPORTS_TEXT.scrollChartRight} title={REPORTS_TEXT.scrollChartRight} disabled={!scrollEdges.right} onClick={() => scrollChart(1)}>

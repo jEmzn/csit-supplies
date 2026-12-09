@@ -1,4 +1,5 @@
-import { createTestContext, expectError, SEED_STOCK, TestContext } from './helpers';
+import sharp from 'sharp';
+import { API, createTestContext, expectError, SEED_STOCK, TestContext } from './helpers';
 
 describe('Categories, rooms, materials (e2e)', () => {
   let ctx: TestContext;
@@ -63,6 +64,7 @@ describe('Categories, rooms, materials (e2e)', () => {
           ),
           model: 'Pilot WBMK-M',
           unit: 'ด้าม',
+          openingQuantity: 40,
           balance: 30,
           available: 28,
         },
@@ -151,4 +153,141 @@ describe('Categories, rooms, materials (e2e)', () => {
       expect(res.body.error.details).toHaveLength(1);
     },
   );
+
+  it('lets officers create and edit materials, then remove them without losing stock history', async () => {
+    const input = {
+      code: 'QA-001',
+      name: 'วัสดุทดสอบ',
+      categoryId: 1,
+      unit: 'ชิ้น',
+      imageUrl: 'https://example.com/test.png',
+    };
+    await ctx.as('requester1').post('/materials', input).expect(403);
+    await ctx
+      .as('officer')
+      .post('/materials', { ...input, categoryId: 999 })
+      .expect(400);
+    const created = await ctx
+      .as('officer')
+      .post('/materials', { ...input, openingQuantity: 6 })
+      .expect(201);
+    const { id } = created.body;
+    expect(created.body).toMatchObject({ balance: 6, available: 6, imageUrl: input.imageUrl });
+    await ctx.as('officer').post('/materials', input).expect(400);
+    const { imageUrl, ...fields } = input;
+    const changes = { ...fields, name: 'วัสดุที่แก้ไข', categoryId: 2 };
+    await ctx.as('requester1').patch(`/materials/${id}`, changes).expect(403);
+    const edited = await ctx.as('officer').patch(`/materials/${id}`, changes).expect(200);
+    expect(edited.body).toMatchObject({ ...changes, imageUrl, balance: 6 });
+    await ctx.as('officer').post('/stock-receipts', { materialId: id, quantity: 2 }).expect(201);
+
+    const remove = (materialId: number, who: 'officer' | 'requester1' = 'officer') =>
+      ctx
+        .http()
+        .delete(`${API}/materials/${materialId}`)
+        .set('Authorization', `Bearer ${ctx.tokens[who]}`);
+    await remove(1).expect(409);
+    await remove(id, 'requester1').expect(403);
+    await remove(id).expect(204);
+    expect((await ctx.as('officer').get('/materials?q=QA-001').expect(200)).body.items).toEqual([]);
+    expect(
+      (await ctx.as('requester1').get('/materials?q=QA-001&includeArchived=true').expect(200)).body
+        .items,
+    ).toEqual([]);
+    expect(
+      (await ctx.as('officer').get('/materials?q=QA-001&includeArchived=true').expect(200)).body
+        .items[0],
+    ).toMatchObject({ id, balance: 8 });
+    expect(
+      (await ctx.as('officer').get(`/stock-receipts?materialId=${id}`).expect(200)).body.total,
+    ).toBe(1);
+    await ctx.as('officer').post('/stock-receipts', { materialId: id, quantity: 1 }).expect(400);
+    await ctx
+      .as('requester1')
+      .post('/requisitions', {
+        type: 'ROOM_ACTIVITY',
+        roomId: 1,
+        items: [{ materialId: id, requestedQty: 1 }],
+      })
+      .expect(400);
+    await ctx.as('officer').patch(`/materials/${id}`, changes).expect(404);
+  });
+
+  it('uploads material images and corrects opening stock without losing existing receipts or reservations', async () => {
+    const png = await sharp({
+      create: { width: 30, height: 20, channels: 3, background: '#7044bb' },
+    })
+      .png()
+      .toBuffer();
+    const replacement = await sharp({
+      create: { width: 40, height: 30, channels: 3, background: '#cccccc' },
+    })
+      .jpeg()
+      .toBuffer();
+    const fields = { code: 'QA-IMAGE', name: 'วัสดุแนบรูป', categoryId: '1', unit: 'ชิ้น' };
+    const auth = { Authorization: `Bearer ${ctx.tokens.officer}` };
+    const created = await ctx
+      .http()
+      .post(`${API}/materials`)
+      .set(auth)
+      .field(fields)
+      .field('openingQuantity', '10')
+      .attach('image', png, 'material.png')
+      .expect(201);
+    const { id, imageUrl } = created.body;
+    expect(created.body).toMatchObject({ openingQuantity: 10, balance: 10, available: 10 });
+    expect(new URL(imageUrl).pathname).toBe(`${API}/materials/${id}/image`);
+    const initial = await ctx
+      .http()
+      .get(`${API}/materials/${id}/image`)
+      .expect(200)
+      .expect('Content-Type', /image\/webp/);
+    expect((await sharp(initial.body).metadata()).width).toBe(30);
+    const opening = await ctx.prisma.openingStock.findUniqueOrThrow({ where: { materialId: id } });
+    await ctx.as('officer').post('/stock-receipts', { materialId: id, quantity: 2 }).expect(201);
+    await ctx
+      .as('requester1')
+      .post('/requisitions', {
+        type: 'ROOM_ACTIVITY',
+        roomId: 1,
+        items: [{ materialId: id, requestedQty: 6 }],
+      })
+      .expect(201);
+
+    const updated = await ctx
+      .http()
+      .patch(`${API}/materials/${id}`)
+      .set(auth)
+      .field(fields)
+      .field('openingQuantity', '5')
+      .attach('image', replacement, 'material.jpg')
+      .expect(200);
+    expect(updated.body).toMatchObject({ openingQuantity: 5, balance: 7, available: 1 });
+    expect(updated.body.imageUrl).not.toBe(imageUrl);
+    const downloaded = await ctx.http().get(`${API}/materials/${id}/image`).expect(200);
+    expect((await sharp(downloaded.body).metadata()).width).toBe(40);
+    expect(await ctx.prisma.openingStock.findUnique({ where: { materialId: id } })).toMatchObject({
+      quantity: 5,
+      recordedAt: opening.recordedAt,
+    });
+
+    const insufficient = await ctx
+      .as('officer')
+      .patch(`/materials/${id}`, { ...fields, categoryId: 1, openingQuantity: 3 })
+      .expect(400);
+    expect(insufficient.body.error.details[0].field).toBe('openingQuantity');
+    await ctx
+      .http()
+      .patch(`${API}/materials/${id}`)
+      .set(auth)
+      .field(fields)
+      .attach('image', Buffer.from('not an image'), 'fake.png')
+      .expect(400);
+    const catalogue = await ctx.as('requester1').get(`/materials?q=${fields.code}`).expect(200);
+    expect(catalogue.body.items[0]).toMatchObject({
+      openingQuantity: 5,
+      available: 1,
+      imageUrl: expect.stringContaining(`/materials/${id}/image?v=`),
+    });
+  });
 });

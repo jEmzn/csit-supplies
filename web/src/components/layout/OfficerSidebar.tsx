@@ -3,9 +3,9 @@
 import { LAYOUT_TEXT } from "@/constants/layout";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumn, ClipboardList, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, ClipboardList, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Signature, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { MENU_BY_ROLE, isMenuActive } from "@/lib/nav";
+import { MENU_BY_ROLE, isMenuActive, type OfficerMenuCounts } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Separator } from "@/components/ui/shadcn/separator";
@@ -15,10 +15,11 @@ const officerIcons: Partial<Record<string, LucideIcon>> = {
   "nav-officer-purchases": ShoppingCart,
   "nav-officer-stock": Package,
   "nav-officer-report": ChartNoAxesColumn,
+  "nav-officer-signatures": Signature,
 };
 
-export function OfficerSidebar({ pendingCount, collapsed, onToggle }: {
-  pendingCount: number;
+export function OfficerSidebar({ counts, collapsed, onToggle }: {
+  counts: OfficerMenuCounts;
   collapsed: boolean;
   onToggle: () => void;
 }) {
@@ -55,6 +56,7 @@ export function OfficerSidebar({ pendingCount, collapsed, onToggle }: {
           {MENU_BY_ROLE.OFFICER.map((item) => {
             const active = isMenuActive(item, pathname);
             const Icon = officerIcons[item.testId];
+            const count = item.badgeKey ? counts[item.badgeKey] ?? 0 : 0;
             return (
               <li key={item.href}>
                 <Button
@@ -73,14 +75,14 @@ export function OfficerSidebar({ pendingCount, collapsed, onToggle }: {
                   >
                     {Icon && <Icon aria-hidden />}
                     <span className={collapsed ? "sr-only" : undefined}>{item.label}</span>
-                    {item.badgeKey === "pendingRequisitions" && pendingCount > 0 && (
+                    {count > 0 && (
                       <Badge
                         variant="accent"
                         className={cn("tabular-nums", collapsed ? "absolute top-0.5 right-0.5 min-w-4 px-1 py-0 text-[10px]" : "ml-auto")}
-                        data-testid="pending-count"
-                        aria-label={LAYOUT_TEXT.pendingRequisitions(pendingCount)}
+                        data-testid="nav-item-count"
+                        aria-label={LAYOUT_TEXT.menuItemCount(count)}
                       >
-                        {pendingCount}
+                        {count}
                       </Badge>
                     )}
                   </Link>

@@ -76,9 +76,9 @@ export function OfficerRequisitionsScreen() {
               <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <DatePickerField label={REQUISITIONS_TEXT.requestedMonth} mode="month" value={month} onValueChange={reset(setMonth)} data-testid="filter-month" id="filter-month" />
-                  <TextField label={REQUISITIONS_TEXT.requesterName} value={requester} onChange={(e) => reset(setRequester)(e.target.value)} data-testid="filter-requester" id="filter-requester" />
-                  <TextField label={COMMON_TEXT.location} value={location} onChange={(e) => reset(setLocation)(e.target.value)} data-testid="filter-location" id="filter-location" />
-                  <TextField label={COMMON_TEXT.requisitionNumber} placeholder={REQUISITIONS_TEXT.requisitionNumberExample} value={number} onChange={(e) => reset(setNumber)(e.target.value)} data-testid="filter-number" id="filter-number" />
+                  <TextField label={REQUISITIONS_TEXT.requesterName} placeholder={REQUISITIONS_TEXT.searchRequesterName} value={requester} onChange={(e) => reset(setRequester)(e.target.value)} data-testid="filter-requester" id="filter-requester" />
+                  <TextField label={COMMON_TEXT.location} placeholder={REQUISITIONS_TEXT.searchLocation} value={location} onChange={(e) => reset(setLocation)(e.target.value)} data-testid="filter-location" id="filter-location" />
+                  <TextField label={COMMON_TEXT.requisitionNumber} placeholder={REQUISITIONS_TEXT.searchRequisitionNumber} value={number} onChange={(e) => reset(setNumber)(e.target.value)} data-testid="filter-number" id="filter-number" />
                 </div>
 
                 <div className="mt-5 flex min-h-0 min-w-0 flex-1 flex-col" data-testid="requisition-list">

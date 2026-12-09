@@ -153,7 +153,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * รายการห้อง (สำหรับ dropdown ตอนเลือกประเภท "ใช้ในห้องและกิจกรรม")
+         * รายการสถานที่ (สำหรับ dropdown ตอนเลือกประเภท "ใช้ในสถานที่และกิจกรรม")
          * @description Role: REQUESTER, OFFICER เรียงตามชื่อ
          */
         get: {
@@ -219,6 +219,8 @@ export interface paths {
                     /** @description ค้นหาจากชื่อหรือรหัสวัสดุ (ไม่สนตัวพิมพ์เล็ก/ใหญ่, ค้นแบบ contains) */
                     q?: string;
                     categoryId?: number;
+                    /** @description รวมวัสดุที่นำออกจากคลัง สำหรับตัวกรองประวัติของเจ้าหน้าที่พัสดุ */
+                    includeArchived?: boolean;
                     sort?: "name" | "frequency";
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
@@ -239,6 +241,154 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** เพิ่มวัสดุและยอดตั้งต้น (เจ้าหน้าที่พัสดุ) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMaterialRequest"];
+                    "multipart/form-data": components["schemas"]["MaterialUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description สร้างวัสดุสำเร็จ */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Material"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** นำวัสดุออกจากคลังและเก็บประวัติเดิม (เจ้าหน้าที่พัสดุ) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description นำวัสดุออกจากคลังแล้ว */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description มีใบเบิกหรือคำขอจัดซื้อที่ดำเนินการอยู่ */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** แก้ไขข้อมูลวัสดุ (เจ้าหน้าที่พัสดุ) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMaterialRequest"];
+                    "multipart/form-data": components["schemas"]["MaterialUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description แก้ไขวัสดุสำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Material"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/materials/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** แสดงรูปวัสดุที่อัปโหลดไว้ */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description รูปวัสดุ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/webp": string;
+                    };
+                };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -268,7 +418,7 @@ export interface paths {
                     month?: string;
                     /** @description ชื่อผู้เบิก (contains) */
                     requester?: string;
-                    /** @description สถานที่ใช้งาน (contains, ค้นจากชื่อห้องหรือสถานที่อื่น) */
+                    /** @description สถานที่ใช้งาน (contains, ค้นจากชื่อสถานที่หรือสถานที่อื่น) */
                     location?: string;
                     /** @description เลขที่ใบเบิก (contains) */
                     number?: string;
@@ -431,6 +581,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requisitions/{id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * แก้ไขสถานที่หรืองานราชการในใบเบิก
+         * @description Role: OFFICER. ใช้ประเภทของใบเบิกเดิมในการตรวจสอบข้อมูล
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRequisitionLocationRequest"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
     "/requisitions/{id}/cancel": {
         parameters: {
             query?: never;
@@ -587,6 +786,225 @@ export interface paths {
                 409: components["responses"]["InvalidStatusTransition"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** แสดงตัวอย่างใบเบิก PDF ก่อนบันทึก */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ตัวอย่างใบเบิกวัสดุ */
+                200: {
+                    headers: {
+                        /** @description รุ่นข้อมูลที่ใช้สร้างตัวอย่างสำหรับตรวจสอบตอนบันทึก */
+                        "X-Document-Revision"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        put?: never;
+        /**
+         * ส่งออกใบเบิกที่จัดเตรียมเสร็จสิ้นเป็น PDF
+         * @description เจ้าหน้าที่พัสดุเท่านั้น ระบบเก็บลายเซ็นที่ใช้ครั้งแรกสำหรับการพิมพ์ซ้ำ
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        revision?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description ไฟล์ใบเบิกวัสดุ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+                /** @description ข้อมูลหรือภาพลายเซ็นเปลี่ยนแปลงหลังเปิดตัวอย่าง */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisition-signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ดูลายเซ็นผู้อนุมัติและลายเซ็นของเจ้าหน้าที่ที่เข้าสู่ระบบ */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ลายเซ็นที่บันทึกไว้ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RequisitionSignatureSettings"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisition-signatures/approver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** บันทึกชื่อและลายเซ็นของหัวหน้าภาควิชา */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        name: string;
+                        /**
+                         * Format: binary
+                         * @description PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         */
+                        signature: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description บันทึกแล้ว */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisition-signatures/officer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** บันทึกลายเซ็นของเจ้าหน้าที่ที่เข้าสู่ระบบ */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /**
+                         * Format: binary
+                         * @description PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         */
+                        signature: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description บันทึกแล้ว */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1167,6 +1585,24 @@ export interface components {
             id: number;
             name: string;
         };
+        UpdateMaterialRequest: {
+            code: string;
+            name: string;
+            categoryId: number;
+            unit: string;
+            model?: string | null;
+            /** Format: uri */
+            imageUrl?: string | null;
+            openingQuantity?: number;
+        };
+        CreateMaterialRequest: components["schemas"]["UpdateMaterialRequest"];
+        MaterialUploadRequest: components["schemas"]["UpdateMaterialRequest"] & {
+            /**
+             * Format: binary
+             * @description รูป PNG หรือ JPEG หรือ WebP ขนาดไม่เกิน 5 MB
+             */
+            image?: string;
+        };
         /**
          * @example {
          *       "id": 1,
@@ -1194,6 +1630,8 @@ export interface components {
             model?: string | null;
             /** @description หน่วยนับ */
             unit: string;
+            /** @description ยอดตั้งต้นก่อนนับรับเข้าและจ่ายวัสดุ */
+            openingQuantity?: number;
             /** @description ยอดคงเหลือ (ของในคลังจริง) */
             balance: number;
             /** @description ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING */
@@ -1239,15 +1677,15 @@ export interface components {
             pageSize: number;
         };
         /**
-         * @description type = ROOM_ACTIVITY → ต้องมี roomId (เลือกห้อง) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
+         * @description type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
          *     type = OFFICIAL → ต้องมี officialTask
          *     field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
          */
         CreateRequisitionRequest: {
             type: components["schemas"]["RequisitionType"];
-            /** @description ห้องที่เลือกจาก GET /rooms */
+            /** @description สถานที่ที่เลือกจาก GET /rooms */
             roomId?: number | null;
-            /** @description สถานที่อื่น (กรณีจัดกิจกรรมนอกห้องที่มีในรายการ) */
+            /** @description สถานที่อื่น (กรณีจัดกิจกรรมนอกสถานที่ที่มีในรายการ) */
             otherLocation?: string | null;
             /** @description งานราชการที่จะใช้ */
             officialTask?: string | null;
@@ -1258,6 +1696,11 @@ export interface components {
                 requestedQty: number;
             }[];
         };
+        UpdateRequisitionLocationRequest: {
+            roomId?: number | null;
+            otherLocation?: string | null;
+            officialTask?: string | null;
+        };
         AcknowledgeRequisitionRequest: {
             /** @description ต้องมีครบทุก materialId ในใบเบิก ไม่ขาดไม่เกิน */
             items: {
@@ -1265,6 +1708,14 @@ export interface components {
                 /** @description 0 ≤ issuedQty ≤ requestedQty */
                 issuedQty: number;
             }[];
+        };
+        RequisitionSignatureSettings: {
+            approverName: string | null;
+            /** @description ภาพลายเซ็น PNG ในรูปแบบ data URL */
+            approverSignature: string | null;
+            officerName: string;
+            /** @description ภาพลายเซ็น PNG ในรูปแบบ data URL */
+            officerSignature: string | null;
         };
         RequisitionItem: {
             materialId: number;
@@ -1334,7 +1785,7 @@ export interface components {
             room?: components["schemas"]["Room"] | null;
             otherLocation?: string | null;
             officialTask?: string | null;
-            /** @description ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อห้อง / สถานที่อื่น / งานราชการ ตามประเภท */
+            /** @description ข้อความสำหรับแสดงผล BE สร้างให้: ชื่อสถานที่ / สถานที่อื่น / งานราชการ ตามประเภท */
             location: string;
             purpose?: string | null;
             status: components["schemas"]["RequisitionStatus"];
@@ -1427,7 +1878,7 @@ export interface components {
         };
         CreatePurchaseRequestRequest: components["schemas"]["CreatePurchaseRequestItem"] & {
             requisitionType: components["schemas"]["RequisitionType"];
-            /** @description ห้องที่เลือกจาก GET /rooms (ROOM_ACTIVITY) */
+            /** @description สถานที่ที่เลือกจาก GET /rooms (ROOM_ACTIVITY) */
             roomId?: number | null;
             /** @description สถานที่อื่น (ROOM_ACTIVITY) */
             otherLocation?: string | null;
@@ -1634,13 +2085,21 @@ export interface components {
          *           "createdAt": "2026-12-01T10:00:00+07:00"
          *         }
          *       ],
-         *       "unreadCount": 2
+         *       "unreadCount": 2,
+         *       "unreadByRefType": {
+         *         "REQUISITION": 1,
+         *         "PURCHASE_REQUEST": 1
+         *       }
          *     }
          */
         NotificationList: {
             items: components["schemas"]["Notification"][];
             /** @description จำนวนที่ยังไม่อ่านทั้งหมด (ใช้แสดงบนกระดิ่ง) */
             unreadCount: number;
+            unreadByRefType: {
+                REQUISITION: number;
+                PURCHASE_REQUEST: number;
+            };
         };
         /**
          * @example {
@@ -1752,7 +2211,7 @@ export interface components {
                  *         "details": [
                  *           {
                  *             "field": "otherLocation",
-                 *             "message": "กรุณาเลือกห้องหรือระบุสถานที่จัดกิจกรรม"
+                 *             "message": "กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม"
                  *           },
                  *           {
                  *             "field": "items[0].requestedQty",

@@ -5,26 +5,35 @@ import { STOCK_TEXT } from "@/constants/stock";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { Ellipsis, PackagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/api/endpoints";
+import type { Category, Material } from "@/api/types";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { formatThaiDate } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/shadcn/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/shadcn/dropdown-menu";
 import { CardSection, PageHeader } from "@/components/patterns/PageSections";
 import { SelectField, TextField } from "@/components/patterns/FormFields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { Pagination } from "@/components/patterns/ListPagination";
 import { Tabs } from "@/components/patterns/FilterTabs";
+import { MaterialFormDialog, RemoveMaterialDialog } from "./MaterialDialogs";
 import { ReceiveModal } from "./ReceiveModal";
 
 type TabValue = "balance" | "history";
+type MaterialDialog = { kind: "create" } | { kind: "edit" | "remove"; material: Material };
 
-function BalanceTab({ onReceive, receiveAction }: { onReceive: (materialId: number) => void; receiveAction: ReactNode }) {
+function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
+  categories: Category[];
+  onReceive: (materialId: number) => void;
+  onManage: (dialog: MaterialDialog) => void;
+  receiveAction: ReactNode;
+}) {
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const q = useDebouncedValue(search.trim(), 300);
-  const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: 5 * 60_000 });
   const list = useQuery({
     queryKey: ["materials", "stock", q, categoryId],
     queryFn: () => api.materials({ q, categoryId: categoryId ? Number(categoryId) : undefined, pageSize: 100 }),
@@ -37,7 +46,7 @@ function BalanceTab({ onReceive, receiveAction }: { onReceive: (materialId: numb
         <TextField label={STOCK_TEXT.search} type="search" placeholder={COMMON_TEXT.searchByNameOrCode} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="stock-search" id="stock-search" wrapperClassName="col-span-2 min-w-0 sm:col-span-1" />
         <SelectField label={COMMON_TEXT.category} value={categoryId} onValueChange={(value) => setCategoryId(value)} data-testid="stock-category" id="stock-category" wrapperClassName="min-w-0">
           <option value="">{STOCK_TEXT.allCategories}</option>
-          {(categories.data ?? []).map((c) => (
+          {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -64,9 +73,7 @@ function BalanceTab({ onReceive, receiveAction }: { onReceive: (materialId: numb
                   <th className="num">{COMMON_TEXT.balance}</th>
                   <th className="num">{COMMON_TEXT.available}</th>
                   <th className="num">{STOCK_TEXT.reserved}</th>
-                  <th>
-                    <span className="sr-only">{STOCK_TEXT.actions}</span>
-                  </th>
+                  <th>{STOCK_TEXT.actions}</th>
                 </tr>
               </thead>
               <tbody>
@@ -88,10 +95,25 @@ function BalanceTab({ onReceive, receiveAction }: { onReceive: (materialId: numb
                     <td className="num" data-label={STOCK_TEXT.reserved} data-testid="stock-reserved">
                       {m.balance - m.available}
                     </td>
-                    <td data-label="">
-                      <Button size="sm" variant="outline" onClick={() => onReceive(m.id)} data-testid={`receive-${m.code}`} aria-label={STOCK_TEXT.receiveMaterial(m.name)}>
-                        {COMMON_TEXT.receive}
-                      </Button>
+                    <td data-label={STOCK_TEXT.actions}>
+                      <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon" variant="outline" className="size-9" title={STOCK_TEXT.actions} aria-label={STOCK_TEXT.manageMaterial(m.name)}>
+                            <Ellipsis aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => onReceive(m.id)}>
+                            <PackagePlus className="size-4" aria-hidden />{STOCK_TEXT.addStock}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => onManage({ kind: "edit", material: m })}>
+                            <Pencil className="size-4" aria-hidden />{STOCK_TEXT.editMaterial}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => onManage({ kind: "remove", material: m })} className="text-danger-700">
+                            <Trash2 className="size-4" aria-hidden />{STOCK_TEXT.removeMaterial}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </td>
                   </tr>
                 ))}
@@ -107,7 +129,7 @@ function BalanceTab({ onReceive, receiveAction }: { onReceive: (materialId: numb
 function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
   const [page, setPage] = useState(1);
   const [materialId, setMaterialId] = useState("");
-  const mats = useQuery({ queryKey: ["materials", "all"], queryFn: api.allMaterials });
+  const mats = useQuery({ queryKey: ["materials", "history"], queryFn: api.materialsForReceiptHistory });
   const q = useQuery({
     queryKey: ["stock-receipts", materialId, page],
     queryFn: () => api.stockReceipts(materialId ? Number(materialId) : null, page, 20),
@@ -189,14 +211,16 @@ export function StockScreen() {
   const params = useSearchParams();
   const preselect = Number(params.get("receiveMaterialId")) || null;
   const [tab, setTab] = useState<TabValue>("balance");
+  const [materialDialog, setMaterialDialog] = useState<MaterialDialog | null>(null);
   const [receiveFor, setReceiveFor] = useState<{ open: boolean; materialId: number | null }>({ open: false, materialId: null });
   const opened = useRef(false);
 
   const all = useQuery({ queryKey: ["materials", "all"], queryFn: api.allMaterials });
+  const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: 5 * 60_000 });
 
   // arriving from S-08 shortcut: open the form with the material pre-selected
   useEffect(() => {
-    if (preselect && all.data && !opened.current) {
+    if (preselect && all.data?.some((material) => material.id === preselect) && !opened.current) {
       opened.current = true;
       setReceiveFor({ open: true, materialId: preselect });
     }
@@ -204,7 +228,7 @@ export function StockScreen() {
 
   const receiveAction = (
     <Button variant="accent" className="whitespace-nowrap" onClick={() => setReceiveFor({ open: true, materialId: null })} data-testid="receive-open">
-      {COMMON_TEXT.recordReceipt}
+      <PackagePlus aria-hidden />{COMMON_TEXT.recordReceipt}
     </Button>
   );
 
@@ -220,10 +244,15 @@ export function StockScreen() {
           value={tab}
           onChange={setTab}
           label={STOCK_TEXT.stockView}
+          actions={tab === "balance" && (
+            <Button size="sm" className="mb-1 ml-auto whitespace-nowrap" onClick={() => setMaterialDialog({ kind: "create" })}>
+              <Plus aria-hidden />{STOCK_TEXT.addMaterial}
+            </Button>
+          )}
         >
           <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
             {tab === "balance" ? (
-              <BalanceTab onReceive={(id) => setReceiveFor({ open: true, materialId: id })} receiveAction={receiveAction} />
+              <BalanceTab categories={categories.data ?? []} onManage={setMaterialDialog} onReceive={(id) => setReceiveFor({ open: true, materialId: id })} receiveAction={receiveAction} />
             ) : (
               <HistoryTab receiveAction={receiveAction} />
             )}
@@ -237,6 +266,11 @@ export function StockScreen() {
         initialMaterialId={receiveFor.materialId}
         onClose={() => setReceiveFor((s) => ({ ...s, open: false }))}
       />
+      {materialDialog?.kind === "remove" ? (
+        <RemoveMaterialDialog material={materialDialog.material} onClose={() => setMaterialDialog(null)} />
+      ) : materialDialog && (
+        <MaterialFormDialog material={materialDialog.kind === "edit" ? materialDialog.material : undefined} categories={categories.data ?? []} onClose={() => setMaterialDialog(null)} />
+      )}
     </div>
   );
 }

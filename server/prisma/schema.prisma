@@ -56,6 +56,7 @@ model User {
   role         Role
   position     String?
   createdAt    DateTime @default(now())
+  requisitionSignature Bytes?
 
   requisitions             Requisition[]     @relation("RequisitionRequester")
   acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
@@ -90,12 +91,21 @@ model Material {
   imageUrl   String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
   model      String?
   unit       String
+  archivedAt DateTime?
 
+  image                MaterialImage?
   openingStock         OpeningStock?
   stockReceipts        StockReceipt[]
   requisitionItems     RequisitionItem[]
   purchaseRequests     PurchaseRequest[]
   purchaseRequestItems PurchaseRequestItem[]
+}
+
+model MaterialImage {
+  materialId Int      @id
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  content    Bytes
+  updatedAt  DateTime @updatedAt
 }
 
 model OpeningStock {
@@ -143,11 +153,27 @@ model Requisition {
   preparedBy       User?             @relation("RequisitionPreparedBy", fields: [preparedById], references: [id])
   cancelledAt      DateTime?
 
-  items           RequisitionItem[]
-  purchaseRequest PurchaseRequest?  @relation("PurchaseRequestRequisition")
+  items              RequisitionItem[]
+  purchaseRequest    PurchaseRequest?  @relation("PurchaseRequestRequisition")
+  documentSignatures RequisitionDocumentSignatures?
 
   @@index([requesterId])
   @@index([status])
+}
+
+model RequisitionApprover {
+  id             Int    @id
+  name           String
+  signatureImage Bytes
+}
+
+model RequisitionDocumentSignatures {
+  requisitionId          Int         @id
+  requisition            Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  approverName           String
+  approverSignatureImage Bytes
+  officerName            String
+  officerSignatureImage  Bytes
 }
 
 model RequisitionItem {

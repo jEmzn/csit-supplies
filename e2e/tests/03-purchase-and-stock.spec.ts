@@ -13,13 +13,13 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await expect(page.getByTestId('purchase-request-dialog')).toBeVisible();
     await expect(page.getByTestId('selected-material')).toContainText('กระดาษ A4');
     // "where will it be used" starts with the room already chosen on the requisition page
-    await expect(page.getByTestId('pr-usage').getByRole('radio', { name: 'ใช้ในห้องและกิจกรรม' })).toBeChecked();
+    await expect(page.getByTestId('pr-usage').getByRole('radio', { name: 'ใช้ในสถานที่และกิจกรรม' })).toBeChecked();
     await expect(page.getByTestId('pr-room-select')).toContainText('SC2-201');
     await page.getByTestId('pr-quantity').fill('20');
     await pickCalendarDate(page, 'pr-needed-date', futureDate());
     await page.getByTestId('pr-reason').fill('กระดาษหมด ใช้พิมพ์เอกสารประกอบการสอน');
     await page.getByTestId('pr-submit').click();
-    await expect(page.getByTestId('pr-summary-usage')).toContainText('ใช้ในห้องและกิจกรรม · SC2-201');
+    await expect(page.getByTestId('pr-summary-usage')).toContainText('ใช้ในสถานที่และกิจกรรม · SC2-201');
     await confirmModal(page);
     await expect(page.getByTestId('purchase-request-dialog')).toBeHidden();
     await expect(page).toHaveURL(/\/requisitions\/new$/);

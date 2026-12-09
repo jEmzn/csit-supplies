@@ -6,13 +6,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { User } from "@/api/types";
-import { MENU_BY_ROLE, homePathFor, isMenuActive } from "@/lib/nav";
+import { MENU_BY_ROLE, homePathFor, isMenuActive, type OfficerMenuCounts } from "@/lib/nav";
 import { cn } from "@/lib/cn";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { AccountMenu } from "./AccountMenu";
 import { Wordmark } from "./Wordmark";
 
-export function AppHeader({ user, logout, pendingCount }: { user: User; logout: () => void; pendingCount: number }) {
+export function AppHeader({ user, logout, counts }: { user: User; logout: () => void; counts: OfficerMenuCounts }) {
   const pathname = usePathname();
   // menu is open only for the path it was opened on, so navigating closes it
   const [openedOn, setOpenedOn] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function AppHeader({ user, logout, pendingCount }: { user: User; logout: 
   const officerNavLinks = () =>
     MENU_BY_ROLE.OFFICER.map((item) => {
       const active = isMenuActive(item, pathname);
-      const badge = item.badgeKey === "pendingRequisitions" ? pendingCount : 0;
+      const badge = item.badgeKey ? counts[item.badgeKey] ?? 0 : 0;
       return (
         <Link
           key={item.href}
@@ -37,9 +37,9 @@ export function AppHeader({ user, logout, pendingCount }: { user: User; logout: 
           {item.label}
           {badge > 0 && (
             <span
-              data-testid="pending-count"
+              data-testid="nav-item-count"
               className="rounded-full bg-accent-500 px-2 text-sm font-bold text-primary-900"
-              aria-label={LAYOUT_TEXT.pendingRequisitions(badge)}
+              aria-label={LAYOUT_TEXT.menuItemCount(badge)}
             >
               {badge}
             </span>

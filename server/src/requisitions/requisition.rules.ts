@@ -27,7 +27,7 @@ export function resolveLocation(input: LocationInput): ResolvedLocation {
     }
     if (input.otherLocation)
       return { roomId: null, otherLocation: input.otherLocation, officialTask: null };
-    throw AppException.field('otherLocation', 'กรุณาเลือกห้องหรือระบุสถานที่จัดกิจกรรม');
+    throw AppException.field('otherLocation', 'กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม');
   }
   if (input.officialTask)
     return { roomId: null, otherLocation: null, officialTask: input.officialTask };

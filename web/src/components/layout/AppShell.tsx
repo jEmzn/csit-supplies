@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { requisitionCountOptions } from "@/features/requisitions/status-counts";
+import { usePurchaseRequestTabCounts } from "@/features/purchase/status-counts";
+import { useRequisitionTabCounts } from "@/features/requisitions/status-counts";
 import { cn } from "@/lib/cn";
 import { REQUESTER_STATUS_PATH } from "@/lib/nav";
 import { useAuth } from "@/providers/AuthProvider";
@@ -25,10 +25,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobilePageScrolls = !isOfficer && (pathname === REQUESTER_STATUS_PATH || isRequisitionReview);
   const isRequesterDetail = Boolean(id) && (pathname.startsWith("/requisitions/") || pathname.startsWith("/purchase-requests/"));
   const showRequesterNav = !isOfficer && !footerScrolls && !mobilePageScrolls && !isRequesterDetail;
-  const { data: pendingCount = 0 } = useQuery({
-    ...requisitionCountOptions("PENDING"),
-    enabled: isOfficer,
-  });
+  const requisitionCounts = useRequisitionTabCounts(isOfficer ? user?.id : undefined, null, { poll: pathname !== "/officer/requisitions" });
+  const purchaseCounts = usePurchaseRequestTabCounts(isOfficer ? user?.id : undefined, null, { poll: true });
+  const menuCounts = { REQUISITION: requisitionCounts.ALL, PURCHASE_REQUEST: purchaseCounts.ALL };
 
   useEffect(() => {
     if (workspace.current) workspace.current.scrollTop = 0;
@@ -42,9 +41,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       "app-shell flex h-dvh flex-col overflow-hidden pt-(--app-header-height)",
       sidebarCollapsed ? "[--officer-sidebar-width:4rem]" : "[--officer-sidebar-width:var(--app-sidebar-width)]",
     )}>
-      <AppHeader user={user} logout={logout} pendingCount={isOfficer ? pendingCount : 0} />
+      <AppHeader user={user} logout={logout} counts={menuCounts} />
       {isOfficer && (
-        <OfficerSidebar pendingCount={pendingCount} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
+        <OfficerSidebar counts={menuCounts} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
       )}
       <div
         ref={workspace}

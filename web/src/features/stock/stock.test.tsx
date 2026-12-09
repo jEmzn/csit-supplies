@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StockScreen } from "./StockScreen";
@@ -8,13 +8,18 @@ import { navState } from "@/test/navigation-mock";
 import { formatThaiDate, todayBangkok } from "@/lib/date";
 
 const pen = material({ id: 1, balance: 30, available: 28 });
-const paper = material({ id: 3, code: "PP-001", name: "กระดาษ A4 80 แกรม", unit: "รีม", categoryId: 2, categoryName: "กระดาษ", balance: 0, available: 0 });
+const paper = material({ id: 3, code: "PP-001", name: "กระดาษ A4 80 แกรม", unit: "รีม", categoryId: 2, categoryName: "กระดาษ", openingQuantity: 18, balance: 0, available: 0 });
 const list = { items: [pen, paper], total: 2, page: 1, pageSize: 100 };
 
 const base = () => ({
   "GET /materials": { body: list },
   "GET /categories": { body: [{ id: 1, name: "เครื่องเขียน" }, { id: 2, name: "กระดาษ" }] },
 });
+
+async function openPaperActions() {
+  await userEvent.click(await screen.findByRole("button", { name: `จัดการ ${paper.name}` }));
+  return within(await screen.findByRole("menu"));
+}
 
 describe("StockScreen (S-10)", () => {
   it("shows balance, available and reserved (= balance - available); zero balance rows are flagged", async () => {
@@ -42,7 +47,7 @@ describe("StockScreen (S-10)", () => {
       },
     });
     renderWithProviders(<StockScreen />, { user: officer });
-    await userEvent.click(await screen.findByTestId("receive-PP-001"));
+    await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "เพิ่มยอดรับเข้า" }));
     expect(screen.getByTestId("receive-material")).toHaveTextContent("กระดาษ A4");
     expect(screen.getByTestId("receive-current")).toHaveTextContent("ยอดคงเหลือปัจจุบัน 0 รีม");
     expect(screen.getByTestId("receive-date")).toHaveTextContent(formatThaiDate(todayBangkok()));
@@ -66,7 +71,7 @@ describe("StockScreen (S-10)", () => {
   it("rejects a future date and a non-integer quantity (BR-14)", async () => {
     mockFetch(base());
     renderWithProviders(<StockScreen />, { user: officer });
-    await userEvent.click(await screen.findByTestId("receive-PP-001"));
+    await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "เพิ่มยอดรับเข้า" }));
     await userEvent.type(screen.getByTestId("receive-quantity"), "2.5");
     await userEvent.click(screen.getByTestId("receive-submit"));
     expect(screen.getByTestId("error-receive-quantity")).toBeInTheDocument();
@@ -96,5 +101,71 @@ describe("StockScreen (S-10)", () => {
     expect(row).toHaveTextContent("15 ก.ย. 2569");
     expect(row).toHaveTextContent("10 รีม");
     expect(row).toHaveTextContent("คุณมานี มีของ");
+  });
+
+  it("creates, edits, and removes material through the stock controls", async () => {
+    const { calls } = mockFetch({
+      ...base(),
+      "POST /materials": { status: 201, body: paper },
+      "PATCH /materials/3": { body: paper },
+      "DELETE /materials/3": { status: 204 },
+    });
+    renderWithProviders(<StockScreen />, { user: officer });
+    await screen.findByRole("button", { name: `จัดการ ${paper.name}` });
+    await userEvent.click(screen.getByRole("button", { name: "เพิ่มวัสดุเข้าคลัง" }));
+    const create = within(await screen.findByRole("dialog", { name: "เพิ่มวัสดุเข้าคลัง" }));
+    await userEvent.type(create.getByRole("textbox", { name: "รหัส" }), "PP-NEW");
+    await userEvent.type(create.getByRole("textbox", { name: "ชื่อวัสดุ" }), "กระดาษใหม่");
+    await userEvent.click(create.getByRole("combobox", { name: "หมวดหมู่" }));
+    await userEvent.click(await screen.findByRole("option", { name: "กระดาษ" }));
+    await userEvent.type(create.getByRole("textbox", { name: "หน่วย" }), "รีม");
+    await userEvent.click(create.getByRole("button", { name: "บันทึกวัสดุ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ code: "PP-NEW", name: "กระดาษใหม่", categoryId: 2, unit: "รีม", openingQuantity: 0 });
+
+    await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "แก้ไขวัสดุ" }));
+    const edit = within(await screen.findByRole("dialog", { name: "แก้ไขวัสดุ" }));
+    const name = edit.getByRole("textbox", { name: "ชื่อวัสดุ" });
+    expect(name).toHaveValue(paper.name);
+    await userEvent.type(name, " ใหม่");
+    const opening = edit.getByRole("spinbutton", { name: "ยอดตั้งต้น" });
+    expect(opening).toHaveValue(18);
+    await userEvent.clear(opening);
+    await userEvent.type(opening, "12");
+    await userEvent.click(edit.getByRole("button", { name: "บันทึกวัสดุ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ name: `${paper.name} ใหม่`, openingQuantity: 12 });
+
+    await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "ลบวัสดุ" }));
+    const remove = within(await screen.findByRole("dialog", { name: "ลบวัสดุ" }));
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    await userEvent.click(remove.getByRole("button", { name: "ลบวัสดุ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls.some((call) => call.method === "DELETE" && call.path === "/materials/3")).toBe(true);
+  });
+
+  it("previews a local image and uploads the file with the edit", async () => {
+    const fetchImageEdit = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const body = init?.method === "PATCH" ? paper : String(input).endsWith("/categories") ? base()["GET /categories"].body : list;
+      return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchImageEdit);
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = vi.fn(() => "blob:material-picture");
+      static revokeObjectURL = vi.fn();
+    });
+    renderWithProviders(<StockScreen />, { user: officer });
+    await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "แก้ไขวัสดุ" }));
+    const edit = within(await screen.findByRole("dialog", { name: "แก้ไขวัสดุ" }));
+    const picture = new File(["picture"], "paper.png", { type: "image/png" });
+    await userEvent.upload(edit.getByLabelText("อัปโหลดรูปวัสดุ"), picture);
+    expect(edit.getByRole("img", { name: "รูปตัวอย่างวัสดุ" })).toHaveAttribute("src", "blob:material-picture");
+    await userEvent.click(edit.getByRole("button", { name: "บันทึกวัสดุ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const init = fetchImageEdit.mock.calls.find(([, request]) => request?.method === "PATCH")?.[1];
+    expect(init?.body).toBeInstanceOf(FormData);
+    expect((init?.body as FormData).get("image")).toBe(picture);
+    expect((init?.body as FormData).has("imageUrl")).toBe(false);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:material-picture");
   });
 });

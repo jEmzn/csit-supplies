@@ -59,7 +59,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
   test('F1: room is required, then submit with room SC2-201 succeeds', async ({ page }) => {
     await login(page, USERS.requester1);
-    await page.getByRole('radio', { name: 'ใช้ในห้องและกิจกรรม' }).check();
+    await page.getByRole('radio', { name: 'ใช้ในสถานที่และกิจกรรม' }).check();
     await page.getByTestId('go-review').click();
     await expect(page.getByTestId('error-room-select')).toBeVisible();
 
@@ -81,10 +81,10 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await login(page, USERS.officer);
     await openNotification(page, reqNumber);
     await expect(page).toHaveURL(/\/officer\/requisitions\/\d+$/);
-    await expect(page.getByTestId('issued-qty-1')).toHaveValue('3');
+    await expect(page.getByTestId('issued-qty').first()).toHaveText('3');
     await page.getByTestId('acknowledge').click();
     await confirmModal(page);
-    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+    await expect(page.getByTestId('timeline-ack')).toHaveAttribute('aria-current', 'step');
 
     await page.goto('/officer/stock');
     const row = page.locator('[data-testid="stock-row"][data-code="ST-001"]').first();
@@ -93,7 +93,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await page.goBack();
     await page.getByTestId('prepare').click();
     await confirmModal(page);
-    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PREPARED');
+    await expect(page.getByTestId('timeline-prepared')).toHaveAttribute('aria-current', 'step');
 
     // requester sees both notifications and the final status
     const r = await loginInNewContext(browser, USERS.requester1);
@@ -105,25 +105,30 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await r.context.close();
   });
 
-  test('F4: partial issue returns the difference to available', async ({ page, browser }) => {
+  test('Officer corrects the activity place and the requester sees the update', async ({ page, browser }) => {
     await login(page, USERS.requester1);
-    await page.getByRole('radio', { name: 'ใช้ในราชการ' }).check();
-    await page.getByTestId('official-task').fill('ประชุมกรรมการภาควิชา');
+    await chooseRoom(page);
     await addToCart(page, 'ST-002', 'ปากกาไวท์บอร์ด สีแดง', 4);
     const number = await reviewAndSubmit(page);
-    await expect(page.getByTestId('review-location').or(page.locator('body'))).toContainText('ประชุมกรรมการภาควิชา');
 
     const o = await loginInNewContext(browser, USERS.officer);
     await o.page.goto('/officer/requisitions');
     await o.page.locator(`[data-testid="requisition-row"][data-number="${number}"]`).first().click();
-    await o.page.getByTestId('issued-qty-2').fill('1');
-    await o.page.getByTestId('acknowledge').click();
-    await confirmModal(o.page);
-    await expect(o.page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+    const timeline = o.page.getByTestId('timeline');
+    const table = o.page.getByTestId('items-table');
+    const layout = async () => ({ timeline: await timeline.boundingBox(), table: await table.boundingBox() });
+    const beforeEdit = await layout();
+    await o.page.getByRole('button', { name: 'แก้ไขสถานที่' }).click();
+    await o.page.getByRole('option', { name: 'สถานที่อื่น (สำหรับกิจกรรม)' }).click();
+    await o.page.getByTestId('edit-location-other-location').fill('ลานกิจกรรมหน้าคณะ');
+    expect(await layout()).toEqual(beforeEdit);
+    await o.page.getByRole('button', { name: 'บันทึก', exact: true }).click();
+    await expect(o.page.getByTestId('req-location')).toContainText('ลานกิจกรรมหน้าคณะ');
+    await expect(o.page.getByTestId('toast')).toContainText('บันทึกข้อมูลการใช้งานแล้ว');
     await o.context.close();
 
     await page.reload();
-    await expect(page.getByTestId('issued-qty').first()).toContainText('1');
+    await expect(page.getByTestId('req-location')).toContainText('ลานกิจกรรมหน้าคณะ');
   });
 
   test('F5: requester cancels a pending requisition (other location) and available is restored', async ({ page, browser }) => {
@@ -190,11 +195,11 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
 
     await t1.page.getByTestId('acknowledge').click();
     await confirmModal(t1.page);
-    await expect(t1.page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+    await expect(t1.page.getByTestId('timeline-ack')).toHaveAttribute('aria-current', 'step');
 
     await t2page.getByTestId('acknowledge').click();
     await t2page.getByTestId('confirm-modal-confirm').click();
-    await expect(t2page.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACKNOWLEDGED');
+    await expect(t2page.getByTestId('timeline-ack')).toHaveAttribute('aria-current', 'step');
     await expect(t2page.getByTestId('acknowledge')).toHaveCount(0);
     await t1.context.close();
   });

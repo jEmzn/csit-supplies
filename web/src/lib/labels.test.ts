@@ -19,7 +19,7 @@ describe("enum -> Thai label mapping (01-domain.md section 2)", () => {
   });
 
   it("maps RequisitionType", () => {
-    expect(requisitionTypeLabel("ROOM_ACTIVITY")).toBe("ใช้ในห้องและกิจกรรม");
+    expect(requisitionTypeLabel("ROOM_ACTIVITY")).toBe("ใช้ในสถานที่และกิจกรรม");
     expect(requisitionTypeLabel("OFFICIAL")).toBe("ใช้ในราชการ");
   });
 

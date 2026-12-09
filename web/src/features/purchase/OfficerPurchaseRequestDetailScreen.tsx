@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ClipboardCheck, Play } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
@@ -88,6 +89,7 @@ export function OfficerPurchaseRequestDetailScreen() {
                 onClick={next === "IN_PROGRESS" ? () => update.mutate(next) : () => setConfirmOpen(true)}
                 data-testid={next === "IN_PROGRESS" ? "mark-in-progress" : "mark-done"}
               >
+                {next === "IN_PROGRESS" ? !update.isPending && <Play aria-hidden /> : <ClipboardCheck aria-hidden />}
                 {next === "IN_PROGRESS" ? PURCHASE_TEXT.startProcessing : COMMON_TEXT.purchaseDone}
               </Button>
             ),

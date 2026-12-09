@@ -144,7 +144,7 @@ export function MonthlyReportScreen() {
             {REPORT_MODES.map(({ value, label }) => (
               <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
                 {mode === value && (
-                  <TableViewport label={label} key={`${year}-${month}`} className="min-h-0 md:[&_td]:py-2 md:[&_th]:py-2">
+                  <TableViewport label={label} key={`${year}-${month}`} className="flex min-h-0 flex-col md:[&_td]:py-2 md:[&_th]:py-2">
                     {fallback ?? (q.data && <MonthlyReportView report={q.data} mode={value} />)}
                   </TableViewport>
                 )}

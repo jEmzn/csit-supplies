@@ -5,6 +5,7 @@ import { AppException } from '../common/errors/app.exception';
 import { Page } from '../common/http/pagination';
 import { toBangkokIso } from '../common/time/bangkok';
 import { PrismaService } from '../prisma/prisma.service';
+import { StockService } from '../stock/stock.service';
 import { resolveReceivedAt } from './received-at';
 import type { CreateStockReceiptInput, ListStockReceiptsQuery } from './stock-receipt.schemas';
 
@@ -32,23 +33,24 @@ export type StockReceiptDto = ReturnType<typeof toStockReceiptDto>;
 
 @Injectable()
 export class StockReceiptsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly stock: StockService) {}
 
   /** Balance/available rise immediately because they are computed from receipts. */
   async create(user: AuthUser, input: CreateStockReceiptInput): Promise<StockReceiptDto> {
-    const material = await this.prisma.material.findUnique({ where: { id: input.materialId } });
-    if (!material) throw AppException.field('materialId', 'ไม่พบวัสดุนี้ในระบบ');
-    const receivedAt = resolveReceivedAt(input.receivedAt);
-    const created = await this.prisma.stockReceipt.create({
-      data: {
-        materialId: material.id,
-        quantity: input.quantity,
-        receivedAt,
-        note: input.note,
-        recordedById: user.id,
-      },
-      include,
-    });
+    const created = await this.stock.runExclusive(() => this.prisma.$transaction(async (tx) => {
+      const material = await tx.material.findUnique({ where: { id: input.materialId, archivedAt: null }, select: { id: true } });
+      if (!material) throw AppException.field('materialId', 'ไม่พบวัสดุนี้ในระบบ');
+      return tx.stockReceipt.create({
+        data: {
+          materialId: material.id,
+          quantity: input.quantity,
+          receivedAt: resolveReceivedAt(input.receivedAt),
+          note: input.note,
+          recordedById: user.id,
+        },
+        include,
+      });
+    }));
     return toStockReceiptDto(created);
   }
 

@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/shadcn-utils";
 
 export function Empty({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="empty" className={cn("rounded-lg border border-dashed border-primary-300 bg-primary-50/60 px-4 py-10 text-center", className)} {...props} />;
+  return <div data-slot="empty" className={cn("flex min-h-32 flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-primary-300 bg-primary-50/60 px-4 py-8 text-center", className)} {...props} />;
 }
 
 export function EmptyTitle({ className, ...props }: ComponentProps<"div">) {

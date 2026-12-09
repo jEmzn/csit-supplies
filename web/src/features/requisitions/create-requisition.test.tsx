@@ -21,7 +21,7 @@ const baseRoutes = () => ({
 });
 
 async function chooseRoom(room = "SC2-201") {
-  await userEvent.click(screen.getByRole("radio", { name: "ใช้ในห้องและกิจกรรม" }));
+  await userEvent.click(screen.getByRole("radio", { name: "ใช้ในสถานที่และกิจกรรม" }));
   await pickOption("room-select", room);
 }
 
@@ -72,7 +72,7 @@ describe("NewRequisitionScreen (S-02)", () => {
     await chooseRoom("SC2-305");
     await userEvent.click(screen.getByTestId("open-purchase-request"));
     const usage = await screen.findByTestId("pr-usage");
-    expect(within(usage).getByRole("radio", { name: "ใช้ในห้องและกิจกรรม" })).toBeChecked();
+    expect(within(usage).getByRole("radio", { name: "ใช้ในสถานที่และกิจกรรม" })).toBeChecked();
     await waitFor(() => expect(screen.getByTestId("pr-room-select")).toHaveTextContent("SC2-305"));
   });
 
@@ -87,10 +87,10 @@ describe("NewRequisitionScreen (S-02)", () => {
     expect(types[1]).not.toBeChecked();
     expect(screen.queryByTestId("room-select")).not.toBeInTheDocument();
     expect(screen.queryByTestId("official-task")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในห้องและกิจกรรม" }));
+    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในสถานที่และกิจกรรม" }));
     await userEvent.click(screen.getByTestId("room-select"));
     const labels = (await screen.findAllByRole("option")).map((option) => option.textContent);
-    expect(labels).toEqual(["-- เลือกห้อง --", "SC2-201", "SC2-305", "สถานที่อื่น (สำหรับกิจกรรม)"]);
+    expect(labels).toEqual(["-- เลือกสถานที่ --", "SC2-201", "SC2-305", "สถานที่อื่น (สำหรับกิจกรรม)"]);
     expect(screen.queryByTestId("other-location")).toBeNull();
     await userEvent.click(screen.getByRole("option", { name: "สถานที่อื่น (สำหรับกิจกรรม)" }));
     expect(screen.getByTestId("other-location")).toBeInTheDocument();
@@ -199,8 +199,8 @@ describe("NewRequisitionScreen (S-02)", () => {
     await userEvent.click(screen.getByTestId("go-review"));
     expect(screen.getByTestId("error-requisition-type")).toHaveTextContent("กรุณาเลือกประเภทการเบิก");
     expect(screen.getByTestId("requisition-type-fields")).toHaveFocus();
-    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในห้องและกิจกรรม" }));
-    expect(screen.getByTestId("error-room-select")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่อื่น");
+    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในสถานที่และกิจกรรม" }));
+    expect(screen.getByTestId("error-room-select")).toHaveTextContent("กรุณาเลือกสถานที่");
     expect(router.push).not.toHaveBeenCalled();
 
     await pickOption("room-select", "สถานที่อื่น (สำหรับกิจกรรม)");
@@ -224,7 +224,7 @@ describe("NewRequisitionScreen (S-02)", () => {
     await userEvent.click(screen.getByTestId("go-review"));
     expect(screen.getByTestId("error-official-task")).toBeInTheDocument();
     await userEvent.type(screen.getByTestId("official-task"), "งานประชุม");
-    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในห้องและกิจกรรม" }));
+    await userEvent.click(screen.getByRole("radio", { name: "ใช้ในสถานที่และกิจกรรม" }));
     expect(screen.getByTestId("room-select")).toHaveTextContent("SC2-201");
     await userEvent.click(screen.getByRole("radio", { name: "ใช้ในราชการ" }));
     expect(screen.getByTestId("official-task")).toHaveValue("งานประชุม");
@@ -263,7 +263,7 @@ describe("ReviewScreen (S-03)", () => {
       "POST /requisitions": { status: 201, body: requisition({ id: 8, number: "REQ-202612-0003" }) },
     });
     renderWithProviders(<ReviewScreen />, { user: requester });
-    expect(await screen.findByTestId("review-type")).toHaveTextContent("ใช้ในห้องและกิจกรรม");
+    expect(await screen.findByTestId("review-type")).toHaveTextContent("ใช้ในสถานที่และกิจกรรม");
     await waitFor(() => expect(screen.getByTestId("review-location")).toHaveTextContent("SC2-201"));
     expect(screen.getAllByTestId("review-row")).toHaveLength(2);
     expect(screen.queryByRole("textbox", { name: /วัตถุประสงค์/ })).not.toBeInTheDocument();
@@ -346,7 +346,7 @@ describe("ReviewScreen (S-03)", () => {
     seedDraft({ header: { type: "ROOM_ACTIVITY", room: null, otherLocation: "", officialTask: "" }, lines: [line(pen, 2)] });
     mockFetch(baseRoutes());
     renderWithProviders(<ReviewScreen />, { user: requester });
-    expect(screen.getByTestId("review-local-errors")).toHaveTextContent("กรุณาเลือกห้องหรือสถานที่อื่น");
+    expect(screen.getByTestId("review-local-errors")).toHaveTextContent("กรุณาเลือกสถานที่");
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     expect(screen.getByTestId("review-edit")).toHaveAttribute("href", "/requisitions/new");
     expect(screen.getByTestId("review-edit")).toHaveAccessibleName("กลับไปเลือกวัสดุ");

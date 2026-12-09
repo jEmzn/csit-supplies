@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { RequisitionDocumentsService } from './requisition-documents.service';
+import { RequisitionSignaturesController } from './requisition-signatures.controller';
 import { RequisitionsController } from './requisitions.controller';
 import { RequisitionsService } from './requisitions.service';
 
 @Module({
-  controllers: [RequisitionsController],
-  providers: [RequisitionsService],
+  controllers: [RequisitionsController, RequisitionSignaturesController],
+  providers: [RequisitionsService, RequisitionDocumentsService],
   exports: [RequisitionsService],
 })
 export class RequisitionsModule {}

@@ -52,15 +52,25 @@ export class NotificationsService {
 
   /** Latest 20 (newest first) + total unread count. BR-9: own notifications only. */
   async list(userId: number, unreadOnly: boolean) {
-    const [items, unreadCount] = await Promise.all([
+    const [items, counts] = await Promise.all([
       this.prisma.notification.findMany({
         where: { userId, ...(unreadOnly ? { isRead: false } : {}) },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: LIST_LIMIT,
       }),
-      this.prisma.notification.count({ where: { userId, isRead: false } }),
+      this.prisma.notification.groupBy({
+        by: ['refType'],
+        where: { userId, isRead: false },
+        _count: { _all: true },
+      }),
     ]);
-    return { items: items.map(toNotificationDto), unreadCount };
+    const unreadByRefType = { REQUISITION: 0, PURCHASE_REQUEST: 0 };
+    for (const count of counts) unreadByRefType[count.refType] = count._count._all;
+    return {
+      items: items.map(toNotificationDto),
+      unreadCount: unreadByRefType.REQUISITION + unreadByRefType.PURCHASE_REQUEST,
+      unreadByRefType,
+    };
   }
 
   /** Someone else's notification -> 404. Idempotent. */

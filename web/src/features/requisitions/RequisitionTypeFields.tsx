@@ -3,7 +3,7 @@ import { useId } from "react";
 import { api } from "@/api/endpoints";
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import { SelectField, TextField } from "@/components/patterns/FormFields";
+import { SelectField, TextAreaField, TextField } from "@/components/patterns/FormFields";
 import { Button } from "@/components/ui/shadcn/button";
 import { FieldError } from "@/components/ui/shadcn/field";
 import { OTHER_LOCATION, type HeaderErrors, type RequisitionDraftHeader } from "@/lib/cart";
@@ -17,9 +17,11 @@ interface Props {
   onChange: (patch: Partial<RequisitionDraftHeader>) => void;
   /** Prefix for element ids / test ids, so two instances can be on screen at once. */
   idPrefix?: string;
+  showType?: boolean;
+  focusLocation?: boolean;
 }
 
-export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "" }: Props) {
+export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "", showType = true, focusLocation = false }: Props) {
   const typeGroup = useId();
   const rooms = useQuery({
     queryKey: ["rooms"],
@@ -30,7 +32,7 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "" 
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
-      <fieldset
+      {showType && <fieldset
         className="min-w-0"
         aria-describedby={errors.type ? `${typeGroup}-error` : undefined}
       >
@@ -50,12 +52,13 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "" 
           </label>
         ))}
         {errors.type && <FieldError id={`${typeGroup}-error`} data-testid={`${idPrefix}error-requisition-type`}>{errors.type}</FieldError>}
-      </fieldset>
+      </fieldset>}
 
       {header.type === "ROOM_ACTIVITY" && (
         <>
           <SelectField
             label={REQUISITIONS_TEXT.roomToUse}
+            defaultOpen={focusLocation}
             required
             value={header.room ?? ""}
             onValueChange={(value) => onChange({ room: value === "" ? null : value === OTHER_LOCATION ? OTHER_LOCATION : Number(value) })}
@@ -71,7 +74,7 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "" 
           {rooms.isError && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-danger-700">
               {REQUISITIONS_TEXT.roomsLoadFailed}
-              <Button size="sm" variant="outline" onClick={() => void rooms.refetch()}>{COMMON_TEXT.retry}</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => void rooms.refetch()}>{COMMON_TEXT.retry}</Button>
             </div>
           )}
           {header.room === OTHER_LOCATION && (
@@ -91,10 +94,13 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "" 
       )}
 
       {header.type === "OFFICIAL" && (
-        <TextField
+        <TextAreaField
           label={REQUISITIONS_TEXT.officialTask}
+          autoFocus={focusLocation}
           required
           maxLength={200}
+          rows={4}
+          className="resize-none"
           placeholder={REQUISITIONS_TEXT.officialTaskExample}
           value={header.officialTask}
           onChange={(event) => onChange({ officialTask: event.target.value })}

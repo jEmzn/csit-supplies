@@ -17,18 +17,38 @@ const markerTone: Record<StatusTimelineStep["tone"], string> = {
 };
 
 export function HorizontalStatusTimeline({ label, steps }: { label: string; steps: StatusTimelineStep[] }) {
+  const currentIndex = steps.findIndex((step) => step.current);
+
   return (
     <ol className="flex" data-testid="timeline" aria-label={label}>
-      {steps.map((step) => (
+      {steps.map((step, index) => (
         <li
           key={step.key}
-          className="relative min-w-0 flex-1 px-1 text-center text-sm before:absolute before:top-[5px] before:left-1/2 before:h-0.5 before:w-full before:bg-line last:before:hidden"
+          className="relative min-w-0 flex-1 px-1 text-center text-sm"
           data-testid={`timeline-${step.key}`}
           data-tone={step.tone}
           aria-current={step.current ? "step" : undefined}
         >
-          <span aria-hidden className={cn("relative mx-auto mb-1.5 block size-3 rounded-full border-2 border-surface ring-2", markerTone[step.tone])} />
-          <p className={cn("font-semibold", step.tone === "todo" ? "text-muted" : "text-ink")}>{step.title}</p>
+          {index < steps.length - 1 && (
+            <span aria-hidden className={cn(
+              "pointer-events-none absolute top-[5px] left-1/2 h-0.5 w-full overflow-hidden",
+              index < currentIndex && steps[index + 1].tone !== "cancel" ? "bg-success-700/55" : "bg-line",
+            )}>
+              {step.current && (
+                <span className="absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-transparent via-primary-500 to-transparent motion-safe:animate-[status-travel_1.8s_ease-out_infinite] motion-reduce:hidden" />
+              )}
+            </span>
+          )}
+          <span aria-hidden className={cn(
+            "relative mx-auto mb-1.5 block size-3 rounded-full border-2 border-surface ring-2",
+            step.current && step.tone !== "cancel" ? "bg-primary ring-primary" : markerTone[step.tone],
+          )}>
+            {step.current && <span className={cn(
+              "pointer-events-none absolute -inset-1 rounded-full opacity-40 motion-safe:animate-ping motion-reduce:hidden",
+              step.tone === "cancel" ? "bg-st-cancel-fg" : "bg-primary",
+            )} />}
+          </span>
+          <p className={cn("font-semibold", step.current ? "text-primary" : step.tone === "todo" ? "text-muted" : "text-ink")}>{step.title}</p>
           <p className="wrap-break-word text-xs text-muted">{step.detail}</p>
           {step.action && <div className="mt-2 flex justify-center">{step.action}</div>}
         </li>

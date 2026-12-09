@@ -5,7 +5,7 @@ import { MATERIALS_TEXT } from "@/constants/materials";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { SlidersHorizontal } from "lucide-react";
+import { ShoppingCart, SlidersHorizontal } from "lucide-react";
 import { api } from "@/api/endpoints";
 import type { Material } from "@/api/types";
 import { useDraft } from "@/providers/DraftProvider";
@@ -132,7 +132,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
           }}
         />
       )}
-      <div className="flex flex-col gap-3 lg:grid lg:flex-1 lg:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)_16rem] lg:gap-5 lg:[--requisition-panel-height:calc(100dvh-var(--app-header-height)-3rem)] xl:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)_17rem]">
+      <div className="flex flex-1 flex-col gap-3 lg:grid lg:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)_16rem] lg:gap-5 lg:[--requisition-panel-height:calc(100dvh-var(--app-header-height)-3rem)] xl:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)_17rem]">
         <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:max-h-(--requisition-panel-height) lg:self-start lg:overflow-y-auto">
           <RequesterNavigation />
           <div ref={headerFields} tabIndex={-1} data-testid="requisition-type-fields">
@@ -185,8 +185,13 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
 
         <CardSection
           title={COMMON_TEXT.materialList}
-          actions={<Button variant="accent" size="sm" className="ml-auto" onClick={() => setPurchase({})} data-testid="open-purchase-request">{COMMON_TEXT.requestPurchase}</Button>}
-          className="@container/catalogue min-w-0 p-3 sm:p-5"
+          actions={(
+            <Button variant="accent" size="sm" className="ml-auto" onClick={() => setPurchase({})} data-testid="open-purchase-request">
+              <ShoppingCart aria-hidden />
+              {COMMON_TEXT.requestPurchase}
+            </Button>
+          )}
+          className="@container/catalogue flex min-w-0 flex-1 flex-col gap-0 p-3 sm:p-5"
         >
           {materials.isLoading ? (
             <LoadingState />

@@ -14,7 +14,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const REQUISITION_TYPE_LABEL: Record<RequisitionType, string> = {
-  ROOM_ACTIVITY: "ใช้ในห้องและกิจกรรม",
+  ROOM_ACTIVITY: "ใช้ในสถานที่และกิจกรรม",
   OFFICIAL: "ใช้ในราชการ",
 };
 

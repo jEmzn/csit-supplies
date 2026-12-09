@@ -22,12 +22,14 @@ describe('Notifications (e2e) — all 7 types', () => {
     (await ctx.as(who).get(`/notifications${q}`).expect(200)).body as {
       items: N[];
       unreadCount: number;
+      unreadByRefType: Record<N['refType'], number>;
     };
   const latest = async (who: 'requester1' | 'requester2' | 'officer') => (await list(who)).items[0];
 
   it('seeded notifications (04 §4.6)', async () => {
     const officer = await list('officer');
     expect(officer.unreadCount).toBe(2);
+    expect(officer.unreadByRefType).toEqual({ REQUISITION: 1, PURCHASE_REQUEST: 1 });
     expect(officer.items).toEqual([
       {
         id: 1,
@@ -200,6 +202,7 @@ describe('Notifications (e2e) — all 7 types', () => {
 
     const after = await list('officer', '?unread=true');
     expect(after.unreadCount).toBe(before.unreadCount - 1);
+    expect(after.unreadByRefType[target.refType]).toBe(before.unreadByRefType[target.refType] - 1);
     expect(after.items.find((n) => n.id === target.id)).toBeUndefined();
     expect((await list('officer')).items.find((n) => n.id === target.id)?.isRead).toBe(true);
   });
@@ -235,5 +238,6 @@ describe('Notifications (e2e) — all 7 types', () => {
     expect(res.items).toHaveLength(20);
     expect(res.items[0].message).toBe('bulk 24');
     expect(res.unreadCount).toBe(27); // 25 bulk + PURCHASE_REQUEST_DONE + REQUISITION_AUTO_CREATED
+    expect(res.unreadByRefType).toEqual({ REQUISITION: 26, PURCHASE_REQUEST: 1 });
   });
 });

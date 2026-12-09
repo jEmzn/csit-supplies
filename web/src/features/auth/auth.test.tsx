@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LoginScreen } from "./LoginScreen";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { AuthGate } from "./AuthGate";
 import { AppShell } from "@/components/layout/AppShell";
+import { OfficerRequisitionsScreen } from "@/features/requisitions/OfficerRequisitionsScreen";
 import { RequesterStatusScreen } from "@/features/status/RequesterStatusScreen";
 import { ToastProvider } from "@/providers/ToastProvider";
 import { getToken, setToken } from "@/api/client";
@@ -183,13 +184,17 @@ describe("AppShell menu by role (FR-03)", () => {
     expect(screen.getByTestId("notification-bell")).toBeInTheDocument();
   });
 
-  it("officer sidebar with the active route and pending-requisition count", async () => {
+  it("matches the requisition tab total in the sidebar even when the bell is different", async () => {
+    const requisitionTotals: Record<string, number> = { PENDING: 0, ACKNOWLEDGED: 2, PREPARED: 10, CANCELLED: 2 };
+    const purchaseTotals: Record<string, number> = { PENDING: 0, IN_PROGRESS: 1, DONE: 2 };
+    localStorage.setItem(`csit:requisitions:viewed-counts:${officer.id}`, JSON.stringify({ PREPARED: 10, CANCELLED: 2 }));
     mockFetch({
-      "GET /notifications": { body: { items: [], unreadCount: 0 } },
-      "GET /requisitions": { body: { items: [], total: 3, page: 1, pageSize: 1 } },
+      "GET /notifications": { body: { items: [], unreadCount: 10, unreadByRefType: { REQUISITION: 9, PURCHASE_REQUEST: 1 } } },
+      "GET /requisitions": ({ url }) => ({ body: { items: [], total: requisitionTotals[url.searchParams.get("status") ?? "PENDING"], page: 1, pageSize: 1 } }),
+      "GET /purchase-requests": ({ url }) => ({ body: { items: [], total: purchaseTotals[url.searchParams.get("status") ?? "PENDING"], page: 1, pageSize: 1 } }),
     });
     navState.pathname = "/officer/requisitions";
-    renderWithProviders(<AppShell>content</AppShell>, { user: officer });
+    const { client } = renderWithProviders(<AppShell><OfficerRequisitionsScreen /></AppShell>, { user: officer });
     const nav = screen.getByTestId("main-nav");
     expect(screen.getByTestId("officer-sidebar")).toContainElement(nav);
     expect(within(nav).getAllByRole("link")[0]).toHaveTextContent("รายงานรายเดือน");
@@ -199,13 +204,29 @@ describe("AppShell menu by role (FR-03)", () => {
     expect(nav).not.toHaveTextContent("แจ้งจัดซื้อเพิ่ม");
     expect(screen.getByTestId("nav-officer-requisitions")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${officer.name} เจ้าหน้าที่พัสดุ`);
-    expect(await screen.findByTestId("pending-count")).toHaveTextContent("3");
+    const requisitions = within(screen.getByTestId("nav-officer-requisitions"));
+    const purchases = within(screen.getByTestId("nav-officer-purchases"));
+    expect(await requisitions.findByTestId("nav-item-count")).toHaveTextContent("2");
+    expect(await purchases.findByTestId("nav-item-count")).toHaveTextContent("3");
+    expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("2");
+    expect(await screen.findByTestId("notification-badge")).toHaveTextContent("10");
+
+    requisitionTotals.PREPARED = 11;
+    await act(async () => { await client.invalidateQueries({ queryKey: ["requisitions"] }); });
+    await waitFor(() => {
+      expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("3");
+      expect(requisitions.getByTestId("nav-item-count")).toHaveTextContent("3");
+    });
+    await userEvent.click(screen.getByTestId("tab-PREPARED"));
+    await waitFor(() => expect(requisitions.getByTestId("nav-item-count")).toHaveTextContent("2"));
+    expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("2");
     const collapse = screen.getByRole("button", { name: "ย่อแถบด้านข้าง" });
     expect(collapse).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(collapse);
     expect(screen.getByRole("button", { name: "ขยายแถบด้านข้าง" })).toHaveAttribute("aria-expanded", "false");
     expect(within(nav).getByRole("link", { name: "รายงานรายเดือน" })).toHaveAttribute("href", "/officer/reports/monthly");
-    expect(within(nav).getByTestId("pending-count")).toHaveTextContent("3");
+    expect(requisitions.getByTestId("nav-item-count")).toHaveTextContent("2");
+    expect(purchases.getByTestId("nav-item-count")).toHaveTextContent("3");
     await userEvent.click(screen.getByRole("button", { name: "ขยายแถบด้านข้าง" }));
     expect(screen.getByRole("button", { name: "ย่อแถบด้านข้าง" })).toHaveAttribute("aria-expanded", "true");
   });

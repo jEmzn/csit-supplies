@@ -65,6 +65,7 @@ export function TextField({
 }
 
 interface SelectFieldProps extends CommonProps {
+  defaultOpen?: boolean;
   value: string | number;
   onValueChange: (value: string) => void;
   id?: string;
@@ -80,13 +81,13 @@ const optionKey = (value: string | number) => `option:${value}`;
 
 export function SelectField({
   label, hint, error, wrapperClassName, className, id, required, disabled,
-  hideLabel, value, onValueChange, children, "data-testid": testId,
+  hideLabel, value, onValueChange, children, defaultOpen, "data-testid": testId,
 }: SelectFieldProps) {
   const auto = useId();
   const fid = id ?? auto;
   return (
     <FieldShell id={fid} label={label} required={required} hint={hint} error={error} className={wrapperClassName} hideLabel={hideLabel}>
-      <Select value={optionKey(value)} onValueChange={(next) => onValueChange(next.slice("option:".length))} required={required} disabled={disabled}>
+      <Select value={optionKey(value)} onValueChange={(next) => onValueChange(next.slice("option:".length))} required={required} disabled={disabled} defaultOpen={defaultOpen}>
         <SelectTrigger id={fid} className={className} data-testid={testId} aria-invalid={error ? true : undefined} aria-describedby={error ? `${fid}-error` : hint ? `${fid}-hint` : undefined}>
           <SelectValue placeholder={COMMON_TEXT.selectFromList} />
         </SelectTrigger>

@@ -1,4 +1,5 @@
 import { COMMON_TEXT } from "@/constants/common";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import type { Notification, Role } from "@/api/types";
 
 export const HOME_BY_ROLE: Record<Role, string> = {
@@ -8,6 +9,7 @@ export const HOME_BY_ROLE: Record<Role, string> = {
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
 export const REQUESTER_STATUS_PATH = "/requisitions/status";
+export const REQUISITION_SIGNATURES_PATH = "/officer/requisition-signatures";
 
 export function requesterStatusPath(tab: "requisitions" | "purchases" = "requisitions") {
   return tab === "purchases" ? `${REQUESTER_STATUS_PATH}?tab=purchases` : REQUESTER_STATUS_PATH;
@@ -17,6 +19,8 @@ export function purchaseRequestFormPath(materialId?: string) {
   return `${HOME_BY_ROLE.REQUESTER}?purchase=${encodeURIComponent(materialId || "new")}`;
 }
 
+export type OfficerMenuCounts = Partial<Record<"REQUISITION" | "PURCHASE_REQUEST", number>>;
+
 export interface MenuItem {
   href: string;
   label: string;
@@ -25,7 +29,7 @@ export interface MenuItem {
   match?: string[];
   /** Path prefixes that must NOT highlight this item even if `match` hits. */
   exclude?: string[];
-  badgeKey?: "pendingRequisitions";
+  badgeKey?: keyof OfficerMenuCounts;
 }
 
 export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
@@ -35,9 +39,10 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
   ],
   OFFICER: [
     { href: "/officer/reports/monthly", label: COMMON_TEXT.monthlyReport, testId: "nav-officer-report" },
-    { href: "/officer/requisitions", label: COMMON_TEXT.officerRequisitions, testId: "nav-officer-requisitions", badgeKey: "pendingRequisitions" },
-    { href: "/officer/purchase-requests", label: COMMON_TEXT.purchaseRequests, testId: "nav-officer-purchases" },
+    { href: "/officer/requisitions", label: COMMON_TEXT.officerRequisitions, testId: "nav-officer-requisitions", badgeKey: "REQUISITION" },
+    { href: "/officer/purchase-requests", label: COMMON_TEXT.purchaseRequests, testId: "nav-officer-purchases", badgeKey: "PURCHASE_REQUEST" },
     { href: "/officer/stock", label: COMMON_TEXT.stock, testId: "nav-officer-stock" },
+    { href: REQUISITION_SIGNATURES_PATH, label: REQUISITIONS_TEXT.signatureSettings, testId: "nav-officer-signatures" },
   ],
 };
 

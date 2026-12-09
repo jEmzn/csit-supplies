@@ -53,7 +53,7 @@ describe('BR-3 resolveLocation', () => {
           officialTask: null,
         }),
       ),
-    ).toEqual({ field: 'otherLocation', message: 'กรุณาเลือกห้องหรือระบุสถานที่จัดกิจกรรม' });
+    ).toEqual({ field: 'otherLocation', message: 'กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม' });
   });
 
   it('OFFICIAL requires officialTask and ignores room fields', () => {

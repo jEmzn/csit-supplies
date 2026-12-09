@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MyRequisitionDetailScreen } from "./MyRequisitionDetailScreen";
 import { OfficerRequisitionDetailScreen } from "./OfficerRequisitionDetailScreen";
+import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { mockFetch, renderWithProviders } from "@/test/utils";
 import { material, officer, requester, requisition } from "@/test/fixtures";
 import { navState } from "@/test/navigation-mock";
 import type { RequisitionStatus } from "@/api/types";
 import { AppShell } from "@/components/layout/AppShell";
+
+vi.mock("./RequisitionPdfPages", () => ({ default: () => <div>หน้าตัวอย่าง</div> }));
 
 const materials = { items: [material({ id: 1, balance: 30, available: 28 }), material({ id: 4, code: "ST-004", name: "แปรงลบกระดานไวท์บอร์ด", unit: "อัน", balance: 8, available: 8 })], total: 2, page: 1, pageSize: 100 };
 
@@ -162,6 +165,9 @@ describe("officer detail (S-07): button visibility per status", () => {
     await screen.findByTestId("timeline");
     expect(screen.queryByTestId("acknowledge") !== null).toBe(expected.acknowledge);
     expect(screen.queryByTestId("prepare") !== null).toBe(expected.prepare);
+    const pdf = screen.queryByTestId("export-requisition-pdf");
+    if (status === "PREPARED") expect(pdf).toHaveAttribute("aria-haspopup", "dialog");
+    else expect(pdf).not.toBeInTheDocument();
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
     const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิก" });
     expect(back).toHaveAttribute("href", "/officer/requisitions");
@@ -178,28 +184,96 @@ describe("officer detail (S-07): button visibility per status", () => {
     }
   });
 
-  it("PENDING: issuedQty inputs default to the requested quantity; current balance is shown", async () => {
+  it("links to signature settings when the PDF preview cannot be generated", async () => {
+    const { calls } = mockFetch({
+      "GET /requisitions/7/pdf": {
+        status: 409,
+        body: { error: { code: "INVALID_STATUS_TRANSITION", message: "กรุณาตั้งค่าลายเซ็นก่อนส่งออก PDF" } },
+      },
+    });
+    renderWithProviders(<OfficerRequisitionPdfAction id={7} number="REQ-202612-0007" />, { user: officer });
+    await userEvent.click(screen.getByRole("button", { name: "ส่งออก PDF" }));
+    expect(await screen.findByRole("link", { name: "จัดการลายเซ็น" })).toHaveAttribute("href", "/officer/requisition-signatures");
+    expect(screen.getByRole("alert")).toHaveTextContent("กรุณาตั้งค่าลายเซ็นก่อนส่งออก PDF");
+    expect(calls.map((call) => call.method)).toEqual(["GET"]);
+  });
+
+  it("loads the PDF preview before sending a save request", async () => {
+    const revision = "a".repeat(64);
+    const requests = vi.fn<typeof fetch>().mockImplementation(async () => new Response("%PDF-", {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'inline; filename="REQ-202612-0007.pdf"',
+        "X-Document-Revision": revision,
+      },
+    }));
+    vi.stubGlobal("fetch", requests);
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = vi.fn(() => "blob:requisition-preview");
+      static revokeObjectURL = vi.fn();
+    });
+    const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderWithProviders(<OfficerRequisitionPdfAction id={7} number="REQ-202612-0007" />, { user: officer });
+    expect(requests).not.toHaveBeenCalled();
+
+    const trigger = screen.getByRole("button", { name: "ส่งออก PDF" });
+    await userEvent.click(trigger);
+    const preview = await screen.findByRole("dialog", { name: "เลขที่ใบเบิก REQ-202612-0007" });
+    const scrollArea = await within(preview).findByRole("region", { name: "ใบเบิก PDF" });
+    expect(scrollArea).toHaveClass("overflow-y-auto");
+    expect(await within(scrollArea).findByText("หน้าตัวอย่าง")).toBeInTheDocument();
+    expect(within(preview).getByRole("link", { name: "เปิดในแท็บใหม่" })).toHaveAttribute("href", "blob:requisition-preview");
+    expect(requests.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
+    expect(save).not.toHaveBeenCalled();
+
+    await userEvent.click(within(preview).getByRole("button", { name: "บันทึก PDF" }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(requests.mock.calls[1][1]).toMatchObject({ method: "POST", body: JSON.stringify({ revision }) });
+    await userEvent.click(within(preview).getByRole("button", { name: "ปิดหน้าต่าง" }));
+    await waitFor(() => expect(preview).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("shows requested quantities as read-only before acknowledgment, with current stock balances", async () => {
     routes("PENDING");
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
-    expect(await screen.findByTestId("issued-qty-1")).toHaveValue(2);
-    expect(screen.getByTestId("issued-qty-4")).toHaveValue(1);
+    const quantities = await screen.findAllByTestId("issued-qty");
+    expect(quantities.map((qty) => qty.textContent)).toEqual(["2", "1"]);
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("status-badge")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByTestId("current-balance")[0]).toHaveTextContent("30"));
     expect(screen.getAllByTestId("current-balance")[1]).toHaveTextContent("8");
   });
 
-  it("lowering issuedQty highlights the row", async () => {
-    routes("PENDING");
+  it("opens the place dropdown outside the detail layout and saves the selected place", async () => {
+    let current = withStatus("PENDING");
+    navState.params = { id: "7" };
+    const { calls } = mockFetch({
+      "GET /requisitions/7": () => ({ body: current }),
+      "GET /materials": { body: materials },
+      "GET /rooms": { body: [{ id: 1, name: "SC2-201" }, { id: 2, name: "SC2-202" }] },
+      "PATCH /requisitions/7/location": () => {
+        current = { ...current, room: { id: 2, name: "SC2-202" }, location: "SC2-202" };
+        return { body: current };
+      },
+    });
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
-    const input = await screen.findByTestId("issued-qty-1");
-    const row = input.closest("tr")!;
-    expect(row).toHaveAttribute("data-short", "false");
-    await userEvent.clear(input);
-    await userEvent.type(input, "1");
-    expect(row).toHaveAttribute("data-short", "true");
-    expect(within(row).getByText("จ่ายน้อยกว่าที่ขอ")).toBeInTheDocument();
+    const edit = await screen.findByRole("button", { name: "แก้ไขสถานที่" });
+    await userEvent.click(edit);
+    const list = await screen.findByRole("listbox");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(await within(list).findByRole("option", { name: "SC2-202" }));
+    const form = screen.getByRole("form", { name: "แก้ไขสถานที่" });
+    expect(screen.getByTestId("req-location")).not.toContainElement(form);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    await userEvent.click(within(form).getByRole("button", { name: "บันทึก" }));
+    await waitFor(() => expect(screen.getByTestId("req-location")).toHaveTextContent("SC2-202"));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ roomId: 2, otherLocation: null, officialTask: null });
+    expect(await screen.findByTestId("toast")).toHaveTextContent("บันทึกข้อมูลการใช้งานแล้ว");
+    await waitFor(() => expect(edit).toHaveFocus());
   });
 
-  it("acknowledge: validates, confirms in a modal, then POSTs every item with issuedQty", async () => {
+  it("acknowledges with the requested quantity on each item after confirmation", async () => {
     let status: RequisitionStatus = "PENDING";
     const { calls } = mockFetch({
       "GET /requisitions/7": () => ({ body: withStatus(status) }),
@@ -211,25 +285,13 @@ describe("officer detail (S-07): button visibility per status", () => {
     });
     navState.params = { id: "7" };
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
-    const first = await screen.findByTestId("issued-qty-1");
-
-    // invalid: above the requested quantity
-    await userEvent.clear(first);
-    await userEvent.type(first, "5");
-    await userEvent.click(screen.getByTestId("acknowledge"));
-    expect(screen.getByTestId("issued-qty-error")).toHaveTextContent("ไม่เกินจำนวนที่ขอ (2)");
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    // valid: pay 1 of 2
-    await userEvent.clear(first);
-    await userEvent.type(first, "1");
-    await userEvent.click(screen.getByTestId("acknowledge"));
-    expect(screen.getByTestId("ack-summary")).toHaveTextContent("1 / 2 ด้าม");
+    await userEvent.click(await screen.findByTestId("acknowledge"));
+    expect(screen.getByTestId("ack-summary")).toHaveTextContent("2 ด้าม");
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
 
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม"));
+    await waitFor(() => expect(screen.getByTestId("timeline-ack")).toHaveAttribute("aria-current", "step"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions/7/acknowledge");
-    expect(post?.body).toEqual({ items: [{ materialId: 1, issuedQty: 1 }, { materialId: 4, issuedQty: 1 }] });
+    expect(post?.body).toEqual({ items: [{ materialId: 1, issuedQty: 2 }, { materialId: 4, issuedQty: 1 }] });
     expect(await screen.findByTestId("prepare")).toBeInTheDocument();
     expect(screen.queryByTestId("acknowledge")).toBeNull();
   });
@@ -249,11 +311,11 @@ describe("officer detail (S-07): button visibility per status", () => {
     await userEvent.click(await screen.findByTestId("acknowledge"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกนี้แล้ว");
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("ยกเลิก"));
+    await waitFor(() => expect(screen.getByTestId("timeline-cancelled")).toHaveAttribute("aria-current", "step"));
     expect(screen.queryByTestId("acknowledge")).toBeNull();
   });
 
-  it("acknowledge 400: shows the server message under the offending row", async () => {
+  it("acknowledge 400: shows the server validation message", async () => {
     mockFetch({
       "GET /requisitions/7": () => ({ body: withStatus("PENDING") }),
       "GET /materials": { body: materials },
@@ -266,9 +328,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("acknowledge"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
-    const err = await screen.findByTestId("issued-qty-error");
-    expect(err).toHaveTextContent("จ่ายเกินจำนวนที่ขอ");
-    expect(err.closest("tr")).toHaveAttribute("data-material-id", "4");
+    expect(await screen.findByTestId("status-notice")).toHaveTextContent("จ่ายเกินจำนวนที่ขอ");
   });
 
   it("prepare: confirm modal then POST", async () => {
@@ -286,7 +346,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     await userEvent.click(await screen.findByTestId("prepare"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(calls.some((c) => c.path === "/requisitions/7/prepare" && c.method === "POST")).toBe(true));
-    await waitFor(() => expect(screen.getByTestId("status-badge")).toHaveTextContent("จัดเตรียมเสร็จสิ้น"));
+    await waitFor(() => expect(screen.getByTestId("timeline-prepared")).toHaveAttribute("aria-current", "step"));
     expect(screen.queryByTestId("prepare")).toBeNull();
   });
 });

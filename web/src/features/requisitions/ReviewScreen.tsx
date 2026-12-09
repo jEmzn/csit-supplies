@@ -84,7 +84,7 @@ export function ReviewScreen() {
 
   if (lines.length === 0) {
     return (
-      <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex flex-1 flex-col gap-3 sm:gap-4">
         {reviewHeading}
         <EmptyState
           title={REQUISITIONS_TEXT.emptyReview}

@@ -6,7 +6,7 @@ import { mockFetch, renderWithProviders } from "@/test/utils";
 import { notification, officer, requester } from "@/test/fixtures";
 import { navState, router } from "@/test/navigation-mock";
 
-const unread = notification({ id: 31, type: "NEW_REQUISITION", refId: 7 });
+const unread = notification({ id: 31, type: "NEW_REQUISITION", refId: 7, message: "ใบเบิกใหม่ REQ-202612-0007 จาก อ.สมชาย ใจดี: ปากกา 12 ด้าม" });
 const read = notification({ id: 2, type: "PURCHASE_REQUEST_DONE", refType: "PURCHASE_REQUEST", refId: 1, isRead: true, message: "คำขอจัดซื้อ ปากกา 12 ด้าม ดำเนินการเสร็จสิ้นแล้ว" });
 
 afterEach(() => {
@@ -38,6 +38,9 @@ describe("NotificationBell (C-01)", () => {
     expect(items[0]).toHaveAttribute("data-read", "false");
     expect(items[1]).toHaveAttribute("data-read", "true");
     expect(items[0]).toHaveTextContent("ใบเบิกใหม่");
+    expect(items[0]).toHaveTextContent("REQ-202612-0007 · อ.สมชาย ใจดี");
+    expect(items[0]).not.toHaveTextContent("ปากกา 12 ด้าม");
+    expect(items[1]).toHaveTextContent("PR-0001");
     expect(items[0]).toHaveTextContent("เมื่อสักครู่");
     expect(items[0].querySelector(".font-bold")).not.toBeNull();
   });
@@ -123,9 +126,13 @@ describe("NotificationBell (C-01)", () => {
     const { client } = renderWithProviders(<NotificationBell />, { user: officer });
     const spy = vi.spyOn(client, "invalidateQueries");
     await waitFor(() => expect(n).toBe(1));
+    expect(screen.queryByTestId("incoming-toast")).not.toBeInTheDocument();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["requisitions"] }));
+    const notice = await screen.findByTestId("incoming-toast");
+    expect(notice.closest("[data-sonner-toaster]")).toHaveAttribute("data-x-position", "right");
+    expect(notice).toHaveTextContent("REQ-202612-0007 · อ.สมชาย ใจดี");
   });
 });

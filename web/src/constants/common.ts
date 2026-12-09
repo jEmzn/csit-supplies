@@ -52,7 +52,7 @@ export const COMMON_TEXT = {
   myRequisitions: "ใบเบิกของฉัน",
   itemStatus: "รายการ",
   newRequisition: "เบิกวัสดุ",
-  roomFallback: (roomId: number) => `ห้อง #${roomId}`,
+  roomFallback: (roomId: number) => `สถานที่ #${roomId}`,
   requisitionType: "ประเภทการเบิก",
   searchByNameOrCode: "ชื่อหรือรหัสวัสดุ",
   unavailable: "-",

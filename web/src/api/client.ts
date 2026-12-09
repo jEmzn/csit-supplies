@@ -97,20 +97,36 @@ export interface RequestOptions {
 }
 
 export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await requestApi(path, opts, "application/json");
+  if (res.status === 204) return undefined as T;
+  return res.json().catch(() => null) as Promise<T>;
+}
+
+export async function apiFetchPdf(path: string, opts: RequestOptions = {}) {
+  const res = await requestApi(path, opts, "application/pdf");
+  return {
+    pdf: await res.blob(),
+    revision: res.headers.get("X-Document-Revision"),
+    filename: res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/i)?.[1],
+  };
+}
+
+async function requestApi(path: string, opts: RequestOptions, accept: string): Promise<Response> {
   const { method = "GET", query, body, skipAuthRedirect, signal } = opts;
   const url = `${getApiBaseUrl()}${path}${buildQuery(query)}`;
 
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: accept };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const formData = body instanceof FormData;
+  if (body !== undefined && !formData) headers["Content-Type"] = "application/json";
 
   let res: Response;
   try {
     res = await fetch(url, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: formData ? body : JSON.stringify(body),
       signal,
     });
   } catch (e) {
@@ -118,20 +134,8 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
     throw new ApiError({ status: 0, code: "NETWORK_ERROR", message: NETWORK_ERROR_MESSAGE });
   }
 
-  if (res.status === 204) return undefined as T;
-
-  let payload: unknown = null;
-  const text = await res.text().catch(() => "");
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = null;
-    }
-  }
-
-  if (res.ok) return payload as T;
-
+  if (res.ok) return res;
+  const payload: unknown = await res.json().catch(() => null);
   const err = parseErrorPayload(res.status, payload);
   if (res.status === 401 && !skipAuthRedirect) {
     clearToken();

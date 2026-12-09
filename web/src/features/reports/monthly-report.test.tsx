@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pickOption } from "@/test/controls";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MonthlyReportView, NO_REQUISITIONS_MESSAGE } from "./MonthlyReportView";
 import { MonthlyReportScreen } from "./MonthlyReportScreen";
@@ -133,6 +133,24 @@ describe("MonthlyReportScreen", () => {
       "ปากกาไวท์บอร์ด สีน้ำเงิน 8 ด้าม",
       "กระดาษ A3 80 แกรม 0 รีม",
     ]);
+    const bar = within(chart).getByRole("button", { name: "ปากกาไวท์บอร์ด สีน้ำเงิน 8 ด้าม" });
+    await userEvent.hover(bar);
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip).toHaveTextContent("ปากกาไวท์บอร์ด สีน้ำเงิน");
+    expect(tooltip).toHaveTextContent("ST-001");
+    expect(tooltip).toHaveTextContent("8 ด้าม");
+    expect(bar).toHaveAttribute("aria-pressed", "false");
+
+    vi.spyOn(chart.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 50, 320, 150));
+    vi.spyOn(tooltip, "offsetWidth", "get").mockReturnValue(192);
+    vi.spyOn(tooltip, "offsetHeight", "get").mockReturnValue(48);
+    fireEvent.pointerMove(bar, { clientX: 124, clientY: 74, pointerType: "mouse" });
+    expect(tooltip).toHaveStyle({ transform: "translate(36px, 36px)" });
+    fireEvent.pointerMove(bar, { clientX: 412, clientY: 192, pointerType: "mouse" });
+    expect(tooltip).toHaveStyle({ transform: "translate(108px, 82px)" });
+
+    await userEvent.unhover(bar);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(screen.getByText("ใบเบิกที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
     expect(screen.getByText("คำขอจัดซื้อเพิ่ม").nextElementSibling).toHaveTextContent("2");
 

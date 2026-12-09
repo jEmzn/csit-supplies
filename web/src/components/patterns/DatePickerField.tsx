@@ -97,6 +97,7 @@ export function DatePickerField({ id, label, value, onValueChange, mode = "date"
           <Button
             id={fieldId}
             variant="outline"
+            data-date-picker
             data-testid={testId}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${fieldId}-error` : undefined}
@@ -108,6 +109,7 @@ export function DatePickerField({ id, label, value, onValueChange, mode = "date"
         </PopoverTrigger>
         <PopoverContent
           aria-label={mode === "month" ? DATE_TEXT.selectMonthAndYear : DATE_TEXT.dayCalendar}
+          data-date-picker
           className="w-80"
           onOpenAutoFocus={(event) => {
             const day = calendar.current?.querySelector<HTMLButtonElement>("button[data-date][tabindex='0']");

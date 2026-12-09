@@ -1,7 +1,8 @@
 "use client";
 
 import { LAYOUT_TEXT } from "@/constants/layout";
-import { useEffect, useRef, useState } from "react";
+import { PURCHASE_TEXT } from "@/constants/purchase";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
@@ -10,15 +11,29 @@ import { formatRelativeThai } from "@/lib/date";
 import { notificationTypeLabel } from "@/lib/labels";
 import { notificationHref } from "@/lib/nav";
 import { cn } from "@/lib/cn";
+import { useToast } from "@/providers/ToastProvider";
 
 export const NOTIFICATION_POLL_MS = 30_000;
 export const NOTIFICATIONS_KEY = ["notifications"] as const;
+
+function notificationKeywords(item: Notification): string {
+  const number = item.message.match(/\bREQ-\d{6}-\d+\b/)?.[0];
+  const code = item.refType === "PURCHASE_REQUEST"
+    ? PURCHASE_TEXT.requestCode(item.refId)
+    : number ?? `#${item.refId}`;
+  const newRequestBy = item.message.match(/^(?:ใบเบิกใหม่ REQ-\d{6}-\d+ |คำขอจัดซื้อใหม่)จาก\s+([^:]+):/)?.[1];
+  const cancelledBy = item.message.match(/^(.+?) ยกเลิกใบเบิก REQ-/)?.[1];
+  const purchaseCode = item.type === "REQUISITION_AUTO_CREATED" ? item.message.match(/\bPR-\d+\b/)?.[0] : undefined;
+  const keyword = (newRequestBy ?? cancelledBy ?? purchaseCode)?.trim();
+  return keyword ? `${code} · ${keyword}` : code;
+}
 
 /** C-01: bell with unread badge, polling every 30s and on every route change. */
 export function NotificationBell() {
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const seenIds = useRef<Set<number> | null>(null);
@@ -30,6 +45,22 @@ export function NotificationBell() {
     refetchIntervalInBackground: false,
     staleTime: 0,
   });
+  const { mutateAsync: markRead } = useMutation({
+    mutationFn: (id: number) => api.markNotificationRead(id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+  });
+
+  const onSelect = useCallback(async (n: Notification) => {
+    setOpen(false);
+    if (!n.isRead) {
+      try {
+        await markRead(n.id);
+      } catch {
+        /* navigating matters more than the read flag */
+      }
+    }
+    router.push(notificationHref(n));
+  }, [markRead, router]);
 
   // refetch on every page change
   const first = useRef(true);
@@ -44,17 +75,18 @@ export function NotificationBell() {
   // when a brand-new notification arrives, refresh the data it might affect
   useEffect(() => {
     if (!data) return;
-    const ids = new Set(data.items.map((n) => n.id));
-    if (seenIds.current) {
-      const hasNew = data.items.some((n) => !seenIds.current!.has(n.id));
-      if (hasNew) {
-        for (const key of ["requisitions", "purchase-requests", "materials", "stock-receipts"]) {
-          void queryClient.invalidateQueries({ queryKey: [key] });
-        }
-      }
+    const previousIds = seenIds.current;
+    seenIds.current = new Set(data.items.map((n) => n.id));
+    if (!previousIds) return;
+    const arrived = data.items.filter((n) => !previousIds.has(n.id));
+    if (arrived.length === 0) return;
+    for (const key of ["requisitions", "purchase-requests", "materials", "stock-receipts"]) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
     }
-    seenIds.current = ids;
-  }, [data, queryClient]);
+    for (const item of arrived.filter((n) => !n.isRead).slice(0, 2).reverse()) {
+      toast.incoming(notificationTypeLabel(item.type), notificationKeywords(item), () => void onSelect(item));
+    }
+  }, [data, onSelect, queryClient, toast]);
 
   // close on outside click / Escape
   useEffect(() => {
@@ -73,24 +105,7 @@ export function NotificationBell() {
     };
   }, [open]);
 
-  const markRead = useMutation({
-    mutationFn: (id: number) => api.markNotificationRead(id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
-  });
-
   const unread = data?.unreadCount ?? 0;
-
-  const onSelect = async (n: Notification) => {
-    setOpen(false);
-    if (!n.isRead) {
-      try {
-        await markRead.mutateAsync(n.id);
-      } catch {
-        /* navigating matters more than the read flag */
-      }
-    }
-    router.push(notificationHref(n));
-  };
 
   return (
     <div ref={wrapRef} className="relative">
@@ -143,8 +158,8 @@ export function NotificationBell() {
                       className={cn("mt-2 h-2.5 w-2.5 shrink-0 rounded-full", n.isRead ? "bg-transparent" : "bg-accent-600")}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-muted">{notificationTypeLabel(n.type)}</span>
-                      <span className={cn("block break-words", n.isRead ? "font-normal" : "font-bold")}>{n.message}</span>
+                      <span className={cn("block text-primary", n.isRead ? "font-medium" : "font-bold")}>{notificationTypeLabel(n.type)}</span>
+                      <span className="block truncate text-sm">{notificationKeywords(n)}</span>
                       <span className="block text-xs text-muted">{formatRelativeThai(n.createdAt)}</span>
                     </span>
                   </button>

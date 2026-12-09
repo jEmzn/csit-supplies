@@ -17,7 +17,7 @@ interface ModalProps {
   busy?: boolean;
   dismissible?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   testId?: string;
 }
 
@@ -37,6 +37,7 @@ export function Modal({ open, title, description, onClose, children, footer, bus
             size === "sm" && "sm:max-w-md",
             size === "md" && "sm:max-w-lg",
             size === "lg" && "sm:max-w-2xl",
+            size === "xl" && "sm:max-w-4xl",
           )}
           onOpenAutoFocus={() => {
             const active = document.activeElement;

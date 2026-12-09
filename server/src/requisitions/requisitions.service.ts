@@ -28,6 +28,7 @@ import type {
   AcknowledgeInput,
   CreateRequisitionInput,
   ListRequisitionsQuery,
+  UpdateRequisitionLocationInput,
 } from './requisition.schemas';
 
 @Injectable()
@@ -49,25 +50,23 @@ export class RequisitionsService {
    */
   async create(user: AuthUser, input: CreateRequisitionInput): Promise<RequisitionDto> {
     const materialIds = input.items.map((i) => i.materialId);
-    const materials = await this.prisma.material.findMany({ where: { id: { in: materialIds } } });
-    const materialById = new Map(materials.map((m) => [m.id, m]));
-
-    const details: FieldError[] = [];
-    input.items.forEach((item, index) => {
-      if (!materialById.has(item.materialId)) {
-        details.push({ field: `items[${index}].materialId`, message: 'ไม่พบวัสดุนี้ในระบบ' });
-      }
-    });
-    if (input.type === 'ROOM_ACTIVITY' && input.roomId !== undefined && input.roomId !== null) {
-      const room = await this.prisma.room.findUnique({ where: { id: input.roomId } });
-      if (!room) details.push({ field: 'roomId', message: 'ไม่พบห้องที่เลือก' });
-    }
-    if (details.length > 0) throw AppException.validation(details);
-
-    const location = resolveLocation(input);
-
     const id = await this.stock.runExclusive(() =>
       this.prisma.$transaction(async (tx) => {
+        const materials = await tx.material.findMany({ where: { id: { in: materialIds }, archivedAt: null } });
+        const materialById = new Map(materials.map((m) => [m.id, m]));
+        const details: FieldError[] = [];
+        input.items.forEach((item, index) => {
+          if (!materialById.has(item.materialId)) {
+            details.push({ field: `items[${index}].materialId`, message: 'ไม่พบวัสดุนี้ในระบบ' });
+          }
+        });
+        if (input.type === 'ROOM_ACTIVITY' && input.roomId !== undefined && input.roomId !== null) {
+          const room = await tx.room.findUnique({ where: { id: input.roomId } });
+          if (!room) details.push({ field: 'roomId', message: 'ไม่พบสถานที่ที่เลือก' });
+        }
+        if (details.length > 0) throw AppException.validation(details);
+
+        const location = resolveLocation(input);
         const stock = await this.stock.getStockSummary(materialIds, tx);
         const insufficient: InsufficientItem[] = input.items
           .filter((item) => item.requestedQty > stock.get(item.materialId)!.available)
@@ -221,6 +220,25 @@ export class RequisitionsService {
     if (!r || (user.role === 'REQUESTER' && r.requesterId !== user.id))
       throw AppException.notFound();
     return toRequisitionDto(r);
+  }
+
+  async updateLocation(id: number, input: UpdateRequisitionLocationInput): Promise<RequisitionDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const requisition = await tx.requisition.findUnique({ where: { id }, select: { type: true } });
+      if (!requisition) throw AppException.notFound();
+
+      const location = resolveLocation({ ...input, type: requisition.type });
+      if (location.roomId !== null) {
+        const place = await tx.room.findUnique({ where: { id: location.roomId }, select: { id: true } });
+        if (!place) throw AppException.field('roomId', 'ไม่พบสถานที่ที่เลือก');
+      }
+      const updated = await tx.requisition.update({
+        where: { id },
+        data: location,
+        include: requisitionInclude,
+      });
+      return toRequisitionDto(updated);
+    });
   }
 
   private async getById(id: number): Promise<RequisitionDto> {

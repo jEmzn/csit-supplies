@@ -1,8 +1,23 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { z } from 'zod';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { ParseIdPipe } from '../common/http/parse-id.pipe';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
+import { RequisitionDocumentsService } from './requisition-documents.service';
 import {
   AcknowledgeInput,
   acknowledgeSchema,
@@ -11,12 +26,26 @@ import {
   ListRequisitionsQuery,
   listRequisitionsSchema,
   mineSchema,
+  UpdateRequisitionLocationInput,
+  updateRequisitionLocationSchema,
 } from './requisition.schemas';
 import { RequisitionsService } from './requisitions.service';
 
+const exportSchema = z
+  .object({
+    revision: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .optional();
+
 @Controller('requisitions')
 export class RequisitionsController {
-  constructor(private readonly requisitions: RequisitionsService) {}
+  constructor(
+    private readonly requisitions: RequisitionsService,
+    private readonly documents: RequisitionDocumentsService,
+  ) {}
 
   @Post()
   @Roles('REQUESTER')
@@ -47,6 +76,15 @@ export class RequisitionsController {
     return this.requisitions.getForUser(user, id);
   }
 
+  @Patch(':id/location')
+  @Roles('OFFICER')
+  updateLocation(
+    @Param('id', ParseIdPipe) id: number,
+    @Body(new ZodValidationPipe(updateRequisitionLocationSchema)) body: UpdateRequisitionLocationInput,
+  ) {
+    return this.requisitions.updateLocation(id, body);
+  }
+
   @Post(':id/cancel')
   @HttpCode(200)
   @Roles('REQUESTER')
@@ -70,5 +108,37 @@ export class RequisitionsController {
   @Roles('OFFICER')
   prepare(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
     return this.requisitions.prepare(user, id);
+  }
+
+  @Get(':id/pdf')
+  @Header('Cache-Control', 'no-store')
+  @Roles('OFFICER')
+  async previewPdf(
+    @Param('id', ParseIdPipe) id: number,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { number, pdf, revision } = await this.documents.getPdf(id);
+    res.setHeader('X-Document-Revision', revision);
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${number}.pdf"`,
+      length: pdf.length,
+    });
+  }
+
+  @Post(':id/pdf')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Roles('OFFICER')
+  async exportPdf(
+    @Param('id', ParseIdPipe) id: number,
+    @Body(new ZodValidationPipe(exportSchema)) body?: z.output<typeof exportSchema>,
+  ) {
+    const { number, pdf } = await this.documents.getPdf(id, body ?? {});
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${number}.pdf"`,
+      length: pdf.length,
+    });
   }
 }

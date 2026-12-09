@@ -1,7 +1,8 @@
-import { apiFetch } from "./client";
+import { apiFetch, apiFetchPdf } from "./client";
 import type {
   AcknowledgeRequisitionRequest,
   Category,
+  CreateMaterialRequest,
   CreatePurchaseRequestRequest,
   CreateRequisitionRequest,
   CreateStockReceiptRequest,
@@ -14,11 +15,14 @@ import type {
   PurchaseRequestPage,
   PurchaseRequestStatus,
   Requisition,
+  RequisitionSignatureSettings,
   RequisitionStatus,
   RequisitionSummaryPage,
   Room,
   StockReceipt,
   StockReceiptPage,
+  UpdateMaterialRequest,
+  UpdateRequisitionLocationRequest,
   User,
 } from "./types";
 
@@ -28,6 +32,7 @@ export interface MaterialQuery {
   sort?: "name" | "frequency";
   page?: number;
   pageSize?: number;
+  includeArchived?: boolean;
 }
 
 export interface OfficerRequisitionQuery {
@@ -38,6 +43,26 @@ export interface OfficerRequisitionQuery {
   status?: RequisitionStatus | "";
   page?: number;
   pageSize?: number;
+}
+
+async function listAllMaterials(includeArchived = false): Promise<Material[]> {
+  const pageSize = 100;
+  const query = includeArchived ? { pageSize, includeArchived: true } : { pageSize };
+  const first = await apiFetch<MaterialPage>("/materials", { query });
+  const rest = await Promise.all(Array.from({ length: Math.ceil(first.total / pageSize) - 1 }, (_, index) =>
+    apiFetch<MaterialPage>("/materials", { query: { ...query, page: index + 2 } }),
+  ));
+  return [first, ...rest].flatMap((page) => page.items);
+}
+
+function materialPayload(body: UpdateMaterialRequest, image?: File) {
+  if (!image) return body;
+  const form = new FormData();
+  for (const [field, value] of Object.entries(body)) {
+    if (value !== undefined) form.set(field, value === null ? "" : String(value));
+  }
+  form.set("image", image);
+  return form;
 }
 
 export const api = {
@@ -55,11 +80,11 @@ export const api = {
   rooms: () => apiFetch<Room[]>("/rooms"),
   materials: (q: MaterialQuery = {}, signal?: AbortSignal) =>
     apiFetch<MaterialPage>("/materials", { query: { ...q }, signal }),
-  /** Convenience: every material (the demo has a small catalogue). */
-  allMaterials: async (): Promise<Material[]> => {
-    const page = await apiFetch<MaterialPage>("/materials", { query: { pageSize: 100 } });
-    return page.items;
-  },
+  allMaterials: () => listAllMaterials(),
+  materialsForReceiptHistory: () => listAllMaterials(true),
+  createMaterial: (body: CreateMaterialRequest, image?: File) => apiFetch<Material>("/materials", { method: "POST", body: materialPayload(body, image) }),
+  updateMaterial: (id: number, body: UpdateMaterialRequest, image?: File) => apiFetch<Material>(`/materials/${id}`, { method: "PATCH", body: materialPayload(body, image) }),
+  removeMaterial: (id: number) => apiFetch<void>(`/materials/${id}`, { method: "DELETE" }),
 
   /* requisitions */
   createRequisition: (body: CreateRequisitionRequest) =>
@@ -69,12 +94,20 @@ export const api = {
   requisitions: (q: OfficerRequisitionQuery = {}) =>
     apiFetch<RequisitionSummaryPage>("/requisitions", { query: { ...q } }),
   requisition: (id: number) => apiFetch<Requisition>(`/requisitions/${id}`),
+  updateRequisitionLocation: (id: number, body: UpdateRequisitionLocationRequest) =>
+    apiFetch<Requisition>(`/requisitions/${id}/location`, { method: "PATCH", body }),
   cancelRequisition: (id: number) =>
     apiFetch<Requisition>(`/requisitions/${id}/cancel`, { method: "POST" }),
   acknowledgeRequisition: (id: number, body: AcknowledgeRequisitionRequest) =>
     apiFetch<Requisition>(`/requisitions/${id}/acknowledge`, { method: "POST", body }),
   prepareRequisition: (id: number) =>
     apiFetch<Requisition>(`/requisitions/${id}/prepare`, { method: "POST" }),
+  previewRequisitionPdf: (id: number, signal?: AbortSignal) => apiFetchPdf(`/requisitions/${id}/pdf`, { signal }),
+  exportRequisitionPdf: (id: number, revision: string) =>
+    apiFetchPdf(`/requisitions/${id}/pdf`, { method: "POST", body: { revision } }),
+  requisitionSignatures: () => apiFetch<RequisitionSignatureSettings>("/requisition-signatures"),
+  saveRequisitionSignature: (role: "approver" | "officer", body: FormData) =>
+    apiFetch<void>(`/requisition-signatures/${role}`, { method: "PUT", body }),
 
   /* purchase requests */
   createPurchaseRequest: (body: CreatePurchaseRequestRequest) =>

@@ -9,15 +9,20 @@ import {
 
 const REQUISITION_STATUSES = ['PENDING', 'ACKNOWLEDGED', 'PREPARED', 'CANCELLED'] as const;
 
+export const updateRequisitionLocationSchema = z.object({
+  roomId: idInt().nullable().optional(),
+  otherLocation: optionalText(200),
+  officialTask: optionalText(200),
+});
+export type UpdateRequisitionLocationInput = z.output<typeof updateRequisitionLocationSchema>;
+
 /** Stage 1 of POST /requisitions validation (shape + BR-2 + BR-4). */
 export const createRequisitionSchema = z
   .object({
     type: z.enum(['ROOM_ACTIVITY', 'OFFICIAL'], {
       error: 'กรุณาเลือกประเภทการเบิก (ROOM_ACTIVITY หรือ OFFICIAL)',
     }),
-    roomId: idInt().nullable().optional(),
-    otherLocation: optionalText(200),
-    officialTask: optionalText(200),
+    ...updateRequisitionLocationSchema.shape,
     purpose: optionalText(500),
     items: z
       .array(z.object({ materialId: idInt(), requestedQty: positiveInt() }), {

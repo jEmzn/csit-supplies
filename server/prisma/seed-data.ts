@@ -176,6 +176,8 @@ const TABLES = [
   'Notification',
   'PurchaseRequestItem',
   'PurchaseRequest',
+  'RequisitionDocumentSignatures',
+  'RequisitionApprover',
   'RequisitionItem',
   'Requisition',
   'StockReceipt',

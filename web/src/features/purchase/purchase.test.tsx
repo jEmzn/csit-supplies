@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { pickDate } from "@/test/controls";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PurchaseRequestDialog } from "./PurchaseRequestDialog";
 import { MyPurchaseRequestsScreen } from "./MyPurchaseRequestsScreen";
@@ -242,18 +242,23 @@ describe("Officer purchase requests (S-08)", () => {
     const pending = purchaseRequest();
     const active = purchaseRequest({ id: 4, status: "IN_PROGRESS", materialName: "แฟ้มเก็บเอกสาร" });
     const done = purchaseRequest({ id: 3, status: "DONE", materialName: "ปากกาดำ" });
+    const requests = [pending, active, done];
     const { calls } = mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 1, unreadByRefType: { REQUISITION: 0, PURCHASE_REQUEST: 1 } } },
+      "GET /requisitions": { body: { items: [], total: 0, page: 1, pageSize: 1 } },
       "GET /purchase-requests": ({ url }) => {
         const query = url.searchParams;
         const status = query.get("status");
-        const items = [pending, active, done].filter((request) => !status || request.status === status);
+        const items = requests.filter((request) => !status || request.status === status);
         return { body: { items, total: items.length, page: 1, pageSize: Number(query.get("pageSize")) } };
       },
     });
-    renderWithProviders(<OfficerPurchaseRequestsScreen />, { user: officer });
+    navState.pathname = "/officer/purchase-requests";
+    const { client } = renderWithProviders(<AppShell><OfficerPurchaseRequestsScreen /></AppShell>, { user: officer });
     await screen.findByTestId("purchase-row");
     expect(screen.getByRole("tab", { name: "รอดำเนินการ", selected: true })).toBeInTheDocument();
     expect(await screen.findByTestId("tab-count-ALL")).toHaveTextContent("3");
+    expect(await within(screen.getByTestId("nav-officer-purchases")).findByTestId("nav-item-count")).toHaveTextContent("3");
 
     await userEvent.click(screen.getByRole("tab", { name: "กำลังดำเนินการ" }));
     expect(await screen.findByText("แฟ้มเก็บเอกสาร")).toBeInTheDocument();
@@ -261,12 +266,21 @@ describe("Officer purchase requests (S-08)", () => {
 
     await userEvent.click(screen.getByRole("tab", { name: "ดำเนินการเสร็จสิ้น" }));
     expect(await screen.findByText("ปากกาดำ")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("tab-count-DONE")).not.toBeInTheDocument());
+    expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("2");
+    expect(within(screen.getByTestId("nav-officer-purchases")).getByTestId("nav-item-count")).toHaveTextContent("2");
     await userEvent.click(screen.getByTestId("tab-ALL"));
     expect(await screen.findAllByTestId("purchase-row")).toHaveLength(3);
     const listStatuses = calls.map(({ search }) => new URLSearchParams(search))
       .filter((query) => query.get("pageSize") === "20")
       .map((query) => query.get("status"));
     expect(listStatuses).toEqual(["PENDING", "IN_PROGRESS", "DONE", null]);
+
+    await userEvent.click(screen.getByTestId("tab-PENDING"));
+    requests.push(purchaseRequest({ id: 5, status: "DONE" }));
+    await act(async () => { await client.invalidateQueries({ queryKey: ["purchase-requests"] }); });
+    expect(await screen.findByTestId("tab-count-DONE")).toHaveTextContent("1");
+    expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("3");
   });
 
   it("clicking a row opens the officer detail", async () => {
@@ -296,7 +310,7 @@ describe("Officer purchase requests (S-08)", () => {
     expect(await screen.findByText("มีในระบบ")).toBeInTheDocument();
     // DONE records no receipt itself: the officer records it via the shortcut first
     expect(screen.getByTestId("go-receive")).toHaveAttribute("href", "/officer/stock?receiveMaterialId=3");
-    expect(screen.getByTestId("pr-usage")).toHaveTextContent("ใช้ในห้องและกิจกรรม · SC2-201");
+    expect(screen.getByTestId("pr-usage")).toHaveTextContent("ใช้ในสถานที่และกิจกรรม · SC2-201");
     expect(screen.getByTestId("pr-auto-requisition")).toHaveTextContent("สร้างให้เมื่อดำเนินการเสร็จสิ้น");
     expect(screen.getByRole("link", { name: "กลับไปรายการ" }).textContent).toBe("");
     expect(screen.queryByTestId("mark-done")).not.toBeInTheDocument();

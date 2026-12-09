@@ -3,7 +3,7 @@
 import { COMMON_TEXT } from "@/constants/common";
 import { MATERIALS_TEXT } from "@/constants/materials";
 import { useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, ShoppingCart } from "lucide-react";
 import type { Material } from "@/api/types";
 import type { AddResult, UpdateResult } from "@/lib/cart";
 import { Button } from "@/components/ui/shadcn/button";
@@ -122,8 +122,9 @@ export function MaterialCard({ material, inCartQty, onAdd, onSetQty, onRemove, o
             size="sm"
             onClick={onRequestPurchase}
             data-testid="purchase-request-material"
-            className="mt-auto inline-flex min-h-9 items-center justify-center rounded-md border border-accent-600 bg-surface px-1.5 text-center text-xs font-semibold text-accent-700 hover:bg-accent-100"
+            className="mt-auto inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-accent-600 bg-surface px-1.5 text-center text-xs font-semibold text-accent-700 hover:bg-accent-100 [&_svg]:size-3.5"
           >
+            <ShoppingCart aria-hidden />
             {COMMON_TEXT.requestPurchase}
           </Button>
         ) : (

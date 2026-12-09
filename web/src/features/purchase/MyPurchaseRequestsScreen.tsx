@@ -3,6 +3,7 @@
 import { COMMON_TEXT } from "@/constants/common";
 import { PURCHASE_TEXT } from "@/constants/purchase";
 import Link from "next/link";
+import { ShoppingCart } from "lucide-react";
 import { api } from "@/api/endpoints";
 import { purchaseRequestFormPath } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
@@ -32,7 +33,14 @@ export function MyPurchaseRequestsScreen({ filters }: { filters?: HistoryFilters
     return (
       <EmptyState
         title={PURCHASE_TEXT.noMyPurchaseRequests}
-        action={<Button asChild><Link href={purchaseRequestFormPath()}>{COMMON_TEXT.requestPurchase}</Link></Button>}
+        action={(
+          <Button asChild>
+            <Link href={purchaseRequestFormPath()}>
+              <ShoppingCart aria-hidden />
+              {COMMON_TEXT.requestPurchase}
+            </Link>
+          </Button>
+        )}
       />
     );
   }
