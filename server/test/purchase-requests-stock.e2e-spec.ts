@@ -207,6 +207,26 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       await ctx.as('officer').get('/purchase-requests?status=CLOSED').expect(400);
     });
 
+    it('combines officer list filters before pagination', async () => {
+      const officer = ctx.as('officer');
+      const filters = new URLSearchParams({
+        status: 'PENDING',
+        month: '2026-12',
+        requester: 'สมชาย',
+        location: 'sc2-201',
+        material: 'กระดาษ',
+        pageSize: '1',
+      });
+      const result = await officer.get(`/purchase-requests?${filters}`).expect(200);
+      expect(result.body.total).toBeGreaterThan(0);
+      expect(result.body.items).toMatchObject([{ location: 'SC2-201', materialName: 'กระดาษ A4 80 แกรม' }]);
+
+      filters.set('month', '2026-09');
+      const empty = await officer.get(`/purchase-requests?${filters}`).expect(200);
+      expect(empty.body).toMatchObject({ total: 0, items: [] });
+      await officer.get('/purchase-requests?month=2026-13').expect(400);
+    });
+
     it("GET /purchase-requests/{id}: owner + officer OK, someone else's -> 404 (BR-9)", async () => {
       await ctx.as('requester1').get('/purchase-requests/2').expect(200);
       await ctx.as('officer').get('/purchase-requests/2').expect(200);

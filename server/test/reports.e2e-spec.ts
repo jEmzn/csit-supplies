@@ -144,7 +144,7 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
   it('Dec 2026 before the demo: carried over only, no requisitions (PENDING req 6 not counted)', async () => {
     const r = await report(2026, 12);
     expect(r.requisitions).toEqual([]);
-    expect(r.purchaseRequestCount).toBe(1);
+    expect(r.purchaseRequestCount).toBe(0);
     expect(r.summary.find((row: Row) => row.materialCode === 'ST-001')).toMatchObject({
       requested: 2,
       issued: 0,
@@ -156,6 +156,8 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
   });
 
   it('after acknowledging + receiving now, the current month shows them; cancelled ones never count', async () => {
+    const now = bangkokParts(new Date());
+    const before = await report(now.year, now.month);
     const cancelled = await ctx
       .as('requester1')
       .post('/requisitions', {
@@ -185,9 +187,8 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
       .post(`/purchase-requests/${cancelledPurchase.body.id}/cancel`)
       .expect(200);
 
-    const now = bangkokParts(new Date());
     const r = await report(now.year, now.month);
-    expect(r.purchaseRequestCount).toBe(1);
+    expect(r.purchaseRequestCount).toBe(before.purchaseRequestCount);
     expect(r.requisitions).toHaveLength(1);
     expect(r.requisitions[0]).toMatchObject({
       requisitionId: 6,
@@ -207,6 +208,16 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
     });
     // Nov is unaffected
     expect(byCode((await report(2026, 11)).summary)['ST-001']).toEqual([36, 0, 6, 30]);
+  });
+
+  it('counts a purchase request in its completion month using Bangkok time', async () => {
+    await ctx.prisma.purchaseRequest.update({
+      where: { id: 1 },
+      data: { completedAt: new Date('2026-12-01T00:00:00+07:00') },
+    });
+
+    expect((await report(2026, 11)).purchaseRequestCount).toBe(0);
+    expect((await report(2026, 12)).purchaseRequestCount).toBe(1);
   });
 
   it.each([

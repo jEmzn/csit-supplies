@@ -26,10 +26,10 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
             <th>{COMMON_TEXT.code}</th>
             <th>{COMMON_TEXT.materialName}</th>
             <th>{COMMON_TEXT.unit}</th>
-            <th className="num">{REPORTS_TEXT.openingBalance}</th>
-            <th className="num">{REPORTS_TEXT.received}</th>
+            <th className="num">{COMMON_TEXT.balance}</th>
+            <th className="num">{COMMON_TEXT.receive}</th>
             <th className="num">{REPORTS_TEXT.issued}</th>
-            <th className="num">{REPORTS_TEXT.closingBalance}</th>
+            <th className="num">{COMMON_TEXT.balance}</th>
           </tr>
         </thead>
         <tbody>
@@ -40,7 +40,7 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
                 {s.materialName}
               </td>
               <td data-label={COMMON_TEXT.unit}>{s.unit}</td>
-              <td className="num" data-label={REPORTS_TEXT.openingBalance} data-testid="carried-over">
+              <td className="num" data-label={COMMON_TEXT.balance} data-testid="carried-over">
                 {s.carriedOver}
               </td>
               <td className="num" data-label={COMMON_TEXT.receive} data-testid="received">

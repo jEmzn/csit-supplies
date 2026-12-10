@@ -42,8 +42,9 @@ describe("MonthlyReportView (S-09)", () => {
     expect(within(rows[1]).getByTestId("issued")).toHaveTextContent("6");
     expect(within(rows[1]).getByTestId("closing")).toHaveTextContent("30");
     expect(screen.getByText("สรุปยอดวัสดุ พฤศจิกายน 2569")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "ยอดคงเหลือต้นงวด" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "ยอดคงเหลือปลายงวด" })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "รหัสวัสดุ", "ชื่อวัสดุ", "หน่วยนับ", "ยอดคงเหลือ", "รับเข้า", "ยอดจ่ายจริง", "ยอดคงเหลือ",
+    ]);
   });
 
   it("opens the officer detail from a requisition row, including cells outside the link", async () => {
@@ -152,7 +153,7 @@ describe("MonthlyReportScreen", () => {
     await userEvent.unhover(bar);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(screen.getByText("ใบเบิกวัสดุที่จ่ายแล้ว").nextElementSibling).toHaveTextContent("1");
-    expect(screen.getByText("คำขอจัดซื้อเพิ่ม").nextElementSibling).toHaveTextContent("2");
+    expect(screen.getByText("คำขอจัดซื้อเพิ่มที่เสร็จสิ้น").nextElementSibling).toHaveTextContent("2");
 
     await userEvent.click(screen.getByRole("tab", { name: "รายงานวัสดุตามใบเบิก" }));
     const expand = screen.getByRole("button", { name: "ขยายตาราง" });

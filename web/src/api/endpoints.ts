@@ -45,6 +45,16 @@ export interface OfficerRequisitionQuery {
   pageSize?: number;
 }
 
+interface OfficerPurchaseRequestQuery {
+  status?: PurchaseRequestStatus;
+  month?: string;
+  requester?: string;
+  location?: string;
+  material?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 async function listAllMaterials(includeArchived = false): Promise<Material[]> {
   const pageSize = 100;
   const query = includeArchived ? { pageSize, includeArchived: true } : { pageSize };
@@ -114,8 +124,8 @@ export const api = {
     apiFetch<PurchaseRequest>("/purchase-requests", { method: "POST", body }),
   myPurchaseRequests: (page = 1, pageSize = 50) =>
     apiFetch<PurchaseRequestPage>("/purchase-requests/mine", { query: { page, pageSize } }),
-  purchaseRequests: (status?: PurchaseRequestStatus | "", page = 1, pageSize = 50) =>
-    apiFetch<PurchaseRequestPage>("/purchase-requests", { query: { status, page, pageSize } }),
+  purchaseRequests: ({ page = 1, pageSize = 50, ...filters }: OfficerPurchaseRequestQuery = {}) =>
+    apiFetch<PurchaseRequestPage>("/purchase-requests", { query: { ...filters, page, pageSize } }),
   purchaseRequest: (id: number) => apiFetch<PurchaseRequest>(`/purchase-requests/${id}`),
   cancelPurchaseRequest: (id: number) =>
     apiFetch<PurchaseRequest>(`/purchase-requests/${id}/cancel`, { method: "POST" }),

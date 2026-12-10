@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { AppException, type InsufficientItem } from '../common/errors/app.exception';
 import { Page } from '../common/http/pagination';
-import { toBangkokIso, toBangkokIsoOrNull } from '../common/time/bangkok';
+import { bangkokMonthRange, toBangkokIso, toBangkokIsoOrNull } from '../common/time/bangkok';
 import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Db, PrismaService, Tx } from '../prisma/prisma.service';
@@ -216,7 +216,26 @@ export class PurchaseRequestsService {
 
   /** GET /purchase-requests (officer) — workflow order, newest first within each status. */
   async listAll(query: ListPurchaseRequestsQuery): Promise<Page<PurchaseRequestDto>> {
-    const where = query.status ? { status: query.status } : {};
+    const where: Prisma.PurchaseRequestWhereInput = { status: query.status };
+    if (query.month) {
+      const [year, month] = query.month.split('-').map(Number);
+      const range = bangkokMonthRange(year, month);
+      where.createdAt = { gte: range.start, lt: range.end };
+    }
+    if (query.requester) where.requester = { name: { contains: query.requester } };
+    if (query.location) {
+      where.requisitionType = { not: null };
+      where.AND = {
+        OR: [
+          { room: { name: { contains: query.location } } },
+          { roomId: null, otherLocation: { contains: query.location } },
+        ],
+      };
+    }
+    if (query.material) {
+      const materialName = { contains: query.material };
+      where.OR = [{ materialName }, { additionalItems: { some: { materialName } } }];
+    }
     // SQLite compares the enum strings in descending order: PENDING, IN_PROGRESS, DONE, CANCELLED.
     const [rows, total] = await Promise.all([
       this.prisma.purchaseRequest.findMany({

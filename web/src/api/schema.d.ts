@@ -1025,6 +1025,14 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description เดือนที่แจ้งคำขอตามเวลาไทย (ค.ศ. YYYY-MM) */
+                    month?: string;
+                    /** @description ค้นหาด้วยชื่อผู้แจ้ง */
+                    requester?: string;
+                    /** @description ค้นหาด้วยชื่อห้องหรือสถานที่ใช้งานที่ระบุ */
+                    location?: string;
+                    /** @description ค้นหาด้วยชื่อวัสดุรายการใดก็ได้ในคำขอ */
+                    material?: string;
                     status?: components["schemas"]["PurchaseRequestStatus"];
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
@@ -1044,6 +1052,7 @@ export interface paths {
                         "application/json": components["schemas"]["PurchaseRequestPage"];
                     };
                 };
+                400: components["responses"]["ValidationError"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
             };
@@ -2205,7 +2214,7 @@ export interface components {
         MonthlyReport: {
             year: number;
             month: number;
-            /** @description จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ ไม่นับที่ถูกยกเลิก */
+            /** @description จำนวนคำขอจัดซื้อเพิ่มสถานะ DONE ที่ดำเนินการเสร็จสิ้นในเดือนที่เลือกตามเวลาไทย */
             purchaseRequestCount: number;
             summary: {
                 materialId: number;

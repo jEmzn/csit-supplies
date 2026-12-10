@@ -377,7 +377,7 @@ describe("Officer purchase requests (S-08)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "กำลังดำเนินการ" }));
     expect(await screen.findByText("แฟ้มเก็บเอกสาร")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: "เสร็จสิ้น" }));
+    await userEvent.click(screen.getByRole("tab", { name: "ดำเนินการเสร็จสิ้น" }));
     expect(await screen.findByText("ปากกาดำ")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId("tab-count-DONE")).not.toBeInTheDocument());
     expect(screen.getByTestId("tab-count-ALL")).toHaveTextContent("2");
@@ -404,6 +404,25 @@ describe("Officer purchase requests (S-08)", () => {
     renderWithProviders(<OfficerPurchaseRequestsScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("purchase-row"));
     expect(router.push).toHaveBeenCalledWith("/officer/purchase-requests/2");
+  });
+
+  it("sends the selected month and search fields and shows the usage location", async () => {
+    const item = purchaseRequest({ location: "SC2-201" });
+    const { calls } = mockFetch({
+      "GET /purchase-requests": { body: { items: [item], total: 1, page: 1, pageSize: 20 } },
+    });
+    renderWithProviders(<OfficerPurchaseRequestsScreen />, { user: officer });
+    expect(within(await screen.findByTestId("purchase-row")).getByRole("cell", { name: "SC2-201" })).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "สถานที่" })).toBeVisible();
+
+    await pickDate("filter-month", "2026-12");
+    fireEvent.change(screen.getByLabelText("ผู้แจ้ง", { exact: true }), { target: { value: "สมชาย" } });
+    fireEvent.change(screen.getByLabelText("สถานที่", { exact: true }), { target: { value: "sc2" } });
+    fireEvent.change(screen.getByLabelText("ชื่อวัสดุ", { exact: true }), { target: { value: "กระดาษ" } });
+
+    await waitFor(() => expect(calls.map(({ search }) => Object.fromEntries(new URLSearchParams(search)))).toContainEqual({
+      status: "PENDING", month: "2026-12", requester: "สมชาย", location: "sc2", material: "กระดาษ", page: "1", pageSize: "20",
+    }));
   });
 
   it("advances from pending to in progress to done using each timeline step", async () => {

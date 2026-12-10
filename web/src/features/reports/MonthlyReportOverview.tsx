@@ -21,7 +21,7 @@ export function MonthlyReportStats({ report }: { report?: MonthlyReport }) {
   const stats = [
     { label: REPORTS_TEXT.lowStock, value: report?.summary.filter((row) => row.closing <= LOW_STOCK_LIMIT).length, icon: PackageSearch, iconColor: "bg-warning-50 text-warning-700" },
     { label: REPORTS_TEXT.issuedRequisitionCount, value: report?.requisitions.length, icon: ClipboardList, iconColor: "bg-primary-100 text-primary" },
-    { label: COMMON_TEXT.purchaseRequests, value: report?.purchaseRequestCount, icon: ShoppingCart, iconColor: "bg-accent-100 text-primary-900" },
+    { label: REPORTS_TEXT.completedPurchaseRequestCount, value: report?.purchaseRequestCount, icon: ShoppingCart, iconColor: "bg-accent-100 text-primary-900" },
   ];
 
   return (

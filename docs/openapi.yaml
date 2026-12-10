@@ -683,6 +683,22 @@ paths:
       summary: รายการคำขอจัดซื้อทั้งหมด สำหรับเจ้าหน้าที่
       description: 'Role: OFFICER เรียง PENDING → IN_PROGRESS → DONE → CANCELLED แต่ละสถานะเรียงจากใหม่ไปเก่า'
       parameters:
+        - name: month
+          in: query
+          description: เดือนที่แจ้งคำขอตามเวลาไทย (ค.ศ. YYYY-MM)
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', example: '2026-12' }
+        - name: requester
+          in: query
+          description: ค้นหาด้วยชื่อผู้แจ้ง
+          schema: { type: string }
+        - name: location
+          in: query
+          description: ค้นหาด้วยชื่อห้องหรือสถานที่ใช้งานที่ระบุ
+          schema: { type: string }
+        - name: material
+          in: query
+          description: ค้นหาด้วยชื่อวัสดุรายการใดก็ได้ในคำขอ
+          schema: { type: string }
         - name: status
           in: query
           schema:
@@ -696,6 +712,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PurchaseRequestPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1735,7 +1753,7 @@ components:
       properties:
         year: { type: integer }
         month: { type: integer }
-        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ ไม่นับที่ถูกยกเลิก }
+        purchaseRequestCount: { type: integer, minimum: 0, description: จำนวนคำขอจัดซื้อเพิ่มสถานะ DONE ที่ดำเนินการเสร็จสิ้นในเดือนที่เลือกตามเวลาไทย }
         summary:
           type: array
           items:

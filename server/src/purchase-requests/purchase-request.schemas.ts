@@ -4,6 +4,7 @@ import {
   optionalText,
   paginationShape,
   positiveInt,
+  queryText,
 } from '../common/validation/common-schemas';
 import { bangkokDateString, isValidDateOnly } from '../common/time/bangkok';
 
@@ -57,6 +58,12 @@ export const updatePurchaseRequestStatusSchema = z.object({
 export type UpdatePurchaseRequestStatusInput = z.output<typeof updatePurchaseRequestStatusSchema>;
 
 export const listPurchaseRequestsSchema = z.object({
+  month: queryText().refine((v) => v === undefined || /^\d{4}-(0[1-9]|1[0-2])$/.test(v), {
+    error: 'รูปแบบเดือนต้องเป็น YYYY-MM',
+  }),
+  requester: queryText(),
+  location: queryText(),
+  material: queryText(),
   status: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z
