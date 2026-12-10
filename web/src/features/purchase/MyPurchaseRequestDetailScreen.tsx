@@ -51,19 +51,20 @@ export function MyPurchaseRequestDetailScreen() {
 
   const data = request.data;
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <PurchaseRequestDetailHeader
-        backHref={requesterStatusPath("purchases")}
-        request={data}
-        action={data?.status === "PENDING" && (
-          <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-purchase-request">
-            {PURCHASE_TEXT.cancelRequest}
-          </Button>
-        )}
-      />
-      {notice && <Alert variant="destructive" data-testid="cancel-notice">{notice}</Alert>}
+    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 lg:min-h-0">
+      <PurchaseRequestDetailHeader backHref={requesterStatusPath("purchases")} request={data} />
       {request.isLoading ? <LoadingState /> : data
-        ? <PurchaseRequestDetails request={data} />
+        ? (
+          <PurchaseRequestDetails
+            request={data}
+            trackingAction={data.status === "PENDING" && (
+              <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-purchase-request">
+                {PURCHASE_TEXT.cancelRequest}
+              </Button>
+            )}
+            trackingNotice={notice && <Alert variant="destructive" className="mt-3" data-testid="cancel-notice">{notice}</Alert>}
+          />
+        )
         : <ErrorState error={request.error} onRetry={request.isError ? () => request.refetch() : undefined} />}
       {data && (
         <ConfirmModal

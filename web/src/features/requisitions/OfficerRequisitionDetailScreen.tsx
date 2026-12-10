@@ -11,6 +11,7 @@ import { ApiError, errorMessage } from "@/api/client";
 import type { Material, Requisition } from "@/api/types";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
+import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
 import { CardSection, PageBackLink } from "@/components/patterns/PageSections";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
@@ -135,12 +136,17 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
                 const issuedQty = r.status === "PENDING" ? it.requestedQty : it.issuedQty;
                 return (
                   <tr key={it.materialId} data-testid="item-row" data-material-id={it.materialId}>
-                    <td data-label={COMMON_TEXT.material}>
-                      <span className="font-semibold">{it.materialName}</span>
-                      <span className="block text-sm text-muted">
-                        {it.materialCode}
-                        {COMMON_TEXT.detailSuffix(it.model)}
-                      </span>
+                    <td data-label="">
+                      <div className="flex items-center gap-2 text-left md:gap-3">
+                        <MaterialThumbnail src={m?.imageUrl} />
+                        <div className="min-w-0 wrap-break-word">
+                          <span className="font-semibold">{it.materialName}</span>
+                          <span className="block text-sm text-muted">
+                            {it.materialCode}
+                            {COMMON_TEXT.detailSuffix(it.model)}
+                          </span>
+                        </div>
+                      </div>
                     </td>
                     <td className="num" data-label={REQUISITIONS_TEXT.currentBalance} data-testid="current-balance">
                       {m ? m.balance : COMMON_TEXT.unavailable}

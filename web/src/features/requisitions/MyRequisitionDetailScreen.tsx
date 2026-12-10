@@ -7,15 +7,16 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
+import { requisitionStatusLabel } from "@/lib/labels";
 import { REQUESTER_STATUS_PATH } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
-import { TableViewport } from "@/components/patterns/TableViewport";
-import { CardSection, PageBackLink } from "@/components/patterns/PageSections";
-import { StatusBadge } from "@/components/patterns/StatusBadge";
+import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
+import { PageBackLink } from "@/components/patterns/PageSections";
+import { RequestDetailLayout } from "@/components/patterns/RequestDetailLayout";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
-import { RequisitionStatusCard } from "./RequisitionParts";
+import { requisitionInfoItems, RequisitionTimeline } from "./RequisitionParts";
 
 /** S-04 รายละเอียดใบเบิกวัสดุของฉัน: timeline, ขอ/จ่ายจริง, ปุ่มยกเลิก (เฉพาะ PENDING) */
 export function MyRequisitionDetailScreen() {
@@ -26,6 +27,12 @@ export function MyRequisitionDetailScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const q = useQuery({ queryKey: ["requisitions", "detail", id], queryFn: () => api.requisition(id), enabled: Number.isFinite(id) });
+
+  const materials = useQuery({
+    queryKey: ["materials", "all"],
+    queryFn: api.allMaterials,
+    enabled: Boolean(q.data?.items.length),
+  });
 
   const cancel = useMutation({
     mutationFn: () => api.cancelRequisition(id),
@@ -56,64 +63,79 @@ export function MyRequisitionDetailScreen() {
     );
   }
   const r = q.data;
+  const imageById = new Map(materials.data?.map((material) => [material.id, material.imageUrl]));
+  const requestedTotal = r.items.reduce((total, item) => total + item.requestedQty, 0);
+  const issuedTotal = r.items.length > 0 && r.items.every((item) => item.issuedQty !== null)
+    ? r.items.reduce((total, item) => total + (item.issuedQty ?? 0), 0)
+    : null;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <header className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 lg:min-h-0">
+      <header className="flex shrink-0 flex-wrap items-center gap-2">
         {backLink}
         <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">
           <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
           <span data-testid="req-number">{r.number}</span>
         </h1>
-        <StatusBadge status={r.status} />
-        {r.status === "PENDING" && (
+      </header>
+
+      <RequestDetailLayout
+        infoTitle={REQUISITIONS_TEXT.requisitionInfo}
+        status={{ code: r.status, label: requisitionStatusLabel(r.status) }}
+        info={[
+          ...requisitionInfoItems(r, { compact: true }),
+          { label: REQUISITIONS_TEXT.itemCount, value: r.items.length, testId: "req-item-count" },
+          { label: REQUISITIONS_TEXT.requestedQty, value: REQUISITIONS_TEXT.totalUnits(requestedTotal), testId: "req-requested-total" },
+          ...(issuedTotal === null ? [] : [{ label: REQUISITIONS_TEXT.issuedQty, value: REQUISITIONS_TEXT.totalUnits(issuedTotal), testId: "req-issued-total" }]),
+        ]}
+        tracking={
+          <>
+            <RequisitionTimeline requisition={r} />
+            {notice && <Alert variant="destructive" className="mt-3" data-testid="cancel-notice">{notice}</Alert>}
+          </>
+        }
+        trackingAction={r.status === "PENDING" && (
           <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-requisition">
             {REQUISITIONS_TEXT.cancelRequisition}
           </Button>
         )}
-      </header>
-
-      {notice && (
-        <Alert variant="destructive" data-testid="cancel-notice">
-          {notice}
-        </Alert>
-      )}
-
-      <RequisitionStatusCard requisition={r} />
-
-      <CardSection className="min-w-0 shrink-0 grow overflow-hidden p-2 sm:p-3">
-        <TableViewport label={REQUISITIONS_TEXT.requisitionItems} className="min-h-0 overscroll-auto">
-          <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2" data-testid="items-table">
-            <thead>
-              <tr>
-                <th className="w-px">{COMMON_TEXT.code}</th>
-                <th>{COMMON_TEXT.material}</th>
-                <th className="num w-px">{REQUISITIONS_TEXT.requestedQty}</th>
-                <th className="num w-px">{REQUISITIONS_TEXT.issuedQty}</th>
-                <th className="w-px">{COMMON_TEXT.unit}</th>
+        itemsLabel={REQUISITIONS_TEXT.requisitionItems}
+      >
+        <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2" data-testid="items-table">
+          <thead>
+            <tr>
+              <th className="w-px">{COMMON_TEXT.code}</th>
+              <th>{COMMON_TEXT.material}</th>
+              <th className="num w-px">{REQUISITIONS_TEXT.requestedQty}</th>
+              <th className="num w-px">{REQUISITIONS_TEXT.issuedQty}</th>
+              <th className="w-px">{COMMON_TEXT.unit}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.items.map((it) => (
+              <tr key={it.materialId} data-testid="item-row">
+                <td data-label="">
+                  <div className="flex items-center gap-2 text-left md:gap-3">
+                    <MaterialThumbnail src={imageById.get(it.materialId)} />
+                    <span className="whitespace-nowrap">{it.materialCode ?? COMMON_TEXT.unavailable}</span>
+                  </div>
+                </td>
+                <td data-label={COMMON_TEXT.material}>
+                  <span className="font-semibold">{it.materialName}</span>
+                  {it.model && <span className="block text-sm text-muted md:ml-2 md:inline"> {it.model}</span>}
+                </td>
+                <td className="num" data-label={REQUISITIONS_TEXT.requestedQty} data-testid="requested-qty">
+                  {it.requestedQty}
+                </td>
+                <td className="num" data-label={REQUISITIONS_TEXT.issuedQty} data-testid="issued-qty">
+                  {it.issuedQty === null ? <span className="text-muted">{REQUISITIONS_TEXT.awaitingAcknowledgment}</span> : it.issuedQty}
+                </td>
+                <td className="whitespace-nowrap" data-label={COMMON_TEXT.unit}>{it.unit}</td>
               </tr>
-            </thead>
-            <tbody>
-              {r.items.map((it) => (
-                <tr key={it.materialId} data-testid="item-row">
-                  <td className="whitespace-nowrap" data-label={COMMON_TEXT.code}>{it.materialCode ?? "-"}</td>
-                  <td data-label={COMMON_TEXT.material}>
-                    <span className="font-semibold">{it.materialName}</span>
-                    {it.model && <span className="block text-sm text-muted md:ml-2 md:inline"> {it.model}</span>}
-                  </td>
-                  <td className="num" data-label={REQUISITIONS_TEXT.requestedQty} data-testid="requested-qty">
-                    {it.requestedQty}
-                  </td>
-                  <td className="num" data-label={REQUISITIONS_TEXT.issuedQty} data-testid="issued-qty">
-                    {it.issuedQty === null ? <span className="text-muted">{REQUISITIONS_TEXT.awaitingAcknowledgment}</span> : it.issuedQty}
-                  </td>
-                  <td className="whitespace-nowrap" data-label={COMMON_TEXT.unit}>{it.unit}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableViewport>
-      </CardSection>
+            ))}
+          </tbody>
+        </table>
+      </RequestDetailLayout>
 
       <ConfirmModal
         open={confirmOpen}

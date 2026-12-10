@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Minus, Package, Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/shadcn/button";
+import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
 import { COMMON_TEXT } from "@/constants/common";
 import { MATERIALS_TEXT } from "@/constants/materials";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
@@ -16,7 +17,6 @@ interface Props {
 }
 
 export function ReviewMaterialRow({ line, available, imageUrl, disabled, onQuantityChange }: Props) {
-  const [failedImage, setFailedImage] = useState<string>();
   const [typedQty, setTypedQty] = useState<string | null>(null);
   const outOfStock = available === 0;
   const isShort = line.qty > available;
@@ -45,12 +45,7 @@ export function ReviewMaterialRow({ line, available, imageUrl, disabled, onQuant
     >
       <td data-label="">
         <div className="flex items-center gap-2 text-left max-md:pe-8 md:gap-3">
-          <div className={cn("grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-primary-50 text-primary-500 sm:size-12", outOfStock && "grayscale")}>
-            {imageUrl && imageUrl !== failedImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageUrl} alt="" loading="lazy" className="size-full object-cover" onError={() => setFailedImage(imageUrl)} data-testid="review-material-image" />
-            ) : <Package aria-hidden className="size-5" />}
-          </div>
+          <MaterialThumbnail src={imageUrl} className={outOfStock ? "grayscale" : undefined} imageTestId="review-material-image" />
           <span className={cn("wrap-break-word", unavailableText)}>{line.code}</span>
         </div>
       </td>

@@ -56,7 +56,7 @@ export function OfficerPurchaseRequestDetailScreen() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <PurchaseRequestDetailHeader backHref="/officer/purchase-requests" request={purchase} />
+      <PurchaseRequestDetailHeader backHref="/officer/purchase-requests" request={purchase} showStatus />
       {notice && <Alert variant="destructive" data-testid="status-notice">{notice}</Alert>}
       {shortages.length > 0 && (
         <Alert variant="destructive" data-testid="completion-shortages">

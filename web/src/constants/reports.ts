@@ -22,7 +22,6 @@ export const REPORTS_TEXT = {
   noMaterials: "ยังไม่มีวัสดุในระบบ",
   choosePeriod: "เลือกเดือนและปี",
   noLowStock: "ไม่มีวัสดุใกล้หมดในเดือนนี้",
-  lowStockRule: (limit: number) => `ยอดคงเหลือของเดือนที่เลือกไม่เกิน ${limit} หน่วย รวมวัสดุที่หมดแล้ว`,
   expandChart: "ขยายกราฟ",
   collapseChart: "ย่อกราฟ",
   scrollChartLeft: "เลื่อนกราฟไปทางซ้าย",

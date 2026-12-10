@@ -247,7 +247,6 @@ function LowStockCard({ materials }: { materials: ReportMaterials }) {
         <PackageSearch className="size-4 shrink-0" aria-hidden />
         {REPORTS_TEXT.lowStock}
       </h2>
-      <p className="mt-0.5 shrink-0 text-sm text-muted">{REPORTS_TEXT.lowStockRule(LOW_STOCK_LIMIT)}</p>
       {lowStock.length > 0 ? (
         <ul aria-labelledby="low-stock-heading" tabIndex={0} className="mt-3 max-h-36 min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-y-contain rounded-sm pr-1 [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin] @min-[48rem]/officer:max-h-none">
           {lowStock.map((row) => (

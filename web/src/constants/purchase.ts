@@ -23,6 +23,7 @@ export const PURCHASE_TEXT = {
   autoRequisitionNone: "ไม่ได้สร้าง",
   startedNotice: "อัปเดตสถานะเป็นกำลังดำเนินการแล้ว",
   detailTitle: "รายละเอียดคำขอจัดซื้อเพิ่ม",
+  requestInfo: "ข้อมูลคำขอจัดซื้อเพิ่ม",
   backToList: "กลับไปรายการ",
   requester: "ผู้แจ้ง",
   requestedOn: "วันที่แจ้ง",

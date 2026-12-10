@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { pickDate } from "@/test/controls";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PurchaseRequestDialog } from "./PurchaseRequestDialog";
 import { MyPurchaseRequestsScreen } from "./MyPurchaseRequestsScreen";
@@ -290,6 +290,7 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
       "GET /notifications": { body: { items: [], unreadCount: 0 } },
       "GET /purchase-requests/mine": { body: { items: [request], total: 1, page: 1, pageSize: 20 } },
       "GET /purchase-requests/2": { body: request },
+      "GET /materials": { body: { ...catalogue, items: [pen, { ...paper, imageUrl: "/materials/PP-001.jpg" }] } },
     });
     const { rerender } = renderWithProviders(<MyPurchaseRequestsScreen />, { user: requester });
     const row = await screen.findByTestId("purchase-row");
@@ -301,6 +302,15 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     rerender(<AppShell><MyPurchaseRequestDetailScreen /></AppShell>);
     expect(await screen.findByText("กล่องเก็บเอกสาร")).toBeInTheDocument();
     expect(screen.getAllByTestId("pr-material")).toHaveLength(2);
+    const info = within(screen.getByRole("region", { name: "ข้อมูลคำขอจัดซื้อเพิ่ม" }));
+    expect(info.getByTestId("status-badge")).toHaveTextContent("รอดำเนินการ");
+    expect(info.getByTestId("pr-total-quantity")).toHaveTextContent("24 หน่วย");
+    const [catalogued, custom] = screen.getAllByTestId("material-thumbnail");
+    const image = await within(catalogued).findByTestId("material-thumbnail-image");
+    expect(image).toHaveAttribute("src", "/materials/PP-001.jpg");
+    expect(custom.querySelector("svg")).toBeInTheDocument();
+    fireEvent.error(image);
+    expect(catalogued.querySelector("svg")).toBeInTheDocument();
     expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
     const back = screen.getByRole("link", { name: "กลับไปรายการ" });
     expect(back).toHaveAttribute("href", "/requisitions/status?tab=purchases");

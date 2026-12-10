@@ -41,13 +41,13 @@ export function PageBackLink({ href, label, testId, showLabel = false }: { href:
 
 /** Definition-list row used for detail pages. */
 export function DetailList({ items, className }: {
-  items: Array<{ label: string; value: ReactNode; testId?: string }>;
+  items: Array<{ label: string; value: ReactNode; testId?: string; className?: string }>;
   className?: string;
 }) {
   return (
     <dl className={cn("grid gap-x-6 gap-y-3 sm:grid-cols-2", className)}>
       {items.map((it) => (
-        <div key={it.label}>
+        <div key={it.label} className={it.className}>
           <dt className="text-sm text-muted">{it.label}</dt>
           <dd className="font-medium text-ink" data-testid={it.testId}>
             {it.value ?? "-"}

@@ -128,7 +128,36 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(page.getByTestId('room-select')).toHaveText('SC2-201');
     reqNumber = await submitReview(page);
     expect(reqNumber).toMatch(/^REQ-\d{6}-0002$/);
-    await expect(page.getByTestId('status-badge')).toHaveAttribute('data-status', 'PENDING');
+    const details = page.getByRole('region', { name: 'ข้อมูลใบเบิกวัสดุ' });
+    const status = details.getByTestId('status-badge');
+    await expect(status).toHaveAttribute('data-status', 'PENDING');
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(status.locator('svg')).toBeVisible();
+    await expect(details.getByTestId('req-item-count')).toHaveText('2');
+    await expect(details.getByTestId('req-requested-total')).toHaveText('4 หน่วย');
+    const trackingHeader = page.getByRole('heading', { name: 'ติดตามสถานะ' }).locator('..');
+    const tracking = trackingHeader.locator('..');
+    const tableCard = page.getByRole('region', { name: 'รายการวัสดุในใบเบิกวัสดุ' }).locator('..');
+    const firstCell = tableCard.getByTestId('item-row').first().getByRole('cell').first();
+    await expect(firstCell.getByTestId('material-thumbnail-image')).toBeVisible();
+    const detailsBox = (await details.boundingBox())!;
+    const trackingBox = (await tracking.boundingBox())!;
+    const tableBox = (await tableCard.boundingBox())!;
+    expect(trackingBox.x).toBeGreaterThan(detailsBox.x + detailsBox.width);
+    expect(trackingBox.y).toBeCloseTo(detailsBox.y, 0);
+    expect(detailsBox.y + detailsBox.height).toBeCloseTo(tableBox.y + tableBox.height, 0);
+    const cancelButton = trackingHeader.getByTestId('cancel-requisition');
+    const cancelBox = (await cancelButton.boundingBox())!;
+    expect(cancelBox.x).toBeGreaterThan(trackingBox.x + trackingBox.width / 2);
+
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 820 });
+    const phoneDetails = (await details.boundingBox())!;
+    const phoneTracking = (await tracking.boundingBox())!;
+    expect(phoneTracking.y).toBeGreaterThanOrEqual(phoneDetails.y + phoneDetails.height);
+    await expect(cancelButton).toBeVisible();
+    expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBeLessThanOrEqual(1);
+    await page.setViewportSize(viewport);
 
     await page.goto('/requisitions/new');
     const st001 = await findMaterial(page, 'ST-001', 'ปากกาไวท์บอร์ด สีน้ำเงิน');
