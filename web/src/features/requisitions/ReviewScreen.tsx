@@ -3,40 +3,72 @@
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
+import type { Material } from "@/api/types";
+import { useAuth } from "@/providers/AuthProvider";
 import { useDraft } from "@/providers/DraftProvider";
 import { useToast } from "@/providers/ToastProvider";
-import { buildCreateRequisitionBody, OTHER_LOCATION, parseQty, validateRequisitionDraft } from "@/lib/cart";
+import { buildCreateRequisitionBody, cartTotalQty, OTHER_LOCATION, validateRequisitionDraft } from "@/lib/cart";
 import { requisitionTypeLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
-import { CardSection, DetailList } from "@/components/patterns/PageSections";
+import { CardSection, DetailList, PageBackLink } from "@/components/patterns/PageSections";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
-import { cn } from "@/lib/cn";
+import { RequisitionTypeFields, useRequisitionRooms } from "./RequisitionTypeFields";
+import { ReviewMaterialRow } from "./ReviewMaterialRow";
+
+const REVIEW_MATERIALS_KEY = ["materials", "review"] as const;
+const STOCK_REFRESH_MS = 10_000;
+
+function MissingReviewValue({ message }: { message: string }) {
+  return (
+    <span role="img" aria-label={message} title={message} className="inline-flex size-6 items-center justify-center rounded-full bg-warning-50 align-middle text-warning-700">
+      <TriangleAlert aria-hidden className="size-4" />
+    </span>
+  );
+}
 
 /** S-03 ตรวจทานใบเบิกวัสดุก่อนส่ง */
 export function ReviewScreen() {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const draft = useDraft();
   const { header, lines } = draft;
+  const rooms = useRequisitionRooms(header.type === "ROOM_ACTIVITY" && typeof header.room === "number" && lines.length > 0);
+  const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : rooms.data?.find((room) => room.id === header.room)?.name;
+  const headerFields = useRef<HTMLFieldSetElement>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
-  // materialId -> latest available, from a 409 response
-  const [conflicts, setConflicts] = useState<Record<number, number>>({});
   const [serverErrors, setServerErrors] = useState<string[]>([]);
-  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms, staleTime: 5 * 60_000 });
+  const stock = useQuery({
+    queryKey: REVIEW_MATERIALS_KEY,
+    queryFn: api.allMaterials,
+    enabled: lines.length > 0,
+    staleTime: 0,
+    refetchInterval: STOCK_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+  const materialById = new Map(stock.data?.map((material) => [material.id, material]));
+  const reviewLines = lines.map((line) => {
+    const material = materialById.get(line.materialId);
+    return {
+      line,
+      available: Math.max(0, stock.data ? material?.available ?? 0 : line.available),
+      imageUrl: material ? material.imageUrl : line.imageUrl,
+    };
+  });
 
-  const headerErrors = validateRequisitionDraft(header, lines);
-  const hasLocalErrors = Object.keys(headerErrors).length > 0;
+  const { items: itemsError, ...headerErrors } = validateRequisitionDraft(header, lines);
+  const hasShortage = reviewLines.some(({ line, available }) => line.qty > available);
 
   const submit = useMutation({
     mutationFn: () => api.createRequisition(buildCreateRequisitionBody(header, lines)),
@@ -47,18 +79,18 @@ export function ReviewScreen() {
       void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
       router.push(`/requisitions/${req.id}`);
     },
-    onError: (err) => {
+    onError: async (err) => {
       setServerErrors([]);
-      setConflictMessage(null);
-      if (err instanceof ApiError && err.status === 409 && err.code === "INSUFFICIENT_AVAILABLE") {
-        const map: Record<number, number> = {};
-        for (const it of err.items) map[it.materialId] = it.available;
-        setConflicts(map);
-        setConflictMessage(err.message);
-        draft.refresh(err.items.map((i) => ({ materialId: i.materialId, available: i.available })));
-        void queryClient.invalidateQueries({ queryKey: ["materials"] });
+      if (err instanceof ApiError && err.status === 409 && err.code === "INSUFFICIENT_AVAILABLE" && err.items.length > 0) {
+        await queryClient.cancelQueries({ queryKey: REVIEW_MATERIALS_KEY });
+        const availableById = new Map(err.items.map((item) => [item.materialId, item.available]));
+        queryClient.setQueryData<Material[]>(REVIEW_MATERIALS_KEY, (previous) => previous?.map((material) => {
+          const available = availableById.get(material.id);
+          return available === undefined ? material : { ...material, available };
+        }));
+        draft.refresh(err.items);
+        void queryClient.invalidateQueries({ queryKey: ["materials"], refetchType: "none" });
       } else if (err instanceof ApiError && err.status === 400) {
-        setConflicts({});
         const msgs = err.details.map((d) => {
           const m = /^items\[(\d+)\]/.exec(d.field);
           const line = m ? lines[Number(m[1])] : undefined;
@@ -71,13 +103,18 @@ export function ReviewScreen() {
     },
   });
 
+  function confirmSubmit() {
+    setSubmitAttempted(true);
+    if (Object.keys(headerErrors).length > 0) {
+      headerFields.current?.focus();
+      return;
+    }
+    submit.mutate();
+  }
+
   const reviewHeading = (
-    <header className="flex shrink-0 items-center gap-2 sm:gap-3">
-      <Button asChild variant="outline" size="icon">
-        <Link href="/requisitions/new" aria-label={REQUISITIONS_TEXT.returnToMaterials} title={REQUISITIONS_TEXT.returnToMaterials} data-testid="review-edit">
-          <ArrowLeft aria-hidden="true" />
-        </Link>
-      </Button>
+    <header className="flex shrink-0 items-center gap-2">
+      <PageBackLink href="/requisitions/new" label={REQUISITIONS_TEXT.returnToMaterials} testId="review-edit" />
       <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">{REQUISITIONS_TEXT.reviewTitle}</h1>
     </header>
   );
@@ -95,29 +132,17 @@ export function ReviewScreen() {
     );
   }
 
-  const roomName = typeof header.room === "number" ? rooms.data?.find((r) => r.id === header.room)?.name ?? COMMON_TEXT.roomFallback(header.room) : null;
-  const locationLabel = header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.otherActivityLocation : REQUISITIONS_TEXT.roomToUse;
-  const locationValue = header.room === OTHER_LOCATION ? header.otherLocation : roomName;
-
-  const blockedByConflict = lines.some((l) => conflicts[l.materialId] !== undefined && l.qty > conflicts[l.materialId]);
-
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 md:min-h-0">
       {reviewHeading}
 
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 md:min-h-0">
-        {hasLocalErrors && (
+        {itemsError && (
           <Alert variant="destructive" data-testid="review-local-errors">
-            {REQUISITIONS_TEXT.incompleteDraft(Object.values(headerErrors).join(COMMON_TEXT.middleDot))}{" "}
+            {REQUISITIONS_TEXT.incompleteDraft(itemsError)}{" "}
             <Link href="/requisitions/new" className="font-semibold underline">
               {REQUISITIONS_TEXT.returnToEdit}
             </Link>
-          </Alert>
-        )}
-
-        {conflictMessage && (
-          <Alert variant="destructive" data-testid="review-conflict">
-            {conflictMessage}{REQUISITIONS_TEXT.conflictInstructions}
           </Alert>
         )}
 
@@ -131,95 +156,88 @@ export function ReviewScreen() {
           </Alert>
         )}
 
-        <CardSection title={REQUISITIONS_TEXT.requisitionDetails} className="p-3 sm:p-4">
-          <DetailList
-            className="grid-cols-2 gap-x-4 gap-y-2 text-sm [&_dd]:wrap-break-word"
-            items={[
-              { label: COMMON_TEXT.requisitionType, value: header.type ? requisitionTypeLabel(header.type) : COMMON_TEXT.unavailable, testId: "review-type" },
-              ...(header.type === "ROOM_ACTIVITY" ? [{ label: locationLabel, value: locationValue || "-", testId: "review-location" }] : []),
-            ]}
-          />
-        </CardSection>
+        <div className="grid min-w-0 gap-3 sm:gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_clamp(16rem,27%,21rem)] md:grid-rows-[minmax(0,1fr)]">
+          <CardSection title={REQUISITIONS_TEXT.materialListWithCount(lines.length)} className="flex min-w-0 flex-col gap-0 p-3 sm:p-4 md:min-h-0">
+            <TableViewport label={REQUISITIONS_TEXT.requestedMaterials} className="min-h-0 overscroll-auto max-md:flex-none max-md:overflow-visible">
+              <table className="rtable md:[&_td]:align-middle" data-testid="review-table">
+                <thead>
+                  <tr>
+                    <th>{COMMON_TEXT.code}</th>
+                    <th>{COMMON_TEXT.materialName}</th>
+                    <th className="num">{REQUISITIONS_TEXT.requestedQuantity}</th>
+                    <th>{COMMON_TEXT.unit}</th>
+                    <th scope="col" className="w-12"><span className="sr-only">{REQUISITIONS_TEXT.removeReviewItem}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reviewLines.map(({ line, available, imageUrl }) => (
+                    <ReviewMaterialRow
+                      key={line.materialId}
+                      line={line}
+                      available={available}
+                      imageUrl={imageUrl}
+                      disabled={submit.isPending}
+                      onQuantityChange={(quantity) => {
+                        setServerErrors([]);
+                        if (quantity === 0) draft.remove(line.materialId);
+                        else draft.setQty(line.materialId, quantity, available);
+                      }}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </TableViewport>
+          </CardSection>
 
-        <CardSection title={REQUISITIONS_TEXT.materialListWithCount(lines.length)} className="flex min-w-0 flex-col gap-0 p-3 sm:p-4 md:min-h-0 md:flex-1">
-          <TableViewport label={REQUISITIONS_TEXT.requestedMaterials} className="overscroll-auto max-md:min-h-0 max-md:flex-none max-md:overflow-visible md:max-h-[65dvh]">
-            <table className="rtable" data-testid="review-table">
-              <thead>
-                <tr>
-                  <th>{COMMON_TEXT.code}</th>
-                  <th>{COMMON_TEXT.materialName}</th>
-                  <th className="num">{REQUISITIONS_TEXT.requestedQuantity}</th>
-                  <th>{COMMON_TEXT.unit}</th>
-                  <th>{COMMON_TEXT.status}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((l) => {
-                  const latest = conflicts[l.materialId];
-                  const isConflict = latest !== undefined && l.qty > latest;
-                  return (
-                    <tr key={l.materialId} data-testid="review-row" data-material-id={l.materialId} data-conflict={isConflict ? "true" : "false"} className={cn(isConflict && "!border-danger-600 bg-danger-50")}>
-                      <td data-label={COMMON_TEXT.code}>{l.code}</td>
-                      <td data-label={COMMON_TEXT.materialName}>
-                        <span className="font-semibold">{l.name}</span>
-                        {l.model && <span className="block text-sm text-muted">{l.model}</span>}
-                      </td>
-                      <td className="num" data-label={REQUISITIONS_TEXT.requestedQuantity}>
-                        {isConflict ? (
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            defaultValue={l.qty}
-                            aria-label={REQUISITIONS_TEXT.adjustQuantity(l.name)}
-                            data-testid={`review-qty-${l.materialId}`}
-                            className="min-h-10 w-20 rounded-md border border-danger-600 bg-surface px-2 text-center"
-                            onChange={(e) => {
-                              const n = parseQty(e.target.value);
-                              if (n !== null) {
-                                const r = draft.setQty(l.materialId, n, Math.max(latest, 0));
-                                if (r.ok) setConflicts((c) => ({ ...c }));
-                              }
-                            }}
-                          />
-                        ) : (
-                          l.qty
-                        )}
-                      </td>
-                      <td data-label={COMMON_TEXT.unit}>{l.unit}</td>
-                      <td data-label={COMMON_TEXT.status} className={cn(latest === undefined && "max-md:hidden")}>
-                        {latest !== undefined ? (
-                          <div className="flex flex-col items-end gap-1 sm:items-start">
-                            <span className={cn("text-sm font-semibold", isConflict ? "text-danger-700" : "text-success-700")} data-testid="conflict-note">
-                              {isConflict ? REQUISITIONS_TEXT.latestAvailable(latest, l.unit) : REQUISITIONS_TEXT.quantityAdjusted}
-                            </span>
-                            <Button variant="ghost" size="sm" onClick={() => draft.remove(l.materialId)} data-testid={`review-remove-${l.materialId}`}>
-                              {REQUISITIONS_TEXT.removeLine}
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="text-sm text-muted">{COMMON_TEXT.unavailable}</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TableViewport>
-        </CardSection>
+          <div className="contents md:flex md:min-h-0 md:min-w-0 md:flex-col md:gap-3" data-testid="review-sidebar">
+            <div className="grid min-w-0 gap-3 md:min-h-0 md:overflow-y-auto md:p-0.5">
+              <CardSection title={COMMON_TEXT.requisitionType} className="min-w-0 p-3 sm:p-4">
+                <fieldset ref={headerFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0" data-testid="requisition-type-fields">
+                  <RequisitionTypeFields asCards header={header} errors={submitAttempted ? headerErrors : {}} onChange={draft.setHeader} />
+                </fieldset>
+              </CardSection>
 
-        <div className="flex shrink-0 justify-end">
-          <Button
-            variant="accent"
-            className="w-full md:w-auto"
-            onClick={() => submit.mutate()}
-            loading={submit.isPending}
-            disabled={hasLocalErrors || blockedByConflict}
-            data-testid="review-submit"
-          >
-            {REQUISITIONS_TEXT.confirmSubmit}
-          </Button>
+              <CardSection title={REQUISITIONS_TEXT.reviewSummary} className="min-w-0 p-3">
+                <DetailList
+                  className="gap-2 sm:grid-cols-1 [&>div]:grid [&>div]:grid-cols-[auto_minmax(0,1fr)] [&>div]:gap-3 [&_dd]:text-end [&_dd]:text-sm [&_dd]:wrap-break-word"
+                  items={[
+                    {
+                      label: REQUISITIONS_TEXT.requesterName,
+                      value: user?.name?.trim() || <MissingReviewValue message={REQUISITIONS_TEXT.missingRequester} />,
+                      testId: "review-requester",
+                    },
+                    {
+                      label: COMMON_TEXT.requisitionType,
+                      value: header.type ? requisitionTypeLabel(header.type) : <MissingReviewValue message={REQUISITIONS_TEXT.typeRequired} />,
+                      testId: "review-type",
+                    },
+                    ...(header.type === "ROOM_ACTIVITY"
+                      ? [{
+                          label: REQUISITIONS_TEXT.roomToUse,
+                          value: location || <MissingReviewValue message={header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.locationRequired : REQUISITIONS_TEXT.roomRequired} />,
+                          testId: "review-location",
+                        }]
+                      : []),
+                    { label: REQUISITIONS_TEXT.itemCount, value: lines.length, testId: "review-item-count" },
+                    { label: REQUISITIONS_TEXT.totalQuantity, value: REQUISITIONS_TEXT.totalUnits(cartTotalQty(lines)), testId: "review-total-quantity" },
+                  ]}
+                />
+              </CardSection>
+            </div>
+
+            <div className="shrink-0 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-(--app-page-gutter) max-md:border-t max-md:border-line max-md:bg-canvas max-md:px-(--app-page-gutter) max-md:py-2 md:mt-auto">
+              <Button
+                variant="accent"
+                className="w-full"
+                onClick={confirmSubmit}
+                loading={submit.isPending}
+                disabled={!header.type || Boolean(itemsError) || hasShortage}
+                data-testid="review-submit"
+              >
+                {REQUISITIONS_TEXT.confirmSubmit}
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -36,21 +36,38 @@ describe("PurchaseRequestDialog (S-05)", () => {
     expect(await screen.findByTestId("selected-material-name")).toHaveTextContent("กระดาษ A4 80 แกรม");
     expect(screen.getByTestId("selected-material")).toHaveTextContent("PP-001 · หน่วยนับ รีม");
     expect(screen.getByTestId("selected-material-available")).toHaveTextContent("ยอดที่เบิกได้ตอนนี้ 0 รีม");
-    expect(screen.getByTestId("mode-existing")).toBeChecked();
+    expect(screen.getByTestId("mode-existing")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText(/จำนวน \(รีม\)/)).toBeInTheDocument();
   });
 
-  it("autocomplete searches /materials?q and selects one", async () => {
+  it("starts with neither mode selected and keeps a blank search below selected materials", async () => {
     const { calls } = mockFetch({ "GET /materials": { body: catalogue } });
     renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
+    expect(screen.getByTestId("mode-existing")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("mode-new")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByTestId("material-autocomplete")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pr-quantity")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("mode-existing"));
     await userEvent.type(screen.getByTestId("material-autocomplete"), "กระดาษ");
     await waitFor(() => expect(calls.some((c) => new URLSearchParams(c.search).get("q") === "กระดาษ")).toBe(true));
     // re-query after the debounced request re-rendered the list
     await waitFor(() => expect(screen.getAllByTestId("autocomplete-option")).toHaveLength(2));
     await userEvent.click(screen.getAllByTestId("autocomplete-option")[1]);
     expect(screen.getByTestId("selected-material-name")).toHaveTextContent("กระดาษ A4 80 แกรม");
-    await userEvent.click(screen.getByTestId("clear-material"));
-    expect(screen.getByTestId("material-autocomplete")).toBeInTheDocument();
+    expect(screen.getByTestId("material-autocomplete")).toHaveValue("");
+    await userEvent.type(screen.getByTestId("material-autocomplete"), "ปากกา");
+    await userEvent.click((await screen.findAllByTestId("autocomplete-option"))[0]);
+    const [first, second] = screen.getAllByTestId("selected-material");
+    const stepper = within(first).getByTestId("pr-quantity").parentElement!;
+    await userEvent.click(within(stepper).getByRole("button", { name: /^เพิ่มจำนวน/ }));
+    expect(within(first).getByTestId("pr-quantity")).toHaveValue("2");
+    await userEvent.click(within(stepper).getByRole("button", { name: /^ลดจำนวน/ }));
+    expect(within(first).getByTestId("pr-quantity")).toHaveValue("1");
+    await userEvent.click(within(second).getByTestId("clear-material"));
+    expect(screen.getAllByTestId("selected-material")).toHaveLength(1);
+    await userEvent.click(within(stepper).getByRole("button", { name: /^ลดจำนวน/ }));
+    expect(screen.queryByTestId("selected-material")).not.toBeInTheDocument();
+    expect(screen.getByTestId("material-autocomplete")).toHaveValue("");
   });
 
   it("existing material: validates, shows a confirm modal summary, then POSTs {materialId,...}", async () => {
@@ -159,9 +176,8 @@ describe("PurchaseRequestDialog (S-05)", () => {
   it("sends multiple materials together using one reason and needed date", async () => {
     const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
     renderWithProviders(<PurchaseRequestDialog initialMaterial={paper} onClose={() => {}} />, { user: requester });
-    // the first line already names a material, so an empty second line is waiting
-    await userEvent.click(await screen.findByTestId("mode-new-1"));
-    await userEvent.type(screen.getByTestId("pr-material-name-1"), "กล่องเก็บเอกสาร");
+    await userEvent.click(screen.getByTestId("mode-new"));
+    await userEvent.type(screen.getByTestId("pr-material-name"), "กล่องเก็บเอกสาร");
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
     const date = addDays(7);
     await pickDate("pr-needed-date", date);
@@ -179,34 +195,36 @@ describe("PurchaseRequestDialog (S-05)", () => {
     }));
   });
 
-  it("adds the next material line by itself once the last line names a material; empty lines are not sent", async () => {
+  it("keeps a blank new-material editor after adding cards and submits only the added materials", async () => {
     const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
     renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
-    expect(screen.queryByRole("button", { name: /เพิ่มวัสดุ/ })).toBeNull();
-    expect(screen.getByRole("heading", { name: "วัสดุรายการที่ 1" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "วัสดุรายการที่ 2" })).toBeNull();
+    expect(screen.queryByTestId("pr-add-new-material")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /วัสดุรายการที่/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("pr-usage").querySelector(":scope > legend")).toHaveTextContent(/^ประเภทการเบิก \*$/);
 
     await userEvent.click(screen.getByTestId("mode-new"));
-    await userEvent.type(screen.getByTestId("pr-material-name"), "กล่อง");
-    expect(await screen.findByRole("heading", { name: "วัสดุรายการที่ 2" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "วัสดุรายการที่ 3" })).toBeNull();
-    // the waiting empty line has no remove button; clearing the name removes the extra empty line again
-    expect(screen.getAllByRole("button", { name: "ลบวัสดุออกจากคำขอจัดซื้อเพิ่ม" })).toHaveLength(1);
-    await userEvent.clear(screen.getByTestId("pr-material-name"));
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "วัสดุรายการที่ 2" })).toBeNull());
     await userEvent.type(screen.getByTestId("pr-material-name"), "กล่องเก็บเอกสาร");
-    await screen.findByRole("heading", { name: "วัสดุรายการที่ 2" });
+    await userEvent.click(screen.getByTestId("pr-add-new-material"));
+    expect(screen.getByTestId("new-purchase-material")).toHaveTextContent("กล่องเก็บเอกสาร");
+    expect(screen.getByTestId("pr-material-name")).toHaveValue("");
+    await userEvent.type(screen.getByTestId("pr-material-name"), "ถาดเอกสาร");
+    await userEvent.type(screen.getByTestId("pr-unit"), "ใบ");
+    await userEvent.click(screen.getByTestId("pr-add-new-material"));
+    expect(screen.getAllByTestId("new-purchase-material")).toHaveLength(2);
+    expect(screen.getByTestId("pr-material-name")).toHaveValue("");
+    expect(screen.getByTestId("pr-unit")).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "เพิ่มจำนวน ถาดเอกสาร" }));
 
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");
     const date = addDays(7);
     await pickDate("pr-needed-date", date);
     await fillUsage();
     await userEvent.click(screen.getByTestId("pr-submit"));
-    expect(screen.getByTestId("pr-summary").querySelectorAll("li")).toHaveLength(1);
+    expect(screen.getByTestId("pr-summary").querySelectorAll("li")).toHaveLength(2);
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
       materialName: "กล่องเก็บเอกสาร", spec: null, unit: null, quantity: 1,
+      additionalItems: [{ materialName: "ถาดเอกสาร", spec: null, unit: "ใบ", quantity: 2 }],
       reason: "ใช้จัดเอกสาร",
       neededDate: date,
       ...OFFICIAL_USAGE,
@@ -226,7 +244,8 @@ describe("PurchaseRequestDialog (S-05)", () => {
     expect(await screen.findByTestId("pr-summary")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("confirm-modal-cancel"));
     expect(await screen.findByTestId("purchase-form")).toBeInTheDocument();
-    expect(screen.getByTestId("pr-material-name")).toHaveValue("กล่องเก็บเอกสาร");
+    expect(screen.getByTestId("new-purchase-material")).toHaveTextContent("กล่องเก็บเอกสาร");
+    expect(screen.getByTestId("pr-material-name")).toHaveValue("");
     expect(onClose).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId("pr-submit"));

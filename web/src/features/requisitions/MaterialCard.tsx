@@ -129,45 +129,51 @@ export function MaterialCard({ material, inCartQty, onAdd, onSetQty, onRemove, o
           </Button>
         ) : (
           <div className="mt-auto">
-            <div className="flex items-center justify-end gap-1 sm:gap-1.5">
-              {inCart && (
-                <>
-                  <Button variant="outline" size="icon" className="size-8 rounded-full sm:size-9" onClick={decrement} aria-label={MATERIALS_TEXT.decreaseQuantity(material.name)} data-testid="decrease-cart-qty">
-                    <Minus aria-hidden />
-                  </Button>
-                  <label className="sr-only" htmlFor={`qty-${material.id}`}>
-                    {MATERIALS_TEXT.requestedQuantityLabel(material.name)}
-                  </label>
-                  <input
-                    id={`qty-${material.id}`}
-                    data-testid="qty-input"
-                    type="text"
-                    inputMode="numeric"
-                    value={typedQty ?? inCartQty}
-                    onChange={(event) => changeQty(event.target.value)}
-                    onBlur={() => {
-                      if (typedQty !== null) {
-                        setTypedQty(null);
-                        setError(null);
-                      }
-                    }}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? `qty-err-${material.id}` : undefined}
-                    className={cn("min-h-8 w-11 min-w-0 rounded-md border bg-surface px-1 text-center tabular-nums sm:min-h-9", error ? "border-danger-600" : "border-line")}
-                  />
-                </>
-              )}
-              <Button
-                ref={addButton}
-                variant="accent"
-                size="icon"
-                className="size-8 rounded-full sm:size-9"
-                onClick={increment}
-                aria-label={inCart ? MATERIALS_TEXT.increaseQuantity(material.name) : MATERIALS_TEXT.addToCart(material.name)}
-                data-testid="add-to-cart"
-              >
-                <Plus aria-hidden />
-              </Button>
+            <div className="flex justify-end">
+              <div className={cn(
+                "inline-flex items-center",
+                inCart && "gap-0.5 rounded-full border bg-surface p-0.5",
+                inCart && (error ? "border-danger-600" : "border-line"),
+              )}>
+                {inCart && (
+                  <>
+                    <Button variant="ghost" size="icon" className="size-8 rounded-full text-primary" onClick={decrement} aria-label={MATERIALS_TEXT.decreaseQuantity(material.name)} data-testid="decrease-cart-qty">
+                      <Minus aria-hidden />
+                    </Button>
+                    <label className="sr-only" htmlFor={`qty-${material.id}`}>
+                      {MATERIALS_TEXT.requestedQuantityLabel(material.name)}
+                    </label>
+                    <input
+                      id={`qty-${material.id}`}
+                      data-testid="qty-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={typedQty ?? inCartQty}
+                      onChange={(event) => changeQty(event.target.value)}
+                      onBlur={() => {
+                        if (typedQty !== null) {
+                          setTypedQty(null);
+                          setError(null);
+                        }
+                      }}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? `qty-err-${material.id}` : undefined}
+                      className="h-8 w-10 min-w-0 rounded-full bg-transparent px-1 text-center tabular-nums"
+                    />
+                  </>
+                )}
+                <Button
+                  ref={addButton}
+                  variant={inCart ? "ghost" : "accent"}
+                  size="icon"
+                  className={cn("size-8 rounded-full", inCart ? "text-primary" : "sm:size-9")}
+                  onClick={increment}
+                  aria-label={inCart ? MATERIALS_TEXT.increaseQuantity(material.name) : MATERIALS_TEXT.addToCart(material.name)}
+                  data-testid="add-to-cart"
+                >
+                  <Plus aria-hidden />
+                </Button>
+              </div>
             </div>
             {error && (
               <p id={`qty-err-${material.id}`} role="alert" className="mt-1 text-xs font-medium text-danger-600" data-testid="qty-error">

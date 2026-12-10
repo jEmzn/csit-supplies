@@ -48,7 +48,7 @@ export async function addToCart(page: Page, code: string, search: string, qty: n
 }
 
 export async function chooseRoom(page: Page, roomLabel = 'SC2-201', otherLocation?: string) {
-  await page.getByRole('radio', { name: 'เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม' }).check();
+  await page.getByTestId('review-type-card-ROOM_ACTIVITY').click({ position: { x: 6, y: 6 } });
   await page.getByTestId('room-select').click();
   await page.getByRole('option', { name: roomLabel }).click();
   if (otherLocation) await page.getByTestId('other-location').fill(otherLocation);
@@ -77,10 +77,17 @@ export async function confirmModal(page: Page) {
   await expect(page.getByTestId('confirm-modal')).toBeHidden();
 }
 
-/** Submit the draft from S-02 → S-03 → detail page; returns the requisition number. */
-export async function reviewAndSubmit(page: Page) {
+export async function openReview(page: Page) {
+  const cartToggle = page.getByTestId('cart-toggle');
+  if (await cartToggle.isVisible() && (await cartToggle.getAttribute('aria-expanded')) === 'false') {
+    await cartToggle.click();
+  }
   await page.getByTestId('go-review').click();
   await expect(page).toHaveURL(/\/requisitions\/new\/review/);
+}
+
+/** Submit the reviewed draft and return the requisition number from its detail page. */
+export async function submitReview(page: Page) {
   await page.getByTestId('review-submit').click();
   await expect(page).toHaveURL(/\/requisitions\/\d+$/);
   const number = (await page.getByTestId('req-number').textContent())!.match(/REQ-\d{6}-\d{4}/)![0];

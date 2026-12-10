@@ -2,8 +2,7 @@
 
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import Link from "next/link";
-import { ArrowLeft, ClipboardCheck, PackageCheck } from "lucide-react";
+import { ClipboardCheck, PackageCheck } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +11,7 @@ import { ApiError, errorMessage } from "@/api/client";
 import type { Material, Requisition } from "@/api/types";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
-import { CardSection } from "@/components/patterns/PageSections";
+import { CardSection, PageBackLink } from "@/components/patterns/PageSections";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
@@ -84,7 +83,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
+      <header className="flex shrink-0 flex-wrap items-center gap-2">
         <BackToRequisitionList />
         <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">
           <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
@@ -118,7 +117,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         }}
       />
 
-      <CardSection className="flex min-w-0 grow flex-col gap-0 overflow-hidden p-2 max-md:shrink-0 md:min-h-32 md:p-0">
+      <CardSection className="flex min-w-0 grow flex-col gap-0 overflow-hidden p-2 max-md:shrink-0 sm:p-3 md:min-h-32">
         <TableViewport label={REQUISITIONS_TEXT.issueListLabel} className="min-h-0 max-md:overflow-visible">
           <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2" data-testid="items-table">
             <thead>
@@ -214,11 +213,5 @@ export function OfficerRequisitionDetailScreen() {
 }
 
 function BackToRequisitionList() {
-  return (
-    <Button asChild variant="outline" size="icon">
-      <Link href="/officer/requisitions" aria-label={REQUISITIONS_TEXT.backToOfficerList} title={REQUISITIONS_TEXT.backToOfficerList}>
-        <ArrowLeft aria-hidden="true" />
-      </Link>
-    </Button>
-  );
+  return <PageBackLink href="/officer/requisitions" label={REQUISITIONS_TEXT.backToOfficerList} />;
 }

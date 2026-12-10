@@ -1,6 +1,7 @@
 export const MATERIALS_TEXT = {
   requestedQuantityLabel: (materialName: string) => `จำนวนที่ขอเบิก ${materialName}`,
   outOfStock: "หมด",
+  outOfStockGroup: "วัสดุหมด",
   decreaseQuantity: (materialName: string) => `ลดจำนวน ${materialName}`,
   increaseQuantity: (materialName: string) => `เพิ่มจำนวน ${materialName}`,
   addToCart: (materialName: string) => `เพิ่ม ${materialName} ลงในตะกร้า`,

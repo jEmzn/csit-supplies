@@ -1,20 +1,23 @@
-import { expect, test } from '@playwright/test';
-import { chooseRoom, confirmModal, findMaterial, futureDate, login, loginInNewContext, openNotification, pickCalendarDate, USERS } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { confirmModal, findMaterial, futureDate, login, loginInNewContext, openNotification, pickCalendarDate, USERS } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
+
+async function choosePurchaseRoom(page: Page) {
+  await page.getByTestId('pr-usage').getByRole('radio', { name: 'เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม' }).check();
+  await page.getByTestId('pr-room-select').click();
+  await page.getByRole('option', { name: 'SC2-201' }).click();
+}
 
 test.describe('F2 purchase request → officer receives stock → DONE creates a requisition automatically', () => {
   test('F2: requester reports PP-001 out of stock from the card button', async ({ page }) => {
     await login(page, USERS.requester1);
-    await chooseRoom(page);
     const pp001 = await findMaterial(page, 'PP-001', 'กระดาษ A4');
     await pp001.getByTestId('purchase-request-material').click();
     await expect(page).toHaveURL(/\/requisitions\/new$/);
     await expect(page.getByTestId('purchase-request-dialog')).toBeVisible();
     await expect(page.getByTestId('selected-material')).toContainText('กระดาษ A4');
-    // "where will it be used" starts with the room already chosen on the requisition page
-    await expect(page.getByTestId('pr-usage').getByRole('radio', { name: 'เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม' })).toBeChecked();
-    await expect(page.getByTestId('pr-room-select')).toContainText('SC2-201');
+    await choosePurchaseRoom(page);
     await page.getByTestId('pr-quantity').fill('20');
     await pickCalendarDate(page, 'pr-needed-date', futureDate());
     await page.getByTestId('pr-reason').fill('กระดาษหมด ใช้พิมพ์เอกสารประกอบการสอน');
@@ -33,13 +36,24 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
 
   test('F2 (BR-15): cannot request a material whose available stock already covers the quantity', async ({ page }) => {
     await login(page, USERS.requester2);
-    await chooseRoom(page);
     await page.getByTestId('open-purchase-request').click();
+    await expect(page.getByTestId('mode-existing')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('mode-new')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('pr-quantity')).toHaveCount(0);
+    await choosePurchaseRoom(page);
+    await page.getByTestId('mode-existing').click();
     await page.getByTestId('material-autocomplete').fill('PP-002');
     const option = page.getByTestId('autocomplete-option').filter({ hasText: 'กระดาษ A3' });
     await expect(option).toContainText('ยอดที่เบิกได้ตอนนี้ 5 รีม');
     await option.click();
+    await expect(page.getByTestId('material-autocomplete')).toHaveValue('');
     await expect(page.getByTestId('selected-material-available')).toHaveText('ยอดที่เบิกได้ตอนนี้ 5 รีม');
+    const selectedMaterial = page.getByTestId('selected-material');
+    const removeMaterial = selectedMaterial.getByTestId('clear-material');
+    await page.getByTestId('mode-existing').hover();
+    await expect(removeMaterial).toHaveCSS('opacity', '0');
+    await selectedMaterial.hover();
+    await expect(removeMaterial).toHaveCSS('opacity', '1');
     await expect(page.getByTestId('purchase-form')).toContainText('ต้องขอจัดซื้อมากกว่า 5 รีม');
     await page.getByTestId('pr-quantity').fill('3');
     await pickCalendarDate(page, 'pr-needed-date', futureDate());
@@ -56,12 +70,15 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
 
   test('F2: requester can also request a material that is not in the system', async ({ page }) => {
     await login(page, USERS.requester2);
-    await chooseRoom(page);
     await page.getByTestId('open-purchase-request').click();
+    await choosePurchaseRoom(page);
     await page.getByTestId('mode-new').click();
     await page.getByTestId('pr-material-name').fill('ปากกาเลเซอร์พอยเตอร์');
     await page.getByTestId('pr-unit').fill('อัน');
-    await page.getByTestId('pr-quantity').fill('2');
+    await page.getByTestId('pr-add-new-material').click();
+    await expect(page.getByTestId('pr-material-name')).toHaveValue('');
+    await page.getByRole('button', { name: 'เพิ่มจำนวน ปากกาเลเซอร์พอยเตอร์' }).click();
+    await expect(page.getByTestId('pr-quantity')).toHaveValue('2');
     await pickCalendarDate(page, 'pr-needed-date', futureDate(30));
     await page.getByTestId('pr-reason').fill('ใช้นำเสนองานในห้องเรียน');
     await page.getByTestId('pr-submit').click();

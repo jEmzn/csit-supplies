@@ -12,7 +12,12 @@ import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { AccountMenu } from "./AccountMenu";
 import { Wordmark } from "./Wordmark";
 
-export function AppHeader({ user, logout, counts }: { user: User; logout: () => void; counts: OfficerMenuCounts }) {
+export function AppHeader({ user, logout, counts, hasMobileNavigation }: {
+  user: User;
+  logout: () => void;
+  counts: OfficerMenuCounts;
+  hasMobileNavigation: boolean;
+}) {
   const pathname = usePathname();
   // menu is open only for the path it was opened on, so navigating closes it
   const [openedOn, setOpenedOn] = useState<string | null>(null);
@@ -50,13 +55,11 @@ export function AppHeader({ user, logout, counts }: { user: User; logout: () => 
 
   return (
     <div className="fixed inset-x-0 top-0 z-40">
-      <header className="h-(--app-header-height) border-b-4 border-accent-500 bg-primary-800 text-white">
-        <div
-          className={cn(
-            "flex h-full items-center justify-between gap-3 px-3 sm:px-4",
-            isOfficer && "md:px-6",
-          )}
-        >
+      <header className={cn(
+        "h-(--app-header-height) border-b-4 border-accent-500 bg-primary-800 text-white",
+        hasMobileNavigation && "max-md:border-b-0",
+      )}>
+        <div className="flex h-full items-center justify-between gap-3 px-(--app-page-gutter)">
           <Link href={homePathFor(user.role)} className="min-w-0 rounded-md" aria-label={LAYOUT_TEXT.home} onClick={() => setOpenedOn(null)}>
             <Wordmark
               logoOnlyOnMobile
@@ -77,7 +80,7 @@ export function AppHeader({ user, logout, counts }: { user: User; logout: () => 
             <div
               id="mobile-menu"
               className={cn(
-                "absolute inset-x-0 top-(--app-header-height) max-h-[calc(100dvh-var(--app-header-height))] overflow-y-auto overscroll-contain border-b border-line bg-surface px-3 py-2 md:static md:block md:max-h-none md:overflow-visible md:border-0 md:bg-transparent md:p-0",
+                "absolute inset-x-0 top-(--app-header-height) max-h-[calc(100dvh-var(--app-header-height))] overflow-y-auto overscroll-contain border-b border-line bg-surface px-(--app-page-gutter) py-2 md:static md:block md:max-h-none md:overflow-visible md:border-0 md:bg-transparent md:p-0",
                 !menuOpen && "hidden",
               )}
             >

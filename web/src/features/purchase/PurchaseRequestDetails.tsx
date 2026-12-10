@@ -74,7 +74,7 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
           <HorizontalStatusTimeline label={PURCHASE_TEXT.timelineLabel} steps={timelineSteps} />
         </section>
       </CardSection>
-      <CardSection className="min-w-0 shrink-0 grow overflow-hidden p-2 md:p-0">
+      <CardSection className="min-w-0 shrink-0 grow overflow-hidden p-2 sm:p-3">
         <TableViewport label={COMMON_TEXT.materialList} className="min-h-0 overscroll-auto">
           <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2">
             <thead>

@@ -78,6 +78,9 @@ describe("MaterialCard (S-02)", () => {
     expect(qty).toHaveValue("3");
     expect(qty).toHaveAttribute("type", "text");
     expect(qty).toHaveAttribute("inputmode", "numeric");
+    expect(qty.parentElement).toHaveClass("rounded-full", "border");
+    expect(qty.parentElement).toContainElement(screen.getByTestId("decrease-cart-qty"));
+    expect(qty.parentElement).toContainElement(screen.getByTestId("add-to-cart"));
     expect(screen.queryByText(/ในตะกร้าแล้ว/)).not.toBeInTheDocument();
   });
 });

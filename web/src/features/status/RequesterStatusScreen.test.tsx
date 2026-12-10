@@ -50,7 +50,9 @@ it("combines text and status filters across history pages", async () => {
   });
   navState.pathname = "/requisitions/status";
   renderWithProviders(<AppShell><RequesterStatusScreen /></AppShell>, { user: requester });
-  expect(screen.getByRole("link", { name: "รายการ", current: "page" })).toBeInTheDocument();
+  for (const navigation of ["main-nav", "requester-header-nav"]) {
+    expect(within(screen.getByTestId(navigation)).getByRole("link", { name: "รายการ", current: "page" })).toBeInTheDocument();
+  }
 
   expect(await screen.findByText(pending.number)).toBeInTheDocument();
   await userEvent.type(screen.getByRole("searchbox", { name: "ค้นหารายการ" }), "sc2-301");

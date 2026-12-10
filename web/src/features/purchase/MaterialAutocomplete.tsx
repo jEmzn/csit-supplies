@@ -7,19 +7,16 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import type { Material } from "@/api/types";
 import { useDebouncedValue } from "@/lib/hooks";
-import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/lib/cn";
 
-interface Props {
-  selected: Material | null;
-  onSelect: (m: Material | null) => void;
+export function MaterialAutocomplete({ onSelect, required, error }: {
+  onSelect: (material: Material) => void;
+  required: boolean;
   error?: string;
-}
-
-/** Autocomplete over GET /materials?q (select exactly one material). */
-export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
+}) {
   const uid = useId();
   const listId = `${uid}-list`;
+  const errorId = `${uid}-error`;
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -28,7 +25,7 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
   const results = useQuery({
     queryKey: ["materials", "autocomplete", q],
     queryFn: () => api.materials({ q, pageSize: 8 }),
-    enabled: open && !selected,
+    enabled: open,
   });
   const items = results.data?.items ?? [];
 
@@ -39,34 +36,10 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
     setActive(-1);
   }
 
-  if (selected) {
-    return (
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-ink">{COMMON_TEXT.material}</span>
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary-300 bg-primary-50 px-3 py-2" data-testid="selected-material">
-          <span>
-            <span className="font-semibold" data-testid="selected-material-name">
-              {selected.name}
-            </span>
-            <span className="block text-sm text-muted">
-              {PURCHASE_TEXT.selectedMaterialSummary(selected.code, selected.unit)}
-            </span>
-            <span className="block text-sm font-semibold text-primary-800" data-testid="selected-material-available">
-              {PURCHASE_TEXT.availableNow(Math.max(0, selected.available), selected.unit)}
-            </span>
-          </span>
-          <Button variant="outline" size="sm" onClick={() => onSelect(null)} data-testid="clear-material">
-            {PURCHASE_TEXT.changeMaterial}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="relative flex flex-col gap-1">
       <label htmlFor={`${uid}-input`} className="text-sm font-semibold text-ink">
-        {COMMON_TEXT.searchMaterials}<span className="ml-0.5 text-danger-600" aria-hidden>{COMMON_TEXT.requiredMark}</span>
+        {COMMON_TEXT.searchMaterials}{required && <span className="ml-0.5 text-danger-600" aria-hidden>{COMMON_TEXT.requiredMark}</span>}
       </label>
       <input
         id={`${uid}-input`}
@@ -74,7 +47,9 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-required={required}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
         aria-activedescendant={active >= 0 ? `${uid}-opt-${active}` : undefined}
         autoComplete="off"
         placeholder={PURCHASE_TEXT.materialSearchExample}
@@ -127,10 +102,8 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
                 aria-selected={i === active}
                 data-testid="autocomplete-option"
                 data-material-id={m.id}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  choose(m);
-                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(m)}
                 className={cn("cursor-pointer px-3 py-2 hover:bg-primary-50", i === active && "bg-primary-50")}
               >
                 <span className="font-semibold">{m.name}</span>
@@ -144,7 +117,7 @@ export function MaterialAutocomplete({ selected, onSelect, error }: Props) {
         </ul>
       )}
       {error && (
-        <p role="alert" className="text-sm font-medium text-danger-600" data-testid="error-material">
+        <p id={errorId} role="alert" className="text-sm font-medium text-danger-600" data-testid="error-material">
           {error}
         </p>
       )}

@@ -1,6 +1,5 @@
 export const PURCHASE_TEXT = {
   selectedMaterialSummary: (code: string, unit: string) => `${code} · หน่วยนับ ${unit}`,
-  changeMaterial: "เปลี่ยนวัสดุ",
   availableNow: (available: number, unit: string) => `ยอดที่เบิกได้ตอนนี้ ${available} ${unit}`,
   quantityMustExceed: (available: number, unit: string) =>
     `ต้องขอจัดซื้อมากกว่า ${available} ${unit} ถ้าต้องการไม่เกินนี้ ให้เบิกจากรายการวัสดุได้เลย`,
@@ -28,6 +27,7 @@ export const PURCHASE_TEXT = {
   requester: "ผู้แจ้ง",
   requestedOn: "วันที่แจ้ง",
   materialType: "ประเภทวัสดุ",
+  chooseMaterialType: "กรุณาเลือกประเภทวัสดุ",
   inCatalogue: "มีในระบบ",
   outsideCatalogue: "ไม่มีในระบบ",
   details: "รายละเอียด",
@@ -63,7 +63,8 @@ export const PURCHASE_TEXT = {
   cancellationSuccess: (code: string) => `ยกเลิกคำขอจัดซื้อเพิ่ม ${code} เรียบร้อย`,
   requestCode: (id: number) => `PR-${String(id).padStart(4, "0")}`,
   removeMaterial: "ลบวัสดุออกจากคำขอจัดซื้อเพิ่ม",
-  materialLine: (index: number) => `วัสดุรายการที่ ${index}`,
+  addMaterial: "เพิ่มวัสดุ",
+  materialLimit: (count: number) => `คำขอจัดซื้อเพิ่มใส่วัสดุได้สูงสุด ${count} รายการ`,
   moreMaterials: (count: number) => `และอีก ${count} รายการ`,
   materialCount: (count: number) => `${count} รายการ`,
   timelineLabel: "สถานะคำขอจัดซื้อเพิ่ม",

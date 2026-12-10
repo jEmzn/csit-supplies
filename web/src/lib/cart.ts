@@ -85,14 +85,14 @@ export type UpdateResult =
   | { ok: true; cart: CartLine[] }
   | { ok: false; message: string; max: number };
 
-/** Set a line's quantity directly (cart editing). Validates integer >= 1 and <= line.available. */
+/** Set a positive quantity, allowing reductions when stock has fallen below the current quantity. */
 export function setLineQty(cart: CartLine[], materialId: number, qty: number | string, availableOverride?: number): UpdateResult {
   const line = cart.find((l) => l.materialId === materialId);
   if (!line) return { ok: true, cart };
   const n = parseQty(qty);
   if (n === null) return { ok: false, message: COMMON_TEXT.positiveIntegerRequired, max: availableOverride ?? line.available };
   const max = availableOverride ?? line.available;
-  if (n > max) return { ok: false, message: exceedsMessage(max, line.unit), max };
+  if (n > max && n >= line.qty) return { ok: false, message: exceedsMessage(max, line.unit), max };
   return { ok: true, cart: cart.map((l) => (l.materialId === materialId ? { ...l, qty: n, available: max } : l)) };
 }
 
@@ -138,9 +138,14 @@ export function validateRequisitionHeader(header: RequisitionDraftHeader): Heade
 
 export function validateRequisitionDraft(header: RequisitionDraftHeader, cart: CartLine[]): DraftErrors {
   const errors: DraftErrors = validateRequisitionHeader(header);
-  if (cart.length === 0) errors.items = REQUISITIONS_TEXT.itemsRequired;
-  else if (cart.some((l) => parseQty(l.qty) === null)) errors.items = COMMON_TEXT.positiveIntegerRequired;
+  const items = validateRequisitionItems(cart);
+  if (items) errors.items = items;
   return errors;
+}
+
+export function validateRequisitionItems(cart: CartLine[]): string | undefined {
+  if (cart.length === 0) return REQUISITIONS_TEXT.itemsRequired;
+  if (cart.some((line) => parseQty(line.qty) === null)) return COMMON_TEXT.positiveIntegerRequired;
 }
 
 export type RequisitionLocation = Pick<CreateRequisitionRequest, "type" | "roomId" | "otherLocation">;

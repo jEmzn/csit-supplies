@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/shadcn-utils";
+import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardHeader } from "@/components/ui/shadcn/card";
 
 export function CardSection({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
@@ -22,6 +25,17 @@ export function PageHeader({ title, actions }: { title: ReactNode; actions?: Rea
       <h1 className="sr-only" data-testid="page-title">{title}</h1>
       {actions && <div className="mb-4 flex flex-wrap gap-2 sm:mb-6">{actions}</div>}
     </>
+  );
+}
+
+export function PageBackLink({ href, label, testId, showLabel = false }: { href: string; label: string; testId?: string; showLabel?: boolean }) {
+  return (
+    <Button asChild variant="ghost" size={showLabel ? "sm" : "icon"} className={cn("text-primary", showLabel ? "min-h-8 px-2" : "size-8")}>
+      <Link href={href} aria-label={label} title={label} data-testid={testId}>
+        <ArrowLeft aria-hidden="true" />
+        {showLabel && label}
+      </Link>
+    </Button>
   );
 }
 
