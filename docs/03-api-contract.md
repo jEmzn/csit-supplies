@@ -68,6 +68,16 @@
 | GET | `/notifications?unread` | ทุก role | ทุก flow | แจ้งเตือน + `unreadCount` |
 | POST | `/notifications/{id}/read` | เจ้าของ | ทุก flow | อ่านแล้ว (204) |
 | GET | `/reports/monthly?year&month` | OFFICER | F3 | รายงานรายเดือน |
+| GET | `/deliveries?scope=queue\|mine\|history` | COURIER | UC-10 | คิวงานจัดส่ง / งานของฉัน / ประวัติ |
+| GET | `/deliveries/{id}` | COURIER | UC-10 | รายละเอียดงาน (งานในคิว หรือของตัวเอง) |
+| POST | `/deliveries/{id}/accept` | COURIER | UC-10 | รับงาน (`PREPARED → ASSIGNED`) |
+| POST | `/deliveries/{id}/release` | COURIER (ผู้รับงาน) | UC-10 | คืนงาน (`ASSIGNED → PREPARED`) |
+| POST | `/deliveries/{id}/start` | COURIER (ผู้รับงาน) | UC-10 | เริ่มจัดส่ง (`ASSIGNED → OUT_FOR_DELIVERY`) ได้เมื่อถึงวันที่ต้องการ |
+| POST | `/deliveries/{id}/deliver` | COURIER (ผู้รับงาน) | UC-10 | multipart: ยืนยันการจัดส่ง + รูปหลักฐาน (`OUT_FOR_DELIVERY → DELIVERED`) |
+| GET | `/requisitions/{id}/delivery-photos/{photoId}` | เจ้าของ / OFFICER / ผู้จัดส่งของงาน | UC-03, UC-10 | รูปหลักฐาน (ต้องมี token) |
+
+`POST /requisitions` รับ `fulfillmentMethod` (default `PICKUP`) + `delivery` และ `GET /requisitions?status=PREPARED` รวมสถานะจัดส่งด้วย — schema เต็มอยู่ใน `openapi.yaml`
+รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 ## 3. รายละเอียด Endpoint สำคัญ
 

@@ -1,5 +1,6 @@
 import { createRequisitionSchema, listRequisitionsSchema } from './requisition.schemas';
 import { zodIssuesToDetails } from '../common/validation/zod-validation.pipe';
+import { bangkokDateString } from '../common/time/bangkok';
 
 const details = (input: unknown) => {
   const r = createRequisitionSchema.safeParse(input);
@@ -57,5 +58,37 @@ describe('listRequisitionsSchema', () => {
     expect(listRequisitionsSchema.safeParse({ month: '2026-13' }).success).toBe(false);
     expect(listRequisitionsSchema.safeParse({ status: 'DONE' }).success).toBe(false);
     expect(listRequisitionsSchema.safeParse({ pageSize: '101' }).success).toBe(false);
+  });
+});
+
+describe('createRequisitionSchema delivery fields', () => {
+  const base = { type: 'OFFICIAL', items: [{ materialId: 1, requestedQty: 1 }] };
+  const shift = (days: number) => bangkokDateString(new Date(Date.now() + days * 86_400_000));
+  const delivery = {
+    date: shift(1),
+    slot: 'ANY',
+    handoverPreference: 'HAND_ONLY',
+  };
+
+  it('defaults to PICKUP', () => {
+    expect(createRequisitionSchema.parse(base).fulfillmentMethod).toBe('PICKUP');
+  });
+
+  it('DELIVERY needs delivery details', () => {
+    expect(details({ ...base, fulfillmentMethod: 'DELIVERY' }).map((d) => d.field)).toEqual([
+      'delivery',
+    ]);
+  });
+
+  it('accepts today and rejects past / malformed dates and missing choices', () => {
+    const fields = (d: object) =>
+      details({ ...base, fulfillmentMethod: 'DELIVERY', delivery: { ...delivery, ...d } }).map(
+        (x) => x.field,
+      );
+    expect(fields({ date: bangkokDateString(new Date()) })).toEqual([]);
+    expect(fields({ date: shift(-1) })).toEqual(['delivery.date']);
+    expect(fields({ date: '2026-02-30' })).toEqual(['delivery.date']);
+    expect(fields({ slot: 'NIGHT' })).toEqual(['delivery.slot']);
+    expect(fields({ handoverPreference: undefined })).toEqual(['delivery.handoverPreference']);
   });
 });

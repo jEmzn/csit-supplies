@@ -1,15 +1,19 @@
 import { COMMON_TEXT } from "@/constants/common";
+import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import type { Notification, Role } from "@/api/types";
 
 export const HOME_BY_ROLE: Record<Role, string> = {
   REQUESTER: "/requisitions/new",
   OFFICER: "/officer/requisitions",
+  COURIER: "/courier/deliveries",
 };
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
 export const REQUESTER_STATUS_PATH = "/requisitions/status";
 export const REQUISITION_SIGNATURES_PATH = "/officer/requisition-signatures";
+export const COURIER_DELIVERIES_PATH = "/courier/deliveries";
+export const COURIER_HISTORY_PATH = "/courier/deliveries/history";
 
 export function requesterStatusPath(tab: "requisitions" | "purchases" = "requisitions") {
   return tab === "purchases" ? `${REQUESTER_STATUS_PATH}?tab=purchases` : REQUESTER_STATUS_PATH;
@@ -44,12 +48,21 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
     { href: "/officer/stock", label: COMMON_TEXT.stock, testId: "nav-officer-stock" },
     { href: REQUISITION_SIGNATURES_PATH, label: REQUISITIONS_TEXT.signatureSettings, testId: "nav-officer-signatures" },
   ],
+  COURIER: [
+    { href: COURIER_DELIVERIES_PATH, label: DELIVERIES_TEXT.navQueue, testId: "nav-courier-deliveries", exclude: [COURIER_HISTORY_PATH] },
+    { href: COURIER_HISTORY_PATH, label: DELIVERIES_TEXT.navHistory, testId: "nav-courier-history" },
+  ],
 };
+
+const AREA_BY_ROLE: Partial<Record<Role, string>> = { OFFICER: "/officer", COURIER: "/courier" };
 
 /** Whether `pathname` is reachable by `role` (route guard). Public pages: /login. */
 export function isPathAllowed(role: Role, pathname: string): boolean {
-  const isOfficerArea = pathname === "/officer" || pathname.startsWith("/officer/");
-  return role === "OFFICER" ? isOfficerArea : !isOfficerArea;
+  const inArea = (area: string) => pathname === area || pathname.startsWith(`${area}/`);
+  const own = AREA_BY_ROLE[role];
+  if (own) return inArea(own);
+  // requester: everything outside the officer / courier areas
+  return !Object.values(AREA_BY_ROLE).some(inArea);
 }
 
 export function isMenuActive(item: MenuItem, pathname: string): boolean {
@@ -73,6 +86,11 @@ export function notificationHref(n: Pick<Notification, "type" | "refId">): strin
       return `/officer/purchase-requests/${n.refId}`;
     case "PURCHASE_REQUEST_DONE":
       return requesterStatusPath("purchases");
+    case "NEW_DELIVERY_JOB":
+      return `${COURIER_DELIVERIES_PATH}/${n.refId}`;
+    case "DELIVERY_STARTED":
+    case "DELIVERED":
+      return `/requisitions/${n.refId}`;
     default:
       return "/";
   }

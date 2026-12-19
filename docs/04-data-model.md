@@ -88,13 +88,24 @@ erDiagram
 | otherLocation | string? | ใช้เมื่อ `ROOM_ACTIVITY` + สถานที่อื่น |
 | officialTask | string? | ข้อมูลเดิม ระบบไม่ถามแล้ว (ค่าใหม่เป็น null) |
 | purpose | string? | |
-| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `CANCELLED` | default `PENDING` |
+| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `DELIVERED` \| `CANCELLED` | default `PENDING` |
 | requestedAt | datetime | default now |
 | acknowledgedAt | datetime? | **= วันที่จ่ายจริง** (ใช้ในรายงานรายเดือน) |
 | acknowledgedById | int? FK → User | |
 | preparedAt | datetime? | |
 | preparedById | int? FK → User | |
 | cancelledAt | datetime? | |
+| fulfillmentMethod | enum `PICKUP` \| `DELIVERY` | default `PICKUP` |
+| deliveryDate | string? `YYYY-MM-DD` | วันที่ต้องการรับของ |
+| deliverySlot | enum? `MORNING` \| `AFTERNOON` \| `ANY` | |
+| handoverPreference | enum? `HAND_ONLY` \| `LEAVE_ALLOWED` | ที่ผู้เบิกเลือก |
+| deliveryNote | string? | หมายเหตุถึงผู้จัดส่ง |
+| courierId | int? FK → User (COURIER) | ผู้รับงาน (ล้างเมื่อคืนงาน) |
+| assignedAt / outForDeliveryAt / deliveredAt | datetime? | |
+| handoverResult | enum? `HANDED` \| `LEFT_AT_SPOT` | ผลที่ผู้จัดส่งบันทึก |
+| dropSpot / deliveryResultNote | string? | จุดที่วาง / หมายเหตุผู้จัดส่ง |
+
+ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · สถานที่จัดส่ง = `roomId` / `otherLocation` ของใบเบิก (ไม่เก็บซ้ำ) · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1–3 รูป · รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 `location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `""` (OFFICIAL)
 
@@ -169,6 +180,8 @@ available = balance - reserved
 | 1 | อ.สมชาย ใจดี | requester1@demo.local | REQUESTER | อาจารย์ |
 | 2 | อ.สมหญิง รักเรียน | requester2@demo.local | REQUESTER | อาจารย์ |
 | 3 | คุณมานี มีของ | officer@demo.local | OFFICER | เจ้าหน้าที่พัสดุ |
+| 4 | คุณสมศักดิ์ ส่งไว | courier1@demo.local | COURIER | ผู้จัดส่งวัสดุ |
+| 5 | คุณวันดี ถึงที่ | courier2@demo.local | COURIER | ผู้จัดส่งวัสดุ |
 
 ### 4.2 หมวดหมู่ และห้อง
 - หมวดหมู่: 1 เครื่องเขียน · 2 กระดาษ · 3 อุปกรณ์คอมพิวเตอร์และไฟฟ้า · 4 วัสดุงานบ้านงานครัว

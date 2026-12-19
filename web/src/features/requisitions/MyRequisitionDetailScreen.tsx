@@ -7,7 +7,9 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
-import { requisitionStatusLabel } from "@/lib/labels";
+import { requisitionStatusText } from "@/lib/labels";
+import { deliveryInfoItems } from "@/features/deliveries/DeliveryParts";
+import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
 import { REQUESTER_STATUS_PATH } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
@@ -81,16 +83,18 @@ export function MyRequisitionDetailScreen() {
 
       <RequestDetailLayout
         infoTitle={REQUISITIONS_TEXT.requisitionInfo}
-        status={{ code: r.status, label: requisitionStatusLabel(r.status) }}
+        status={{ code: r.status, label: requisitionStatusText(r.status, r.fulfillmentMethod) }}
         info={[
           ...requisitionInfoItems(r, { compact: true }),
           { label: REQUISITIONS_TEXT.itemCount, value: r.items.length, testId: "req-item-count" },
           { label: REQUISITIONS_TEXT.requestedQty, value: REQUISITIONS_TEXT.totalUnits(requestedTotal), testId: "req-requested-total" },
           ...(issuedTotal === null ? [] : [{ label: REQUISITIONS_TEXT.issuedQty, value: REQUISITIONS_TEXT.totalUnits(issuedTotal), testId: "req-issued-total" }]),
+          ...(r.delivery ? deliveryInfoItems(r.delivery).map((item) => ({ ...item, className: "col-span-full" })) : []),
         ]}
         tracking={
           <>
             <RequisitionTimeline requisition={r} />
+            {r.delivery && r.delivery.photos.length > 0 && <div className="mt-3"><DeliveryPhotos photos={r.delivery.photos} /></div>}
             {notice && <Alert variant="destructive" className="mt-3" data-testid="cancel-notice">{notice}</Alert>}
           </>
         }

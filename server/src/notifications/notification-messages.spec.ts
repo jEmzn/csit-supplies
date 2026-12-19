@@ -1,4 +1,8 @@
-import { formatQtyLine, NotificationMessages as M } from './notification-messages';
+import {
+  formatQtyLine,
+  formatThaiDateOnly,
+  NotificationMessages as M,
+} from './notification-messages';
 
 describe('notification messages (03-api-contract)', () => {
   it('NEW_REQUISITION', () => {
@@ -29,11 +33,22 @@ describe('notification messages (03-api-contract)', () => {
     expect(M.newPurchaseRequest('อ.สมชาย ใจดี', line)).toBe(
       'คำขอจัดซื้อเพิ่มใหม่จาก อ.สมชาย ใจดี: กระดาษ A4 80 แกรม 20 รีม',
     );
-    expect(M.purchaseRequestDone(line)).toBe('คำขอจัดซื้อเพิ่ม กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว');
+    expect(M.purchaseRequestDone(line)).toBe(
+      'คำขอจัดซื้อเพิ่ม กระดาษ A4 80 แกรม 20 รีม ดำเนินการเสร็จสิ้นแล้ว',
+    );
   });
   it('omits a missing unit cleanly', () => {
     expect(formatQtyLine({ materialName: 'ปากกาเลเซอร์', quantity: 2, unit: null })).toBe(
       'ปากกาเลเซอร์ 2',
     );
+  });
+  it('delivery messages', () => {
+    expect(formatThaiDateOnly('2026-12-25')).toBe('25 ธ.ค. 2569');
+    expect(M.newDeliveryJob('REQ-202612-0002', 'SC2-201', '2026-12-25')).toBe(
+      'งานจัดส่งใหม่ REQ-202612-0002: ส่งที่ SC2-201 วันที่ 25 ธ.ค. 2569',
+    );
+    expect(M.requisitionPreparedForDelivery('REQ-202612-0002')).toContain('รอผู้จัดส่งวัสดุ');
+    expect(M.delivered('REQ-202612-0002', true)).toContain('วางไว้ ณ จุดที่ระบุ');
+    expect(M.delivered('REQ-202612-0002', false)).toBe('ใบเบิกวัสดุ REQ-202612-0002 จัดส่งถึงมือแล้ว');
   });
 });

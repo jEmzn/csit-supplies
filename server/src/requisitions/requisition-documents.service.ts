@@ -9,14 +9,17 @@ import { ErrorCode } from '../common/errors/error-codes';
 import { PrismaService } from '../prisma/prisma.service';
 import { requisitionInclude, toRequisitionDto, type RequisitionDto } from './requisition.mapper';
 import { renderRequisitionPdf, signatureDataUrl } from './requisition-pdf';
+import { PREPARED_OR_LATER } from './requisition-status';
 
 const APPROVER_ID = 1;
 
 function documentRevision(requisition: RequisitionDto, signatures: RequisitionDocumentSignatures) {
+  // delivery progress (status / courier / evidence) is not printed, so it must not change the revision
+  const { status: _status, delivery: _delivery, ...printed } = requisition;
   return createHash('sha256')
     .update(
       JSON.stringify([
-        requisition,
+        printed,
         signatures.approverName,
         signatureDataUrl(signatures.approverSignatureImage),
         signatures.officerName,
@@ -97,7 +100,8 @@ export class RequisitionDocumentsService {
       include: { ...requisitionInclude, documentSignatures: true },
     });
     if (!requisition) throw AppException.notFound();
-    if (requisition.status !== 'PREPARED' || !requisition.preparedAt) {
+    // PREPARED and every later delivery stage keep the prepared document available
+    if (!requisition.preparedAt || !PREPARED_OR_LATER.includes(requisition.status)) {
       throw AppException.invalidTransition('ส่งออก PDF ได้เมื่อจัดเตรียมใบเบิกเสร็จสิ้นแล้ว');
     }
 

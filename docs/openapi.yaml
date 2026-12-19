@@ -28,6 +28,7 @@ tags:
   - name: StockReceipts
   - name: Notifications
   - name: Reports
+  - name: Deliveries
 
 paths:
   /auth/login:
@@ -121,7 +122,7 @@ paths:
       tags: [Materials]
       summary: ค้นหา / กรอง / เรียงวัสดุ พร้อมยอดคงเหลือและยอดที่เบิกได้
       description: |
-        Role: REQUESTER, OFFICER
+        Role: REQUESTER, OFFICER, COURIER
         `sort=frequency` นับจากประวัติการจ่ายจริงของผู้ใช้ที่ login อยู่ (ดู 01-domain.md ข้อ 3.3)
       parameters:
         - name: q
@@ -336,6 +337,7 @@ paths:
           schema: { type: string }
         - name: status
           in: query
+          description: PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ด้วย (สถานะอื่นกรองตรงตัว)
           schema:
             $ref: '#/components/schemas/RequisitionStatus'
         - $ref: '#/components/parameters/Page'
@@ -376,7 +378,7 @@ paths:
     get:
       tags: [Requisitions]
       summary: รายละเอียดใบเบิก
-      description: 'Role: OFFICER (ทุกใบ), REQUESTER (เฉพาะใบของตัวเอง ใบของคนอื่นตอบ 404)'
+      description: 'Role: OFFICER (ทุกใบ), REQUESTER (เฉพาะใบของตัวเอง ใบของคนอื่นตอบ 404); COURIER ใช้ GET /deliveries/{id}'
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -492,7 +494,8 @@ paths:
       summary: กดจัดเตรียมเสร็จสิ้น (F4) ได้เฉพาะตอนสถานะ ACKNOWLEDGED
       description: |
         Role: OFFICER
-        status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก (มารับของได้)
+        status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก
+        (PICKUP: มารับของได้ / DELIVERY: รอจัดส่ง) และถ้าเป็น DELIVERY สร้าง `NEW_DELIVERY_JOB` ให้ COURIER ทุกคน (เข้าคิวงานจัดส่ง)
         ไม่กระทบยอดคงเหลือ
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -887,12 +890,189 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /requisitions/{id}/delivery-photos/{photoId}:
+    get:
+      tags: [Deliveries]
+      summary: รูปหลักฐานการจัดส่ง
+      description: |
+        Role: REQUESTER (เจ้าของใบเบิก), OFFICER, COURIER (ผู้จัดส่งของงานนั้น) — คนอื่นตอบ 404
+        ต้องส่ง Bearer token (FE โหลดเป็น blob)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: photoId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: ไฟล์รูป
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /deliveries:
+    get:
+      tags: [Deliveries]
+      summary: คิว / งานของฉัน / ประวัติงานจัดส่ง (UC-10)
+      description: |
+        Role: COURIER
+        - scope=queue: ใบเบิก DELIVERY สถานะ PREPARED (ยังไม่มีผู้รับงาน) เรียง deliveryDate → ช่วงเวลา (เช้า, บ่าย, ไม่ระบุ) → preparedAt
+        - scope=mine: งานที่ฉันรับไว้ (ASSIGNED, OUT_FOR_DELIVERY) เรียงแบบเดียวกัน
+        - scope=history: งานที่ฉันจัดส่งแล้ว (DELIVERED) เรียง deliveredAt ใหม่ → เก่า
+        due = OVERDUE (เลยวันที่ต้องการ) / TODAY / UPCOMING เทียบกับวันนี้ตามเวลาไทย (history เป็น null)
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [queue, mine, history], default: queue }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryJobPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /deliveries/{id}:
+    get:
+      tags: [Deliveries]
+      summary: รายละเอียดงานจัดส่ง
+      description: |
+        Role: COURIER — ดูได้เมื่อเป็นงานในคิว (PREPARED + DELIVERY) หรือเป็นงานที่ตัวเองรับไว้/ส่งแล้ว อื่น ๆ ตอบ 404
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /deliveries/{id}/accept:
+    post:
+      tags: [Deliveries]
+      summary: รับงานจัดส่ง
+      description: |
+        Role: COURIER. PREPARED → ASSIGNED, courier = ผู้กด, assignedAt = now
+        กดพร้อมกันหลายคน: สำเร็จคนเดียว คนอื่นได้ 409
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /deliveries/{id}/release:
+    post:
+      tags: [Deliveries]
+      summary: คืนงานจัดส่ง (ไปส่งตามกำหนดไม่ได้)
+      description: |
+        Role: COURIER (ผู้ที่รับงานเท่านั้น คนอื่นตอบ 404). ASSIGNED → PREPARED, ล้าง courier และ assignedAt (กลับเข้าคิว)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /deliveries/{id}/start:
+    post:
+      tags: [Deliveries]
+      summary: เริ่มจัดส่ง
+      description: |
+        Role: COURIER (ผู้ที่รับงานเท่านั้น). ASSIGNED → OUT_FOR_DELIVERY, outForDeliveryAt = now
+        ต้องถึงวันที่ต้องการรับของแล้ว (เวลาไทย) ไม่งั้น 409 → สร้าง Notification `DELIVERY_STARTED` ให้ผู้เบิก
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /deliveries/{id}/deliver:
+    post:
+      tags: [Deliveries]
+      summary: ยืนยันการจัดส่งพร้อมหลักฐาน
+      description: |
+        Role: COURIER (ผู้ที่รับงานเท่านั้น). OUT_FOR_DELIVERY → DELIVERED, deliveredAt = now
+        - HANDED: รูปไม่บังคับ (0–3)
+        - LEFT_AT_SPOT: ต้องมีรูป 1–3 รูปและ dropSpot; ผู้เบิกต้องเลือก handoverPreference = LEAVE_ALLOWED ไว้ (ไม่งั้น 409)
+        รูป JPEG/PNG/WebP ไม่เกินรูปละ 5 MB → สร้าง Notification `DELIVERED` ให้ผู้เบิก
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [handoverResult]
+              properties:
+                handoverResult:
+                  $ref: '#/components/schemas/HandoverResult'
+                dropSpot: { type: string, maxLength: 200 }
+                note: { type: string, maxLength: 500 }
+                photos:
+                  type: array
+                  maxItems: 3
+                  items: { type: string, format: binary }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
   /notifications:
     get:
       tags: [Notifications]
       summary: การแจ้งเตือนของผู้ใช้ที่ login อยู่
       description: |
-        Role: REQUESTER, OFFICER
+        Role: REQUESTER, OFFICER, COURIER
         FE เรียกทุก 30 วินาที (polling) เพื่ออัปเดตตัวเลขบนกระดิ่ง ส่งกลับล่าสุด 20 รายการ เรียงใหม่ → เก่า
       parameters:
         - name: unread
@@ -1039,13 +1219,31 @@ components:
     # ---------- Enums ----------
     Role:
       type: string
-      enum: [REQUESTER, OFFICER]
+      enum: [REQUESTER, OFFICER, COURIER]
     RequisitionType:
       type: string
       enum: [ROOM_ACTIVITY, OFFICIAL]
     RequisitionStatus:
       type: string
-      enum: [PENDING, ACKNOWLEDGED, PREPARED, CANCELLED]
+      enum: [PENDING, ACKNOWLEDGED, PREPARED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, CANCELLED]
+      description: ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ใช้เฉพาะ fulfillmentMethod = DELIVERY
+    FulfillmentMethod:
+      type: string
+      enum: [PICKUP, DELIVERY]
+      description: PICKUP = มารับเอง (ค่าเริ่มต้น), DELIVERY = ให้จัดส่ง
+    DeliverySlot:
+      type: string
+      enum: [MORNING, AFTERNOON, ANY]
+    HandoverPreference:
+      type: string
+      enum: [HAND_ONLY, LEAVE_ALLOWED]
+      description: HAND_ONLY = ส่งถึงมือ, LEAVE_ALLOWED = วางไว้ ณ จุดที่ระบุได้
+    HandoverResult:
+      type: string
+      enum: [HANDED, LEFT_AT_SPOT]
+    DeliveryDue:
+      type: string
+      enum: [OVERDUE, TODAY, UPCOMING]
     PurchaseRequestStatus:
       type: string
       enum: [PENDING, IN_PROGRESS, DONE, CANCELLED]
@@ -1059,6 +1257,9 @@ components:
         - NEW_PURCHASE_REQUEST
         - PURCHASE_REQUEST_DONE
         - REQUISITION_AUTO_CREATED
+        - NEW_DELIVERY_JOB
+        - DELIVERY_STARTED
+        - DELIVERED
     ErrorCode:
       type: string
       enum:
@@ -1296,6 +1497,15 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        fulfillmentMethod:
+          allOf:
+            - $ref: '#/components/schemas/FulfillmentMethod'
+          description: ไม่ส่ง = PICKUP
+        delivery:
+          allOf:
+            - $ref: '#/components/schemas/DeliveryRequest'
+          nullable: true
+          description: จำเป็นเมื่อ fulfillmentMethod = DELIVERY (PICKUP ไม่สนใจ field นี้) · DELIVERY ใช้ได้เฉพาะ ROOM_ACTIVITY
         items:
           type: array
           minItems: 1
@@ -1306,6 +1516,19 @@ components:
             properties:
               materialId: { type: integer }
               requestedQty: { type: integer, minimum: 1 }
+    DeliveryRequest:
+      type: object
+      required: [date, slot, handoverPreference]
+      description: |
+        สถานที่จัดส่ง = สถานที่ใช้งานของใบเบิก (roomId / otherLocation) จึงไม่ต้องส่งมา
+        ใช้ได้เฉพาะ type = ROOM_ACTIVITY (OFFICIAL ไม่มีสถานที่ใช้งาน → 400 field `fulfillmentMethod`)
+      properties:
+        date: { type: string, format: date, description: 'YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป' }
+        slot:
+          $ref: '#/components/schemas/DeliverySlot'
+        handoverPreference:
+          $ref: '#/components/schemas/HandoverPreference'
+        note: { type: string, nullable: true, maxLength: 500, description: หมายเหตุถึงผู้จัดส่ง }
     UpdateRequisitionLocationRequest:
       type: object
       properties:
@@ -1383,6 +1606,13 @@ components:
           type: integer
           nullable: true
           description: คำขอจัดซื้อที่ทำให้ระบบสร้างใบเบิกนี้ (null = ผู้เบิกสร้างเอง)
+        fulfillmentMethod:
+          $ref: '#/components/schemas/FulfillmentMethod'
+        delivery:
+          allOf:
+            - $ref: '#/components/schemas/DeliveryInfo'
+          nullable: true
+          description: null เมื่อ fulfillmentMethod = PICKUP
         items:
           type: array
           items:
@@ -1419,6 +1649,83 @@ components:
             unit: อัน
             requestedQty: 1
             issuedQty: 1
+    DeliveryPhotoRef:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: integer }
+        url: { type: string, description: 'path ใต้ API base เช่น /requisitions/9/delivery-photos/1 (ต้องส่ง token)' }
+    DeliveryInfo:
+      type: object
+      required: [location, date, slot, handoverPreference, photos]
+      properties:
+        location: { type: string, description: 'สถานที่จัดส่ง = `location` ของใบเบิก (ตามการแก้ไขของเจ้าหน้าที่ด้วย)' }
+        date: { type: string, format: date }
+        slot:
+          $ref: '#/components/schemas/DeliverySlot'
+        handoverPreference:
+          $ref: '#/components/schemas/HandoverPreference'
+        note: { type: string, nullable: true }
+        courier:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        assignedAt: { type: string, format: date-time, nullable: true }
+        outForDeliveryAt: { type: string, format: date-time, nullable: true }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+        handoverResult:
+          allOf:
+            - $ref: '#/components/schemas/HandoverResult'
+          nullable: true
+        dropSpot: { type: string, nullable: true }
+        resultNote: { type: string, nullable: true }
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryPhotoRef'
+    DeliveryJob:
+      type: object
+      required: [id, number, requester, status, itemCount, location, date, slot, handoverPreference]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        requester:
+          $ref: '#/components/schemas/UserRef'
+        status:
+          $ref: '#/components/schemas/RequisitionStatus'
+        itemCount: { type: integer }
+        location: { type: string }
+        date: { type: string, format: date }
+        slot:
+          $ref: '#/components/schemas/DeliverySlot'
+        handoverPreference:
+          $ref: '#/components/schemas/HandoverPreference'
+        note: { type: string, nullable: true }
+        courier:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        preparedAt: { type: string, format: date-time, nullable: true }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+        handoverResult:
+          allOf:
+            - $ref: '#/components/schemas/HandoverResult'
+          nullable: true
+        due:
+          allOf:
+            - $ref: '#/components/schemas/DeliveryDue'
+          nullable: true
+    DeliveryJobPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryJob'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
     RequisitionSummary:
       type: object
       required: [id, number, requester, type, location, status, requestedAt, itemCount]
@@ -1435,6 +1742,9 @@ components:
         requestedAt: { type: string, format: date-time }
         acknowledgedAt: { type: string, format: date-time, nullable: true }
         itemCount: { type: integer, description: จำนวนรายการวัสดุในใบเบิก }
+        fulfillmentMethod:
+          $ref: '#/components/schemas/FulfillmentMethod'
+        deliveryDate: { type: string, format: date, nullable: true }
     RequisitionSummaryPage:
       type: object
       required: [items, total, page, pageSize]

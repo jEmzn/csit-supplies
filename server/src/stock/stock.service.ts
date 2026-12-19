@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db, PrismaService } from '../prisma/prisma.service';
-import { computeStockFigures, StockFigures } from './stock.calc';
+import { computeStockFigures, ISSUED_STATUSES, StockFigures } from './stock.calc';
 
 /**
  * BE-05: the single place that computes `balance` / `available`.
@@ -41,7 +41,7 @@ export class StockService {
       db.requisitionItem.findMany({
         where: {
           ...whereMaterial,
-          requisition: { status: { in: ['PENDING', 'ACKNOWLEDGED', 'PREPARED'] } },
+          requisition: { status: { in: ['PENDING', ...ISSUED_STATUSES] } },
         },
         select: {
           materialId: true,

@@ -26,11 +26,17 @@ export interface ItemRow {
   status: RequisitionStatus;
 }
 
-/** Requisition statuses whose issuedQty has left the store. */
-export const ISSUED_STATUSES: RequisitionStatus[] = ['ACKNOWLEDGED', 'PREPARED'];
+/** Requisition statuses whose issuedQty has left the store (incl. every delivery stage). */
+export const ISSUED_STATUSES: RequisitionStatus[] = [
+  'ACKNOWLEDGED',
+  'PREPARED',
+  'ASSIGNED',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+];
 
 /**
- * balance   = opening + Σ receipts − Σ issuedQty (status ∈ {ACKNOWLEDGED, PREPARED})
+ * balance   = opening + Σ receipts − Σ issuedQty (status ∈ ISSUED_STATUSES)
  * reserved  = Σ requestedQty (status = PENDING)
  * available = balance − reserved
  */

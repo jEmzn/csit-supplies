@@ -53,7 +53,8 @@ export function mockFetch(routes: Record<string, Handler | { status?: number; bo
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
     const path = url.pathname.replace(/^\/api\/v1/, "");
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    // multipart bodies (FormData) are kept as-is so tests can inspect the fields / files
+    const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, path, search: url.search, headers: (init?.headers ?? {}) as Record<string, string>, body });
     const route = routes[`${method} ${path}`];
     if (!route) {

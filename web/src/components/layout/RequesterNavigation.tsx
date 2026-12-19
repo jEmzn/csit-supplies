@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, PackagePlus } from "lucide-react";
+import { ClipboardList, History, PackagePlus, Truck } from "lucide-react";
 import { LAYOUT_TEXT } from "@/constants/layout";
 import { cn } from "@/lib/cn";
-import { isMenuActive, MENU_BY_ROLE, REQUESTER_STATUS_PATH } from "@/lib/nav";
+import { COURIER_HISTORY_PATH, isMenuActive, MENU_BY_ROLE, REQUESTER_STATUS_PATH } from "@/lib/nav";
 
-export function RequesterNavigation({ placement = "sidebar" }: { placement?: "sidebar" | "header" }) {
+const ICONS = { [REQUESTER_STATUS_PATH]: ClipboardList, [COURIER_HISTORY_PATH]: History } as const;
+
+/** Two-tab navigation of the requester (and the courier, `role="COURIER"`). */
+export function RequesterNavigation({ placement = "sidebar", role = "REQUESTER" }: { placement?: "sidebar" | "header"; role?: "REQUESTER" | "COURIER" }) {
   const pathname = usePathname();
   const belowHeader = placement === "header";
 
@@ -22,9 +25,9 @@ export function RequesterNavigation({ placement = "sidebar" }: { placement?: "si
           : "hidden max-w-(--requester-sidebar-width) gap-1 rounded-lg border border-line bg-primary-50 p-1 shadow-card md:grid",
       )}
     >
-      {MENU_BY_ROLE.REQUESTER.map((item) => {
+      {MENU_BY_ROLE[role].map((item) => {
         const active = isMenuActive(item, pathname);
-        const Icon = item.href === REQUESTER_STATUS_PATH ? ClipboardList : PackagePlus;
+        const Icon = ICONS[item.href as keyof typeof ICONS] ?? (role === "COURIER" ? Truck : PackagePlus);
         return (
           <Link
             key={item.href}

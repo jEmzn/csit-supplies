@@ -1,4 +1,4 @@
-import type { RequisitionType } from '@prisma/client';
+import type { DeliverySlot, HandoverPreference, RequisitionType } from '@prisma/client';
 import { AppException, FieldError } from '../common/errors/app.exception';
 
 export interface LocationInput {
@@ -29,6 +29,58 @@ export function resolveLocation(input: LocationInput): ResolvedLocation {
     throw AppException.field('otherLocation', 'กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม');
   }
   return { roomId: null, otherLocation: null, officialTask: null };
+}
+
+export interface DeliveryInput {
+  date: string;
+  slot: DeliverySlot;
+  handoverPreference: HandoverPreference;
+  note: string | null;
+}
+
+/** Requisition columns written for the chosen fulfillment method. */
+export interface ResolvedDelivery {
+  fulfillmentMethod: 'PICKUP' | 'DELIVERY';
+  deliveryDate: string | null;
+  deliverySlot: DeliverySlot | null;
+  handoverPreference: HandoverPreference | null;
+  deliveryNote: string | null;
+}
+
+export const PICKUP_DELIVERY: ResolvedDelivery = {
+  fulfillmentMethod: 'PICKUP',
+  deliveryDate: null,
+  deliverySlot: null,
+  handoverPreference: null,
+  deliveryNote: null,
+};
+
+/**
+ * UC-03 delivery extension:
+ * - PICKUP: every delivery column is null (delivery details sent anyway are ignored)
+ * - DELIVERY: delivered to the usage place of the requisition, so only ROOM_ACTIVITY
+ *   (which always has a room or a typed place) can be delivered; OFFICIAL has no place -> 400
+ */
+export function resolveDelivery(
+  method: 'PICKUP' | 'DELIVERY',
+  input: DeliveryInput | null | undefined,
+  type: RequisitionType,
+): ResolvedDelivery {
+  if (method === 'PICKUP') return PICKUP_DELIVERY;
+  if (type !== 'ROOM_ACTIVITY') {
+    throw AppException.field(
+      'fulfillmentMethod',
+      'ใบเบิกเพื่อใช้ในงานราชการไม่มีสถานที่ใช้งาน จึงเลือกให้จัดส่งไม่ได้ กรุณาเลือกมารับเอง',
+    );
+  }
+  if (!input) throw AppException.field('delivery', 'กรุณาระบุข้อมูลการจัดส่ง');
+  return {
+    fulfillmentMethod: 'DELIVERY',
+    deliveryDate: input.date,
+    deliverySlot: input.slot,
+    handoverPreference: input.handoverPreference,
+    deliveryNote: input.note,
+  };
 }
 
 /** `location` display text: room name ?? otherLocation; empty for OFFICIAL (no location). */

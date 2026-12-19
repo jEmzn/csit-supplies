@@ -3,16 +3,32 @@ import { AppException } from '../common/errors/app.exception';
 import { assertTransition, canTransition, RequisitionAction } from './requisition-status';
 
 describe('requisition status transitions', () => {
-  const statuses: RequisitionStatus[] = ['PENDING', 'ACKNOWLEDGED', 'PREPARED', 'CANCELLED'];
+  const statuses: RequisitionStatus[] = [
+    'PENDING',
+    'ACKNOWLEDGED',
+    'PREPARED',
+    'ASSIGNED',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+    'CANCELLED',
+  ];
   const allowed: Record<RequisitionAction, RequisitionStatus> = {
     cancel: 'PENDING',
     acknowledge: 'PENDING',
     prepare: 'ACKNOWLEDGED',
+    assign: 'PREPARED',
+    release: 'ASSIGNED',
+    start: 'ASSIGNED',
+    deliver: 'OUT_FOR_DELIVERY',
   };
   const target: Record<RequisitionAction, RequisitionStatus> = {
     cancel: 'CANCELLED',
     acknowledge: 'ACKNOWLEDGED',
     prepare: 'PREPARED',
+    assign: 'ASSIGNED',
+    release: 'PREPARED',
+    start: 'OUT_FOR_DELIVERY',
+    deliver: 'DELIVERED',
   };
 
   for (const action of Object.keys(allowed) as RequisitionAction[]) {

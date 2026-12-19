@@ -20,6 +20,8 @@ export const ACCOUNTS = {
     name: 'อ.สมหญิง รักเรียน',
   },
   officer: { email: 'officer@demo.local', password: 'demo1234', id: 3, name: 'คุณมานี มีของ' },
+  courier1: { email: 'courier1@demo.local', password: 'demo1234', id: 4, name: 'คุณสมศักดิ์ ส่งไว' },
+  courier2: { email: 'courier2@demo.local', password: 'demo1234', id: 5, name: 'คุณวันดี ถึงที่' },
 } as const;
 export type AccountKey = keyof typeof ACCOUNTS;
 

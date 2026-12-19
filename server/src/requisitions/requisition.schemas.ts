@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bangkokDateString, isValidDateOnly } from '../common/time/bangkok';
 import {
   idInt,
   optionalText,
@@ -7,13 +8,43 @@ import {
   queryText,
 } from '../common/validation/common-schemas';
 
-const REQUISITION_STATUSES = ['PENDING', 'ACKNOWLEDGED', 'PREPARED', 'CANCELLED'] as const;
+const REQUISITION_STATUSES = [
+  'PENDING',
+  'ACKNOWLEDGED',
+  'PREPARED',
+  'ASSIGNED',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'CANCELLED',
+] as const;
 
 export const updateRequisitionLocationSchema = z.object({
   roomId: idInt().nullable().optional(),
   otherLocation: optionalText(200),
 });
 export type UpdateRequisitionLocationInput = z.output<typeof updateRequisitionLocationSchema>;
+
+/**
+ * Delivery details (UC-03 delivery extension). The place is the usage place of the
+ * requisition (not sent here); date must be today or later in Bangkok.
+ */
+export const deliveryRequestSchema = z
+  .object({
+    date: z
+      .string({ error: 'กรุณาระบุวันที่ต้องการรับของ' })
+      .refine(isValidDateOnly, { error: 'วันที่ต้องการรับของต้องอยู่ในรูปแบบ YYYY-MM-DD' }),
+    slot: z.enum(['MORNING', 'AFTERNOON', 'ANY'], { error: 'กรุณาเลือกช่วงเวลา' }),
+    handoverPreference: z.enum(['HAND_ONLY', 'LEAVE_ALLOWED'], {
+      error: 'กรุณาเลือกวิธีส่งมอบ',
+    }),
+    note: optionalText(500),
+  })
+  .superRefine((v, ctx) => {
+    if (isValidDateOnly(v.date) && v.date < bangkokDateString(new Date())) {
+      ctx.addIssue({ code: 'custom', path: ['date'], message: 'วันที่ต้องการรับของต้องไม่เป็นวันในอดีต' });
+    }
+  });
+export type DeliveryRequestInput = z.output<typeof deliveryRequestSchema>;
 
 /** Stage 1 of POST /requisitions validation (shape + BR-2 + BR-4). */
 export const createRequisitionSchema = z
@@ -23,6 +54,10 @@ export const createRequisitionSchema = z
     }),
     ...updateRequisitionLocationSchema.shape,
     purpose: optionalText(500),
+    fulfillmentMethod: z
+      .enum(['PICKUP', 'DELIVERY'], { error: 'กรุณาเลือกวิธีรับวัสดุ (PICKUP หรือ DELIVERY)' })
+      .default('PICKUP'),
+    delivery: deliveryRequestSchema.nullable().optional(),
     items: z
       .array(z.object({ materialId: idInt(), requestedQty: positiveInt() }), {
         error: 'กรุณาเพิ่มรายการวัสดุ',
@@ -30,6 +65,9 @@ export const createRequisitionSchema = z
       .min(1, { error: 'กรุณาเพิ่มรายการวัสดุอย่างน้อย 1 รายการ' }),
   })
   .superRefine((value, ctx) => {
+    if (value.fulfillmentMethod === 'DELIVERY' && !value.delivery) {
+      ctx.addIssue({ code: 'custom', path: ['delivery'], message: 'กรุณาระบุข้อมูลการจัดส่ง' });
+    }
     // BR-4: the same material may appear only once per requisition
     const seen = new Set<number>();
     value.items.forEach((item, index) => {

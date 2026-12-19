@@ -15,6 +15,10 @@ import { useDraft } from "@/providers/DraftProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { buildCreateRequisitionBody, cartTotalQty, OTHER_LOCATION, validateRequisitionDraft } from "@/lib/cart";
 import { requisitionTypeLabel } from "@/lib/labels";
+import { formatThaiDate } from "@/lib/date";
+import { buildFulfillment, validateFulfillment } from "@/lib/fulfillment";
+import { DELIVERIES_TEXT } from "@/constants/deliveries";
+import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_PREFERENCE_LABEL } from "@/constants/status-labels";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { CardSection, DetailList, PageBackLink } from "@/components/patterns/PageSections";
@@ -22,6 +26,7 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
 import { RequisitionTypeFields, useRequisitionRooms } from "./RequisitionTypeFields";
 import { ReviewMaterialRow } from "./ReviewMaterialRow";
+import { FulfillmentFields } from "./FulfillmentFields";
 
 const REVIEW_MATERIALS_KEY = ["materials", "review"] as const;
 const STOCK_REFRESH_MS = 10_000;
@@ -41,10 +46,14 @@ export function ReviewScreen() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const draft = useDraft();
-  const { header, lines } = draft;
+  const { header, lines, fulfillment } = draft;
+  const isDelivery = fulfillment.method === "DELIVERY";
   const rooms = useRequisitionRooms(header.type === "ROOM_ACTIVITY" && typeof header.room === "number" && lines.length > 0);
   const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : rooms.data?.find((room) => room.id === header.room)?.name;
+  // delivery goes to the usage place (locked to the requisition type / location above)
+  const deliveryLocation = header.type === "ROOM_ACTIVITY" ? location : undefined;
   const headerFields = useRef<HTMLFieldSetElement>(null);
+  const fulfillmentFields = useRef<HTMLFieldSetElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const [serverErrors, setServerErrors] = useState<string[]>([]);
@@ -68,10 +77,11 @@ export function ReviewScreen() {
   });
 
   const { items: itemsError, ...headerErrors } = validateRequisitionDraft(header, lines);
+  const fulfillmentErrors = validateFulfillment(fulfillment, header);
   const hasShortage = reviewLines.some(({ line, available }) => line.qty > available);
 
   const submit = useMutation({
-    mutationFn: () => api.createRequisition(buildCreateRequisitionBody(header, lines)),
+    mutationFn: () => api.createRequisition({ ...buildCreateRequisitionBody(header, lines), ...buildFulfillment(fulfillment) }),
     onSuccess: (req) => {
       draft.clear();
       toast.success(REQUISITIONS_TEXT.submissionSuccess(req.number));
@@ -103,10 +113,20 @@ export function ReviewScreen() {
     },
   });
 
+  /** OFFICIAL has no usage place to deliver to, so choosing it falls back to "มารับเอง". */
+  function changeHeader(patch: Partial<typeof header>) {
+    draft.setHeader(patch);
+    if (patch.type === "OFFICIAL" && isDelivery) draft.setFulfillment({ ...fulfillment, method: "PICKUP" });
+  }
+
   function confirmSubmit() {
     setSubmitAttempted(true);
     if (Object.keys(headerErrors).length > 0) {
       headerFields.current?.focus();
+      return;
+    }
+    if (Object.keys(fulfillmentErrors).length > 0) {
+      fulfillmentFields.current?.focus();
       return;
     }
     submit.mutate();
@@ -193,7 +213,13 @@ export function ReviewScreen() {
             <div className="grid min-w-0 gap-3 md:min-h-0 md:overflow-y-auto md:p-0.5">
               <CardSection title={COMMON_TEXT.requisitionType} className="min-w-0 p-3 sm:p-4">
                 <fieldset ref={headerFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0" data-testid="requisition-type-fields">
-                  <RequisitionTypeFields asCards header={header} errors={submitAttempted ? headerErrors : {}} onChange={draft.setHeader} />
+                  <RequisitionTypeFields asCards header={header} errors={submitAttempted ? headerErrors : {}} onChange={changeHeader} />
+                </fieldset>
+              </CardSection>
+
+              <CardSection title={DELIVERIES_TEXT.fulfillmentTitle} className="min-w-0 p-3 sm:p-4">
+                <fieldset ref={fulfillmentFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0">
+                  <FulfillmentFields value={fulfillment} header={header} usageLocation={deliveryLocation} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
                 </fieldset>
               </CardSection>
 
@@ -217,6 +243,28 @@ export function ReviewScreen() {
                           value: location || <MissingReviewValue message={header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.locationRequired : REQUISITIONS_TEXT.roomRequired} />,
                           testId: "review-location",
                         }]
+                      : []),
+                    { label: DELIVERIES_TEXT.fulfillmentMethod, value: FULFILLMENT_METHOD_LABEL[fulfillment.method], testId: "review-fulfillment" },
+                    ...(isDelivery
+                      ? [
+                          {
+                            label: DELIVERIES_TEXT.deliveryPlace,
+                            value: deliveryLocation || <MissingReviewValue message={DELIVERIES_TEXT.deliveryPlaceNotChosen} />,
+                            testId: "review-delivery-location",
+                          },
+                          {
+                            label: DELIVERIES_TEXT.deliveryDate,
+                            value: fulfillment.date
+                              ? `${formatThaiDate(fulfillment.date)} (${DELIVERY_SLOT_LABEL[fulfillment.slot]})`
+                              : <MissingReviewValue message={DELIVERIES_TEXT.deliveryDateRequired} />,
+                            testId: "review-delivery-date",
+                          },
+                          {
+                            label: DELIVERIES_TEXT.handoverPreference,
+                            value: HANDOVER_PREFERENCE_LABEL[fulfillment.handoverPreference],
+                            testId: "review-delivery-handover",
+                          },
+                        ]
                       : []),
                     { label: REQUISITIONS_TEXT.itemCount, value: lines.length, testId: "review-item-count" },
                     { label: REQUISITIONS_TEXT.totalQuantity, value: REQUISITIONS_TEXT.totalUnits(cartTotalQty(lines)), testId: "review-total-quantity" },

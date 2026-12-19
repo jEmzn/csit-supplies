@@ -1,0 +1,437 @@
+import sharp from 'sharp';
+import { bangkokDateString } from '../src/common/time/bangkok';
+import { createTestContext, expectError, TestContext } from './helpers';
+
+/** "YYYY-MM-DD" in Bangkok, `days` from today. */
+const dayFromToday = (days: number) => bangkokDateString(new Date(Date.now() + days * 86_400_000));
+
+describe('Delivery (e2e)', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+  afterAll(() => ctx.close());
+
+  const deliveryBody = (delivery: object = {}) => ({
+    type: 'ROOM_ACTIVITY',
+    roomId: 1,
+    otherLocation: null,
+    fulfillmentMethod: 'DELIVERY',
+    delivery: {
+      date: dayFromToday(0),
+      slot: 'MORNING',
+      handoverPreference: 'LEAVE_ALLOWED',
+      note: 'วางที่โต๊ะหน้าห้องได้',
+      ...delivery,
+    },
+    items: [{ materialId: 5, requestedQty: 1 }],
+  });
+
+  /** Requester1 creates a DELIVERY requisition, the officer acknowledges and (optionally) prepares it. */
+  const preparedDelivery = async (delivery: object = {}, prepare = true): Promise<number> => {
+    const created = await ctx
+      .as('requester1')
+      .post('/requisitions', deliveryBody(delivery))
+      .expect(201);
+    const id: number = created.body.id;
+    await ctx
+      .as('officer')
+      .post(`/requisitions/${id}/acknowledge`, { items: [{ materialId: 5, issuedQty: 1 }] })
+      .expect(200);
+    if (prepare) await ctx.as('officer').post(`/requisitions/${id}/prepare`).expect(200);
+    return id;
+  };
+
+  const notificationsOf = async (who: 'requester1' | 'courier1' | 'courier2' | 'officer') =>
+    (await ctx.as(who).get('/notifications').expect(200)).body.items as {
+      type: string;
+      refId: number;
+      message: string;
+    }[];
+
+  describe('UC-03: choose how to receive the materials', () => {
+    it('creates a PICKUP requisition by default (delivery = null)', async () => {
+      const res = await ctx
+        .as('requester1')
+        .post('/requisitions', { type: 'OFFICIAL', items: [{ materialId: 5, requestedQty: 1 }] })
+        .expect(201);
+      expect(res.body).toMatchObject({ fulfillmentMethod: 'PICKUP', delivery: null });
+    });
+
+    it('creates a DELIVERY requisition with the delivery details', async () => {
+      const res = await ctx.as('requester1').post('/requisitions', deliveryBody()).expect(201);
+      expect(res.body).toMatchObject({
+        status: 'PENDING',
+        fulfillmentMethod: 'DELIVERY',
+        delivery: {
+          location: 'SC2-201',
+          date: dayFromToday(0),
+          slot: 'MORNING',
+          handoverPreference: 'LEAVE_ALLOWED',
+          note: 'วางที่โต๊ะหน้าห้องได้',
+          courier: null,
+          handoverResult: null,
+          photos: [],
+        },
+      });
+      const mine = await ctx.as('requester1').get('/requisitions/mine').expect(200);
+      expect(mine.body.items[0]).toMatchObject({
+        id: res.body.id,
+        fulfillmentMethod: 'DELIVERY',
+        deliveryDate: dayFromToday(0),
+      });
+    });
+
+    it("delivers to the usage place: a typed place, and it follows the officer's location edit", async () => {
+      const res = await ctx
+        .as('requester1')
+        .post('/requisitions', {
+          ...deliveryBody(),
+          roomId: null,
+          otherLocation: 'ห้องพักอาจารย์ SC2-310',
+        })
+        .expect(201);
+      expect(res.body.delivery.location).toBe('ห้องพักอาจารย์ SC2-310');
+      const edited = await ctx
+        .as('officer')
+        .patch(`/requisitions/${res.body.id}/location`, { roomId: 2 })
+        .expect(200);
+      expect(edited.body.delivery.location).toBe('SC2-202');
+    });
+
+    it('OFFICIAL requisitions (no usage place) cannot be delivered', async () => {
+      const res = await ctx
+        .as('requester1')
+        .post('/requisitions', { ...deliveryBody(), type: 'OFFICIAL', roomId: null })
+        .expect(400);
+      expect(res.body.error.details[0]).toMatchObject({ field: 'fulfillmentMethod' });
+      expect(res.body.error.details[0].message).toContain('มารับเอง');
+    });
+
+    it.each([
+      ['no delivery details', { delivery: null }, 'delivery'],
+      [
+        'a past date',
+        { delivery: { ...deliveryBody().delivery, date: dayFromToday(-1) } },
+        'delivery.date',
+      ],
+      ['no slot', { delivery: { ...deliveryBody().delivery, slot: undefined } }, 'delivery.slot'],
+    ])('rejects %s with 400 on the field', async (_label, patch, field) => {
+      const res = await ctx
+        .as('requester1')
+        .post('/requisitions', { ...deliveryBody(), ...patch })
+        .expect(400);
+      expectError(res.body, 'VALIDATION_ERROR');
+      expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
+    });
+  });
+
+  describe('UC-06 → UC-10: prepared delivery enters the queue', () => {
+    it('notifies every courier and tells the requester to wait for delivery', async () => {
+      const id = await preparedDelivery();
+      const detail = await ctx.as('officer').get(`/requisitions/${id}`).expect(200);
+      expect(detail.body).toMatchObject({ status: 'PREPARED', fulfillmentMethod: 'DELIVERY' });
+
+      for (const courier of ['courier1', 'courier2'] as const) {
+        const job = (await notificationsOf(courier)).find((n) => n.refId === id);
+        expect(job).toMatchObject({ type: 'NEW_DELIVERY_JOB' });
+        expect(job!.message).toContain('ส่งที่ SC2-201');
+      }
+      const requester = (await notificationsOf('requester1')).find(
+        (n) => n.refId === id && n.type === 'REQUISITION_PREPARED',
+      );
+      expect(requester!.message).toContain('รอผู้จัดส่งวัสดุ');
+    });
+
+    it('does not notify couriers when the requester picks up', async () => {
+      const created = await ctx
+        .as('requester1')
+        .post('/requisitions', { type: 'OFFICIAL', items: [{ materialId: 5, requestedQty: 1 }] })
+        .expect(201);
+      const id: number = created.body.id;
+      await ctx
+        .as('officer')
+        .post(`/requisitions/${id}/acknowledge`, { items: [{ materialId: 5, issuedQty: 1 }] })
+        .expect(200);
+      await ctx.as('officer').post(`/requisitions/${id}/prepare`).expect(200);
+      expect((await notificationsOf('courier1')).some((n) => n.refId === id)).toBe(false);
+      const requester = (await notificationsOf('requester1')).find(
+        (n) => n.refId === id && n.type === 'REQUISITION_PREPARED',
+      );
+      expect(requester!.message).toContain('สามารถมารับวัสดุได้');
+    });
+
+    it('couriers cannot open requisitions or purchase requests through the requester / officer API', async () => {
+      const id = await preparedDelivery();
+      await ctx.as('courier1').get(`/requisitions/${id}`).expect(403);
+      await ctx.as('courier1').get('/requisitions').expect(403);
+      await ctx.as('courier1').get('/purchase-requests/1').expect(403);
+    });
+  });
+
+  describe('UC-10: courier queue', () => {
+    beforeAll(() => ctx.reseed());
+
+    it('lists the queue by wanted date with due groups; only couriers may call it', async () => {
+      const later = await preparedDelivery({ date: dayFromToday(3), slot: 'ANY' });
+      const todayAfternoon = await preparedDelivery({ slot: 'AFTERNOON' });
+      const todayMorning = await preparedDelivery({ slot: 'MORNING' });
+      await preparedDelivery({}, false); // acknowledged only: not in the queue yet
+
+      const res = await ctx.as('courier1').get('/deliveries?scope=queue').expect(200);
+      expect(res.body.items.map((j: { id: number }) => j.id)).toEqual([
+        todayMorning,
+        todayAfternoon,
+        later,
+      ]);
+      expect(res.body.items[0]).toMatchObject({
+        status: 'PREPARED',
+        requester: { id: 1 },
+        location: 'SC2-201',
+        date: dayFromToday(0),
+        slot: 'MORNING',
+        handoverPreference: 'LEAVE_ALLOWED',
+        itemCount: 1,
+        courier: null,
+        due: 'TODAY',
+      });
+      expect(res.body.items[2].due).toBe('UPCOMING');
+      expect(res.body.total).toBe(3);
+
+      await ctx.as('officer').get('/deliveries').expect(403);
+      await ctx.as('requester1').get('/deliveries').expect(403);
+    });
+
+    it("opens a queued job; pickups and other couriers' jobs are 404", async () => {
+      const id = await preparedDelivery();
+      const detail = await ctx.as('courier2').get(`/deliveries/${id}`).expect(200);
+      expect(detail.body).toMatchObject({ id, fulfillmentMethod: 'DELIVERY', status: 'PREPARED' });
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      await ctx.as('courier2').get(`/deliveries/${id}`).expect(404);
+      await ctx.as('courier1').get(`/deliveries/${id}`).expect(200);
+      await ctx.as('courier1').get('/deliveries/1').expect(404); // seeded pickup requisition
+    });
+  });
+
+  describe('UC-10: accept / release', () => {
+    it('accepting records the courier; the job leaves the queue and shows in "mine"', async () => {
+      const id = await preparedDelivery();
+      const res = await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      expect(res.body).toMatchObject({
+        status: 'ASSIGNED',
+        delivery: { courier: { id: 4, name: 'คุณสมศักดิ์ ส่งไว' } },
+      });
+      expect(res.body.delivery.assignedAt).toMatch(/\+07:00$/);
+      const queue = await ctx.as('courier2').get('/deliveries?scope=queue').expect(200);
+      expect(queue.body.items.some((j: { id: number }) => j.id === id)).toBe(false);
+      const mine = await ctx.as('courier1').get('/deliveries?scope=mine').expect(200);
+      expect(mine.body.items.some((j: { id: number }) => j.id === id)).toBe(true);
+      // the requester sees who took the job
+      const own = await ctx.as('requester1').get(`/requisitions/${id}`).expect(200);
+      expect(own.body.delivery.courier.name).toBe('คุณสมศักดิ์ ส่งไว');
+    });
+
+    it('two couriers accepting at the same time: one 200, one 409', async () => {
+      const id = await preparedDelivery();
+      const results = await Promise.all([
+        ctx.as('courier1').post(`/deliveries/${id}/accept`),
+        ctx.as('courier2').post(`/deliveries/${id}/accept`),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      expectError(results.find((r) => r.status === 409)!.body, 'INVALID_STATUS_TRANSITION');
+    });
+
+    it('cannot accept a pickup requisition or one that is not prepared', async () => {
+      const notPrepared = await preparedDelivery({}, false);
+      const res = await ctx.as('courier1').post(`/deliveries/${notPrepared}/accept`).expect(409);
+      expect(res.body.error.message).toContain('ยังจัดเตรียมไม่เสร็จ');
+      await ctx.as('courier1').post('/deliveries/3/accept').expect(404); // seeded pickup
+    });
+
+    it('releasing returns the job to the queue; only the courier who took it may release', async () => {
+      const id = await preparedDelivery();
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      await ctx.as('courier2').post(`/deliveries/${id}/release`).expect(404);
+      const res = await ctx.as('courier1').post(`/deliveries/${id}/release`).expect(200);
+      expect(res.body).toMatchObject({
+        status: 'PREPARED',
+        delivery: { courier: null, assignedAt: null },
+      });
+      const queue = await ctx.as('courier2').get('/deliveries?scope=queue').expect(200);
+      expect(queue.body.items.some((j: { id: number }) => j.id === id)).toBe(true);
+      await ctx.as('courier2').post(`/deliveries/${id}/accept`).expect(200);
+    });
+  });
+
+  describe('UC-10: start delivery', () => {
+    it('cannot start before the wanted date', async () => {
+      const id = await preparedDelivery({ date: dayFromToday(2) });
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      const res = await ctx.as('courier1').post(`/deliveries/${id}/start`).expect(409);
+      expect(res.body.error.message).toContain('ยังไม่ถึงวันที่');
+    });
+
+    it('starts on the wanted date, notifies the requester; release is no longer possible', async () => {
+      const id = await preparedDelivery();
+      await ctx.as('courier1').post(`/deliveries/${id}/start`).expect(404); // not taken yet
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      await ctx.as('courier2').post(`/deliveries/${id}/start`).expect(404);
+      const res = await ctx.as('courier1').post(`/deliveries/${id}/start`).expect(200);
+      expect(res.body.status).toBe('OUT_FOR_DELIVERY');
+      expect(res.body.delivery.outForDeliveryAt).toMatch(/\+07:00$/);
+      const n = (await notificationsOf('requester1')).find(
+        (x) => x.refId === id && x.type === 'DELIVERY_STARTED',
+      );
+      expect(n!.message).toBe(`คุณสมศักดิ์ ส่งไว เริ่มจัดส่งวัสดุตามใบเบิก ${res.body.number} แล้ว`);
+      const release = await ctx.as('courier1').post(`/deliveries/${id}/release`).expect(409);
+      expect(release.body.error.message).toContain('ไม่สามารถคืนงานได้');
+    });
+  });
+
+  describe('UC-10: confirm delivery with evidence', () => {
+    let png: Buffer;
+    beforeAll(async () => {
+      png = await sharp({
+        create: { width: 40, height: 30, channels: 3, background: { r: 200, g: 120, b: 40 } },
+      })
+        .png()
+        .toBuffer();
+    });
+
+    const outForDelivery = async (delivery: object = {}) => {
+      const id = await preparedDelivery(delivery);
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      await ctx.as('courier1').post(`/deliveries/${id}/start`).expect(200);
+      return id;
+    };
+    const deliver = (
+      id: number,
+      fields: Record<string, string>,
+      photos = 0,
+      who: 'courier1' | 'courier2' = 'courier1',
+    ) => {
+      let req = ctx.as(who).post(`/deliveries/${id}/deliver`);
+      for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+      for (let i = 0; i < photos; i += 1) req = req.attach('photos', png, `photo-${i}.png`);
+      return req;
+    };
+
+    it('HANDED: no photo needed; requester is notified and stock is unchanged', async () => {
+      const id = await outForDelivery();
+      const before = await ctx.stockOf(5);
+      const res = await deliver(id, { handoverResult: 'HANDED', note: 'ส่งให้อาจารย์โดยตรง' }).expect(
+        200,
+      );
+      expect(res.body).toMatchObject({
+        status: 'DELIVERED',
+        delivery: {
+          handoverResult: 'HANDED',
+          dropSpot: null,
+          resultNote: 'ส่งให้อาจารย์โดยตรง',
+          photos: [],
+        },
+      });
+      expect(await ctx.stockOf(5)).toEqual(before);
+      const n = (await notificationsOf('requester1')).find(
+        (x) => x.refId === id && x.type === 'DELIVERED',
+      );
+      expect(n!.message).toContain('จัดส่งถึงมือแล้ว');
+      const history = await ctx.as('courier1').get('/deliveries?scope=history').expect(200);
+      expect(history.body.items[0]).toMatchObject({
+        id,
+        status: 'DELIVERED',
+        handoverResult: 'HANDED',
+        due: null,
+      });
+    });
+
+    it('LEFT_AT_SPOT: needs photos + drop spot; evidence is visible to requester / officer / the courier only', async () => {
+      const id = await outForDelivery();
+      const missing = await deliver(id, { handoverResult: 'LEFT_AT_SPOT' }).expect(400);
+      expect(missing.body.error.details.map((d: { field: string }) => d.field)).toEqual([
+        'photos',
+        'dropSpot',
+      ]);
+      const tooMany = await deliver(
+        id,
+        { handoverResult: 'LEFT_AT_SPOT', dropSpot: 'โต๊ะ' },
+        4,
+      ).expect(400);
+      expect(tooMany.body.error.details[0].field).toBe('photos');
+
+      const res = await deliver(
+        id,
+        { handoverResult: 'LEFT_AT_SPOT', dropSpot: 'โต๊ะหน้าห้อง SC2-310' },
+        2,
+      ).expect(200);
+      expect(res.body.delivery).toMatchObject({
+        handoverResult: 'LEFT_AT_SPOT',
+        dropSpot: 'โต๊ะหน้าห้อง SC2-310',
+      });
+      expect(res.body.delivery.photos).toHaveLength(2);
+      const url: string = res.body.delivery.photos[0].url;
+      expect(url).toMatch(new RegExp(`^/requisitions/${id}/delivery-photos/\\d+$`));
+
+      for (const who of ['requester1', 'officer', 'courier1'] as const) {
+        const photo = await ctx.as(who).get(url).expect(200);
+        expect(photo.headers['content-type']).toBe('image/webp');
+      }
+      for (const who of ['requester2', 'courier2'] as const) await ctx.as(who).get(url).expect(404);
+      await ctx.http().get(`/api/v1${url}`).expect(401);
+    });
+
+    it('LEFT_AT_SPOT is refused (409) when the requester asked for hand delivery only', async () => {
+      const id = await outForDelivery({ handoverPreference: 'HAND_ONLY' });
+      const res = await deliver(id, { handoverResult: 'LEFT_AT_SPOT', dropSpot: 'โต๊ะ' }, 1).expect(
+        409,
+      );
+      expect(res.body.error.message).toContain('ไม่ได้อนุญาตให้วาง');
+    });
+
+    it('rejects unreadable photos and deliveries by another courier / in the wrong status', async () => {
+      const id = await outForDelivery();
+      const bad = await ctx
+        .as('courier1')
+        .post(`/deliveries/${id}/deliver`)
+        .field('handoverResult', 'HANDED')
+        .attach('photos', Buffer.from('not an image'), 'x.png')
+        .expect(400);
+      expect(bad.body.error.details[0].field).toBe('photos');
+      await deliver(id, { handoverResult: 'HANDED' }, 0, 'courier2').expect(404);
+      await deliver(id, { handoverResult: 'HANDED' }).expect(200);
+      await deliver(id, { handoverResult: 'HANDED' }).expect(409);
+    });
+  });
+
+  describe('tracking (requester / officer)', () => {
+    it('the officer PREPARED filter keeps requisitions that moved on to delivery', async () => {
+      const id = await preparedDelivery();
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      const prepared = await ctx
+        .as('officer')
+        .get('/requisitions?status=PREPARED&pageSize=100')
+        .expect(200);
+      expect(prepared.body.items.find((r: { id: number }) => r.id === id)).toMatchObject({
+        status: 'ASSIGNED',
+        fulfillmentMethod: 'DELIVERY',
+      });
+      const assigned = await ctx
+        .as('officer')
+        .get('/requisitions?status=ASSIGNED&pageSize=100')
+        .expect(200);
+      expect(assigned.body.items.map((r: { id: number }) => r.id)).toContain(id);
+      const pending = await ctx
+        .as('officer')
+        .get('/requisitions?status=PENDING&pageSize=100')
+        .expect(200);
+      expect(pending.body.items.map((r: { id: number }) => r.id)).not.toContain(id);
+    });
+
+    it('a requester cannot cancel once the officer has acknowledged (delivery stages included)', async () => {
+      const id = await preparedDelivery();
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      const res = await ctx.as('requester1').post(`/requisitions/${id}/cancel`).expect(409);
+      expect(res.body.error.message).toContain('รับทราบใบเบิกนี้แล้ว');
+    });
+  });
+});

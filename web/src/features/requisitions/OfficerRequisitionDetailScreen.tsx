@@ -19,6 +19,9 @@ import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { OfficerRequisitionLocationEditor } from "./OfficerRequisitionLocationEditor";
 import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
+import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
+import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
+import { PREPARED_OR_LATER } from "@/constants/deliveries";
 
 interface BodyProps {
   requisition: Requisition;
@@ -90,7 +93,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
           <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
           <span data-testid="req-number">{r.number}</span>
         </h1>
-        {r.status === "PREPARED" && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
+        {PREPARED_OR_LATER.includes(r.status) && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
       </header>
 
       {notice && (
@@ -117,6 +120,12 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
           ),
         }}
       />
+
+      {r.delivery && (
+        <DeliveryDetailsCard delivery={r.delivery}>
+          <DeliveryPhotos photos={r.delivery.photos} />
+        </DeliveryDetailsCard>
+      )}
 
       <CardSection className="flex min-w-0 grow flex-col gap-0 overflow-hidden p-2 max-md:shrink-0 sm:p-3 md:min-h-32">
         <TableViewport label={REQUISITIONS_TEXT.issueListLabel} className="min-h-0 max-md:overflow-visible">

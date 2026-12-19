@@ -48,6 +48,7 @@
 |---|---|
 | `REQUESTER` | ผู้เบิก |
 | `OFFICER` | เจ้าหน้าที่พัสดุ |
+| `COURIER` | ผู้จัดส่งวัสดุ (UC-10: รับงาน / เริ่มจัดส่ง / ยืนยันการจัดส่งพร้อมหลักฐาน) |
 
 ### `RequisitionType`
 | ค่า | Label | ฟิลด์ที่ต้องกรอกเพิ่ม |
@@ -65,7 +66,12 @@ stateDiagram-v2
     PENDING --> CANCELLED : ผู้เบิกยกเลิก (คืนยอดที่เบิกได้)
     PENDING --> ACKNOWLEDGED : เจ้าหน้าที่รับทราบ + บันทึกจำนวนจ่ายจริง (ตัดยอดคงเหลือ)
     ACKNOWLEDGED --> PREPARED : เจ้าหน้าที่กดจัดเตรียมเสร็จสิ้น
-    PREPARED --> [*]
+    PREPARED --> [*] : มารับเอง (PICKUP)
+    PREPARED --> ASSIGNED : ให้จัดส่ง: ผู้จัดส่งรับงาน
+    ASSIGNED --> PREPARED : ผู้จัดส่งคืนงาน
+    ASSIGNED --> OUT_FOR_DELIVERY : เริ่มจัดส่ง (ถึงวันที่ต้องการแล้ว)
+    OUT_FOR_DELIVERY --> DELIVERED : ยืนยันการจัดส่งพร้อมหลักฐาน
+    DELIVERED --> [*]
     CANCELLED --> [*]
 ```
 
@@ -73,10 +79,24 @@ stateDiagram-v2
 |---|---|---|---|
 | `PENDING` | รอรับทราบ | เหลือง | ผู้เบิก → `CANCELLED` · เจ้าหน้าที่ → `ACKNOWLEDGED` |
 | `ACKNOWLEDGED` | รับทราบแล้ว (กำลังจัดเตรียม) | ฟ้า | เจ้าหน้าที่ → `PREPARED` |
-| `PREPARED` | จัดเตรียมเสร็จสิ้น (มารับของได้) | เขียว | – |
+| `PREPARED` | จัดเตรียมเสร็จสิ้น (มารับของได้) / **จัดเตรียมเสร็จสิ้น (รอจัดส่ง)** ถ้าให้จัดส่ง | เขียว | ให้จัดส่ง: ผู้จัดส่ง → `ASSIGNED` |
+| `ASSIGNED` | ผู้จัดส่งรับงานแล้ว | ฟ้า | ผู้จัดส่งที่รับงาน → `OUT_FOR_DELIVERY` หรือคืนงาน → `PREPARED` |
+| `OUT_FOR_DELIVERY` | กำลังจัดส่ง | ฟ้า | ผู้จัดส่งที่รับงาน → `DELIVERED` |
+| `DELIVERED` | จัดส่งแล้ว | เขียว | – |
 | `CANCELLED` | ยกเลิกแล้ว | เทา | – |
 
 การเปลี่ยนสถานะอื่นนอกจากตารางนี้ BE ต้องตอบ `409 INVALID_STATUS_TRANSITION`
+`ASSIGNED` / `OUT_FOR_DELIVERY` / `DELIVERED` ใช้เฉพาะใบเบิก `fulfillmentMethod = DELIVERY` และนับเป็น "จ่ายแล้ว" ในสูตรยอดคงเหลือเหมือน `ACKNOWLEDGED`/`PREPARED`
+
+### วิธีรับวัสดุ (`FulfillmentMethod`, UC-03 ส่วนต่อเติม)
+| ค่า | Label | ข้อมูลเพิ่ม |
+|---|---|---|
+| `PICKUP` | มารับเอง (ค่าเริ่มต้น) | – |
+| `DELIVERY` | ให้จัดส่ง (เฉพาะ `ROOM_ACTIVITY`) | ส่งไปยัง **สถานที่ใช้งาน** ของใบเบิก (ไม่เลือกแยก), วันที่ต้องการรับของ (ไม่ใช่อดีต), ช่วงเวลา `MORNING`/`AFTERNOON`/`ANY` (เช้า/บ่าย/ไม่ระบุ), วิธีส่งมอบ `HAND_ONLY`/`LEAVE_ALLOWED` (ส่งถึงมือ/วางไว้ ณ จุดที่ระบุได้), หมายเหตุ |
+
+ผลการส่งมอบ (`HandoverResult`): `HANDED` ส่งถึงมือ (รูปไม่บังคับ) / `LEFT_AT_SPOT` วางไว้ ณ จุดที่ระบุ (ต้องมีรูป 1–3 รูป + จุดที่วาง และผู้เบิกต้องอนุญาต `LEAVE_ALLOWED`)
+
+รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 ### `PurchaseRequestStatus`
 | ค่า | Label |
@@ -98,6 +118,9 @@ stateDiagram-v2
 | `NEW_PURCHASE_REQUEST` | เจ้าหน้าที่พัสดุทุกคน | ผู้เบิกส่งคำขอจัดซื้อ | `/officer/purchase-requests/{refId}` |
 | `PURCHASE_REQUEST_DONE` | ผู้เบิกเจ้าของคำขอ | เจ้าหน้าที่เปลี่ยนสถานะเป็น `DONE` | `/purchase-requests/mine` |
 | `REQUISITION_AUTO_CREATED` | ผู้เบิกเจ้าของคำขอ | เจ้าหน้าที่เปลี่ยนคำขอจัดซื้อเป็น `DONE` แล้วระบบสร้างใบเบิกให้ | `/requisitions/{refId}` |
+| `NEW_DELIVERY_JOB` | ผู้จัดส่งวัสดุทุกคน | เจ้าหน้าที่กดจัดเตรียมเสร็จสิ้นใบเบิกที่ให้จัดส่ง | `/courier/deliveries/{refId}` |
+| `DELIVERY_STARTED` | ผู้เบิกเจ้าของใบ | ผู้จัดส่งกดเริ่มจัดส่ง | `/requisitions/{refId}` |
+| `DELIVERED` | ผู้เบิกเจ้าของใบ | ผู้จัดส่งยืนยันการจัดส่ง | `/requisitions/{refId}` |
 
 ## 3. กติกาธุรกิจ (Business Rules)
 

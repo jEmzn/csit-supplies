@@ -58,7 +58,7 @@ export function RequisitionTable({ items, basePath, showRequester }: Props) {
                 {r.itemCount}
               </td>
               <td data-label={REQUISITIONS_TEXT.timelineLabel}>
-                <StatusBadge status={r.status} />
+                <StatusBadge status={r.status} fulfillmentMethod={r.fulfillmentMethod} />
               </td>
             </tr>
           ))}

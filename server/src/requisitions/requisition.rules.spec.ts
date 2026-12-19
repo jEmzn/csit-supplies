@@ -1,5 +1,11 @@
 import { AppException } from '../common/errors/app.exception';
-import { displayLocation, resolveLocation, validateAcknowledgeItems } from './requisition.rules';
+import {
+  displayLocation,
+  PICKUP_DELIVERY,
+  resolveDelivery,
+  resolveLocation,
+  validateAcknowledgeItems,
+} from './requisition.rules';
 
 const fieldOf = (fn: () => unknown) => {
   try {
@@ -107,5 +113,41 @@ describe('BR-11 validateAcknowledgeItems', () => {
       { materialId: 9, issuedQty: 1 },
     ]);
     expect(errors.map((e) => e.field)).toEqual(['items[1].materialId', 'items[3].materialId']);
+  });
+});
+
+describe('resolveDelivery (UC-03 delivery extension)', () => {
+  const input = {
+    date: '2026-12-25',
+    slot: 'MORNING' as const,
+    handoverPreference: 'LEAVE_ALLOWED' as const,
+    note: 'โทรก่อนถึง',
+  };
+
+  it('PICKUP nulls every delivery column even when details are sent', () => {
+    expect(resolveDelivery('PICKUP', input, 'ROOM_ACTIVITY')).toEqual(PICKUP_DELIVERY);
+    expect(resolveDelivery('PICKUP', input, 'OFFICIAL')).toEqual(PICKUP_DELIVERY);
+  });
+
+  it('DELIVERY of a ROOM_ACTIVITY requisition keeps the date / slot / handover / note', () => {
+    expect(resolveDelivery('DELIVERY', input, 'ROOM_ACTIVITY')).toEqual({
+      fulfillmentMethod: 'DELIVERY',
+      deliveryDate: '2026-12-25',
+      deliverySlot: 'MORNING',
+      handoverPreference: 'LEAVE_ALLOWED',
+      deliveryNote: 'โทรก่อนถึง',
+    });
+  });
+
+  it('OFFICIAL has no usage place, so it cannot be delivered', () => {
+    expect(fieldOf(() => resolveDelivery('DELIVERY', input, 'OFFICIAL'))?.field).toBe(
+      'fulfillmentMethod',
+    );
+  });
+
+  it('DELIVERY without details is rejected', () => {
+    expect(fieldOf(() => resolveDelivery('DELIVERY', null, 'ROOM_ACTIVITY'))?.field).toBe(
+      'delivery',
+    );
   });
 });

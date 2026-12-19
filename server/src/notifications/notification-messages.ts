@@ -13,6 +13,19 @@ export function formatQtyLine(line: QtyLine): string {
     .join(' ');
 }
 
+const thaiShortDate = new Intl.DateTimeFormat('th-TH', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "YYYY-MM-DD" calendar date -> "25 ธ.ค. 2569" (no time zone shift: the value has no time). */
+export function formatThaiDateOnly(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return thaiShortDate.format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 const purchaseMaterials = (line: QtyLine, additionalCount: number) =>
   `${formatQtyLine(line)}${additionalCount ? ` และอีก ${additionalCount} รายการ` : ''}`;
 
@@ -27,6 +40,16 @@ export const NotificationMessages = {
     `คำขอจัดซื้อเพิ่มใหม่จาก ${requesterName}: ${purchaseMaterials(line, additionalCount)}`,
   purchaseRequestDone: (line: QtyLine, additionalCount = 0) =>
     `คำขอจัดซื้อเพิ่ม ${purchaseMaterials(line, additionalCount)} ดำเนินการเสร็จสิ้นแล้ว`,
+  requisitionPreparedForDelivery: (number: string) =>
+    `ใบเบิกวัสดุ ${number} จัดเตรียมเสร็จสิ้น รอผู้จัดส่งวัสดุนำไปส่ง`,
+  newDeliveryJob: (number: string, location: string, date: string) =>
+    `งานจัดส่งใหม่ ${number}: ส่งที่ ${location} วันที่ ${formatThaiDateOnly(date)}`,
+  deliveryStarted: (number: string, courierName: string) =>
+    `${courierName} เริ่มจัดส่งวัสดุตามใบเบิก ${number} แล้ว`,
+  delivered: (number: string, leftAtSpot: boolean) =>
+    leftAtSpot
+      ? `ใบเบิกวัสดุ ${number} จัดส่งแล้ว (วางไว้ ณ จุดที่ระบุ ดูรูปหลักฐานได้ในใบเบิก)`
+      : `ใบเบิกวัสดุ ${number} จัดส่งถึงมือแล้ว`,
   requisitionAutoCreated: (number: string, purchaseCode: string) =>
     `ระบบสร้างใบเบิกวัสดุ ${number} ให้แล้วจากคำขอจัดซื้อเพิ่ม ${purchaseCode} รอเจ้าหน้าที่พัสดุรับทราบ`,
 };

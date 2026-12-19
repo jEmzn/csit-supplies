@@ -210,7 +210,7 @@ export interface paths {
         };
         /**
          * ค้นหา / กรอง / เรียงวัสดุ พร้อมยอดคงเหลือและยอดที่เบิกได้
-         * @description Role: REQUESTER, OFFICER
+         * @description Role: REQUESTER, OFFICER, COURIER
          *     `sort=frequency` นับจากประวัติการจ่ายจริงของผู้ใช้ที่ login อยู่ (ดู 01-domain.md ข้อ 3.3)
          */
         get: {
@@ -422,6 +422,7 @@ export interface paths {
                     location?: string;
                     /** @description เลขที่ใบเบิก (contains) */
                     number?: string;
+                    /** @description PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ด้วย (สถานะอื่นกรองตรงตัว) */
                     status?: components["schemas"]["RequisitionStatus"];
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
@@ -547,7 +548,7 @@ export interface paths {
         };
         /**
          * รายละเอียดใบเบิก
-         * @description Role: OFFICER (ทุกใบ), REQUESTER (เฉพาะใบของตัวเอง ใบของคนอื่นตอบ 404)
+         * @description Role: OFFICER (ทุกใบ), REQUESTER (เฉพาะใบของตัวเอง ใบของคนอื่นตอบ 404); COURIER ใช้ GET /deliveries/{id}
          */
         get: {
             parameters: {
@@ -757,7 +758,8 @@ export interface paths {
         /**
          * กดจัดเตรียมเสร็จสิ้น (F4) ได้เฉพาะตอนสถานะ ACKNOWLEDGED
          * @description Role: OFFICER
-         *     status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก (มารับของได้)
+         *     status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก
+         *     (PICKUP: มารับของได้ / DELIVERY: รอจัดส่ง) และถ้าเป็น DELIVERY สร้าง `NEW_DELIVERY_JOB` ให้ COURIER ทุกคน (เข้าคิวงานจัดส่ง)
          *     ไม่กระทบยอดคงเหลือ
          */
         post: {
@@ -1392,6 +1394,331 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requisitions/{id}/delivery-photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รูปหลักฐานการจัดส่ง
+         * @description Role: REQUESTER (เจ้าของใบเบิก), OFFICER, COURIER (ผู้จัดส่งของงานนั้น) — คนอื่นตอบ 404
+         *     ต้องส่ง Bearer token (FE โหลดเป็น blob)
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                    photoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ไฟล์รูป */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/*": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * คิว / งานของฉัน / ประวัติงานจัดส่ง (UC-10)
+         * @description Role: COURIER
+         *     - scope=queue: ใบเบิก DELIVERY สถานะ PREPARED (ยังไม่มีผู้รับงาน) เรียง deliveryDate → ช่วงเวลา (เช้า, บ่าย, ไม่ระบุ) → preparedAt
+         *     - scope=mine: งานที่ฉันรับไว้ (ASSIGNED, OUT_FOR_DELIVERY) เรียงแบบเดียวกัน
+         *     - scope=history: งานที่ฉันจัดส่งแล้ว (DELIVERED) เรียง deliveredAt ใหม่ → เก่า
+         *     due = OVERDUE (เลยวันที่ต้องการ) / TODAY / UPCOMING เทียบกับวันนี้ตามเวลาไทย (history เป็น null)
+         */
+        get: {
+            parameters: {
+                query?: {
+                    scope?: "queue" | "mine" | "history";
+                    page?: components["parameters"]["Page"];
+                    pageSize?: components["parameters"]["PageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeliveryJobPage"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รายละเอียดงานจัดส่ง
+         * @description Role: COURIER — ดูได้เมื่อเป็นงานในคิว (PREPARED + DELIVERY) หรือเป็นงานที่ตัวเองรับไว้/ส่งแล้ว อื่น ๆ ตอบ 404
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliveries/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * รับงานจัดส่ง
+         * @description Role: COURIER. PREPARED → ASSIGNED, courier = ผู้กด, assignedAt = now
+         *     กดพร้อมกันหลายคน: สำเร็จคนเดียว คนอื่นได้ 409
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliveries/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * คืนงานจัดส่ง (ไปส่งตามกำหนดไม่ได้)
+         * @description Role: COURIER (ผู้ที่รับงานเท่านั้น คนอื่นตอบ 404). ASSIGNED → PREPARED, ล้าง courier และ assignedAt (กลับเข้าคิว)
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliveries/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * เริ่มจัดส่ง
+         * @description Role: COURIER (ผู้ที่รับงานเท่านั้น). ASSIGNED → OUT_FOR_DELIVERY, outForDeliveryAt = now
+         *     ต้องถึงวันที่ต้องการรับของแล้ว (เวลาไทย) ไม่งั้น 409 → สร้าง Notification `DELIVERY_STARTED` ให้ผู้เบิก
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deliveries/{id}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ยืนยันการจัดส่งพร้อมหลักฐาน
+         * @description Role: COURIER (ผู้ที่รับงานเท่านั้น). OUT_FOR_DELIVERY → DELIVERED, deliveredAt = now
+         *     - HANDED: รูปไม่บังคับ (0–3)
+         *     - LEFT_AT_SPOT: ต้องมีรูป 1–3 รูปและ dropSpot; ผู้เบิกต้องเลือก handoverPreference = LEAVE_ALLOWED ไว้ (ไม่งั้น 409)
+         *     รูป JPEG/PNG/WebP ไม่เกินรูปละ 5 MB → สร้าง Notification `DELIVERED` ให้ผู้เบิก
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        handoverResult: components["schemas"]["HandoverResult"];
+                        dropSpot?: string;
+                        note?: string;
+                        photos?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -1401,7 +1728,7 @@ export interface paths {
         };
         /**
          * การแจ้งเตือนของผู้ใช้ที่ login อยู่
-         * @description Role: REQUESTER, OFFICER
+         * @description Role: REQUESTER, OFFICER, COURIER
          *     FE เรียกทุก 30 วินาที (polling) เพื่ออัปเดตตัวเลขบนกระดิ่ง ส่งกลับล่าสุด 20 รายการ เรียงใหม่ → เก่า
          */
         get: {
@@ -1530,15 +1857,34 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Role: "REQUESTER" | "OFFICER";
+        Role: "REQUESTER" | "OFFICER" | "COURIER";
         /** @enum {string} */
         RequisitionType: "ROOM_ACTIVITY" | "OFFICIAL";
+        /**
+         * @description ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ใช้เฉพาะ fulfillmentMethod = DELIVERY
+         * @enum {string}
+         */
+        RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "ASSIGNED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+        /**
+         * @description PICKUP = มารับเอง (ค่าเริ่มต้น), DELIVERY = ให้จัดส่ง
+         * @enum {string}
+         */
+        FulfillmentMethod: "PICKUP" | "DELIVERY";
         /** @enum {string} */
-        RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "CANCELLED";
+        DeliverySlot: "MORNING" | "AFTERNOON" | "ANY";
+        /**
+         * @description HAND_ONLY = ส่งถึงมือ, LEAVE_ALLOWED = วางไว้ ณ จุดที่ระบุได้
+         * @enum {string}
+         */
+        HandoverPreference: "HAND_ONLY" | "LEAVE_ALLOWED";
+        /** @enum {string} */
+        HandoverResult: "HANDED" | "LEFT_AT_SPOT";
+        /** @enum {string} */
+        DeliveryDue: "OVERDUE" | "TODAY" | "UPCOMING";
         /** @enum {string} */
         PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE" | "CANCELLED";
         /** @enum {string} */
-        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED";
+        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED" | "NEW_DELIVERY_JOB" | "DELIVERY_STARTED" | "DELIVERED";
         /** @enum {string} */
         ErrorCode: "VALIDATION_ERROR" | "INVALID_CREDENTIALS" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INSUFFICIENT_AVAILABLE" | "INVALID_STATUS_TRANSITION" | "INTERNAL_ERROR";
         ErrorResponse: {
@@ -1744,11 +2090,30 @@ export interface components {
             /** @description สถานที่อื่น (กรณีจัดกิจกรรมนอกสถานที่ที่มีในรายการ) */
             otherLocation?: string | null;
             purpose?: string | null;
+            /** @description ไม่ส่ง = PICKUP */
+            fulfillmentMethod?: components["schemas"]["FulfillmentMethod"];
+            /** @description จำเป็นเมื่อ fulfillmentMethod = DELIVERY (PICKUP ไม่สนใจ field นี้) · DELIVERY ใช้ได้เฉพาะ ROOM_ACTIVITY */
+            delivery?: components["schemas"]["DeliveryRequest"] | null;
             /** @description materialId ห้ามซ้ำกัน */
             items: {
                 materialId: number;
                 requestedQty: number;
             }[];
+        };
+        /**
+         * @description สถานที่จัดส่ง = สถานที่ใช้งานของใบเบิก (roomId / otherLocation) จึงไม่ต้องส่งมา
+         *     ใช้ได้เฉพาะ type = ROOM_ACTIVITY (OFFICIAL ไม่มีสถานที่ใช้งาน → 400 field `fulfillmentMethod`)
+         */
+        DeliveryRequest: {
+            /**
+             * Format: date
+             * @description YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป
+             */
+            date: string;
+            slot: components["schemas"]["DeliverySlot"];
+            handoverPreference: components["schemas"]["HandoverPreference"];
+            /** @description หมายเหตุถึงผู้จัดส่ง */
+            note?: string | null;
         };
         UpdateRequisitionLocationRequest: {
             roomId?: number | null;
@@ -1858,7 +2223,61 @@ export interface components {
             cancelledAt?: string | null;
             /** @description คำขอจัดซื้อที่ทำให้ระบบสร้างใบเบิกนี้ (null = ผู้เบิกสร้างเอง) */
             purchaseRequestId?: number | null;
+            fulfillmentMethod?: components["schemas"]["FulfillmentMethod"];
+            /** @description null เมื่อ fulfillmentMethod = PICKUP */
+            delivery?: components["schemas"]["DeliveryInfo"] | null;
             items: components["schemas"]["RequisitionItem"][];
+        };
+        DeliveryPhotoRef: {
+            id: number;
+            /** @description path ใต้ API base เช่น /requisitions/9/delivery-photos/1 (ต้องส่ง token) */
+            url: string;
+        };
+        DeliveryInfo: {
+            /** @description สถานที่จัดส่ง = `location` ของใบเบิก (ตามการแก้ไขของเจ้าหน้าที่ด้วย) */
+            location: string;
+            /** Format: date */
+            date: string;
+            slot: components["schemas"]["DeliverySlot"];
+            handoverPreference: components["schemas"]["HandoverPreference"];
+            note?: string | null;
+            courier?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            assignedAt?: string | null;
+            /** Format: date-time */
+            outForDeliveryAt?: string | null;
+            /** Format: date-time */
+            deliveredAt?: string | null;
+            handoverResult?: components["schemas"]["HandoverResult"] | null;
+            dropSpot?: string | null;
+            resultNote?: string | null;
+            photos: components["schemas"]["DeliveryPhotoRef"][];
+        };
+        DeliveryJob: {
+            id: number;
+            number: string;
+            requester: components["schemas"]["UserRef"];
+            status: components["schemas"]["RequisitionStatus"];
+            itemCount: number;
+            location: string;
+            /** Format: date */
+            date: string;
+            slot: components["schemas"]["DeliverySlot"];
+            handoverPreference: components["schemas"]["HandoverPreference"];
+            note?: string | null;
+            courier?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            preparedAt?: string | null;
+            /** Format: date-time */
+            deliveredAt?: string | null;
+            handoverResult?: components["schemas"]["HandoverResult"] | null;
+            due?: components["schemas"]["DeliveryDue"] | null;
+        };
+        DeliveryJobPage: {
+            items: components["schemas"]["DeliveryJob"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         RequisitionSummary: {
             id: number;
@@ -1874,6 +2293,9 @@ export interface components {
             acknowledgedAt?: string | null;
             /** @description จำนวนรายการวัสดุในใบเบิก */
             itemCount: number;
+            fulfillmentMethod?: components["schemas"]["FulfillmentMethod"];
+            /** Format: date */
+            deliveryDate?: string | null;
         };
         /**
          * @example {

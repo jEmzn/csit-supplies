@@ -111,6 +111,12 @@ export async function apiFetchPdf(path: string, opts: RequestOptions = {}) {
   };
 }
 
+/** Authenticated binary download (e.g. delivery evidence photos, which need the Bearer token). */
+export async function apiFetchBlob(path: string, opts: RequestOptions = {}): Promise<Blob> {
+  const res = await requestApi(path, opts, "*/*");
+  return res.blob();
+}
+
 async function requestApi(path: string, opts: RequestOptions, accept: string): Promise<Response> {
   const { method = "GET", query, body, skipAuthRedirect, signal } = opts;
   const url = `${getApiBaseUrl()}${path}${buildQuery(query)}`;

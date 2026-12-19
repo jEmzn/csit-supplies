@@ -5,6 +5,7 @@ describe("role home pages and menus", () => {
   it("sends each role to its home page", () => {
     expect(homePathFor("REQUESTER")).toBe("/requisitions/new");
     expect(homePathFor("OFFICER")).toBe("/officer/requisitions");
+    expect(homePathFor("COURIER")).toBe("/courier/deliveries");
   });
   it("shows the role-specific menu (FR-03)", () => {
     expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "รายการ"]);
@@ -20,6 +21,11 @@ describe("route guard", () => {
     expect(isPathAllowed("REQUESTER", "/purchase-requests/mine")).toBe(true);
     expect(isPathAllowed("OFFICER", "/officer/stock")).toBe(true);
     expect(isPathAllowed("OFFICER", "/requisitions/new")).toBe(false);
+    expect(isPathAllowed("COURIER", "/courier/deliveries/9")).toBe(true);
+    expect(isPathAllowed("COURIER", "/requisitions/new")).toBe(false);
+    expect(isPathAllowed("COURIER", "/officer/requisitions")).toBe(false);
+    expect(isPathAllowed("REQUESTER", "/courier/deliveries")).toBe(false);
+    expect(isPathAllowed("OFFICER", "/courier/deliveries")).toBe(false);
   });
 });
 
