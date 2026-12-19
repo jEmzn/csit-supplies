@@ -112,6 +112,7 @@ model Room {
   id               Int               @id @default(autoincrement())
   name             String            @unique
   requisitions     Requisition[]
+  deliveries       Requisition[]     @relation("RequisitionDeliveryRoom")
   purchaseRequests PurchaseRequest[]
 }
 
@@ -186,21 +187,23 @@ model Requisition {
   preparedBy       User?             @relation("RequisitionPreparedBy", fields: [preparedById], references: [id])
   cancelledAt      DateTime?
 
-  // ---- delivery (UC-03 extension / UC-10); all null when fulfillmentMethod = PICKUP.
-  // The delivery place is the usage place above (roomId / otherLocation), never stored twice.
-  fulfillmentMethod  FulfillmentMethod   @default(PICKUP)
-  deliveryDate       String? // calendar date "YYYY-MM-DD" the requester wants the materials
-  deliverySlot       DeliverySlot?
-  handoverPreference HandoverPreference?
-  deliveryNote       String?
-  courierId          Int?
-  courier            User?               @relation("RequisitionCourier", fields: [courierId], references: [id])
-  assignedAt         DateTime?
-  outForDeliveryAt   DateTime?
-  deliveredAt        DateTime?
-  handoverResult     HandoverResult?
-  dropSpot           String?
-  deliveryResultNote String?
+  // ---- delivery (UC-03 extension / UC-10); all null when fulfillmentMethod = PICKUP
+  fulfillmentMethod     FulfillmentMethod   @default(PICKUP)
+  deliveryRoomId        Int?
+  deliveryRoom          Room?               @relation("RequisitionDeliveryRoom", fields: [deliveryRoomId], references: [id])
+  deliveryOtherLocation String?
+  deliveryDate          String? // calendar date "YYYY-MM-DD" the requester wants the materials
+  deliverySlot          DeliverySlot?
+  handoverPreference    HandoverPreference?
+  deliveryNote          String?
+  courierId             Int?
+  courier               User?               @relation("RequisitionCourier", fields: [courierId], references: [id])
+  assignedAt            DateTime?
+  outForDeliveryAt      DateTime?
+  deliveredAt           DateTime?
+  handoverResult        HandoverResult?
+  dropSpot              String?
+  deliveryResultNote    String?
 
   items              RequisitionItem[]
   deliveryPhotos     DeliveryPhoto[]

@@ -48,10 +48,10 @@ export function ReviewScreen() {
   const draft = useDraft();
   const { header, lines, fulfillment } = draft;
   const isDelivery = fulfillment.method === "DELIVERY";
-  const rooms = useRequisitionRooms(header.type === "ROOM_ACTIVITY" && typeof header.room === "number" && lines.length > 0);
-  const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : rooms.data?.find((room) => room.id === header.room)?.name;
-  // delivery goes to the usage place (locked to the requisition type / location above)
-  const deliveryLocation = header.type === "ROOM_ACTIVITY" ? location : undefined;
+  const rooms = useRequisitionRooms(lines.length > 0 && ((header.type === "ROOM_ACTIVITY" && typeof header.room === "number") || (isDelivery && typeof fulfillment.room === "number")));
+  const roomName = (id: unknown) => rooms.data?.find((room) => room.id === id)?.name;
+  const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : roomName(header.room);
+  const deliveryLocation = fulfillment.room === OTHER_LOCATION ? fulfillment.otherLocation.trim() : roomName(fulfillment.room);
   const headerFields = useRef<HTMLFieldSetElement>(null);
   const fulfillmentFields = useRef<HTMLFieldSetElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -77,7 +77,7 @@ export function ReviewScreen() {
   });
 
   const { items: itemsError, ...headerErrors } = validateRequisitionDraft(header, lines);
-  const fulfillmentErrors = validateFulfillment(fulfillment, header);
+  const fulfillmentErrors = validateFulfillment(fulfillment);
   const hasShortage = reviewLines.some(({ line, available }) => line.qty > available);
 
   const submit = useMutation({
@@ -112,12 +112,6 @@ export function ReviewScreen() {
       }
     },
   });
-
-  /** OFFICIAL has no usage place to deliver to, so choosing it falls back to "มารับเอง". */
-  function changeHeader(patch: Partial<typeof header>) {
-    draft.setHeader(patch);
-    if (patch.type === "OFFICIAL" && isDelivery) draft.setFulfillment({ ...fulfillment, method: "PICKUP" });
-  }
 
   function confirmSubmit() {
     setSubmitAttempted(true);
@@ -213,13 +207,13 @@ export function ReviewScreen() {
             <div className="grid min-w-0 gap-3 md:min-h-0 md:overflow-y-auto md:p-0.5">
               <CardSection title={COMMON_TEXT.requisitionType} className="min-w-0 p-3 sm:p-4">
                 <fieldset ref={headerFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0" data-testid="requisition-type-fields">
-                  <RequisitionTypeFields asCards header={header} errors={submitAttempted ? headerErrors : {}} onChange={changeHeader} />
+                  <RequisitionTypeFields asCards header={header} errors={submitAttempted ? headerErrors : {}} onChange={draft.setHeader} />
                 </fieldset>
               </CardSection>
 
               <CardSection title={DELIVERIES_TEXT.fulfillmentTitle} className="min-w-0 p-3 sm:p-4">
                 <fieldset ref={fulfillmentFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0">
-                  <FulfillmentFields value={fulfillment} header={header} usageLocation={deliveryLocation} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
+                  <FulfillmentFields value={fulfillment} header={header} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
                 </fieldset>
               </CardSection>
 
@@ -249,7 +243,7 @@ export function ReviewScreen() {
                       ? [
                           {
                             label: DELIVERIES_TEXT.deliveryPlace,
-                            value: deliveryLocation || <MissingReviewValue message={DELIVERIES_TEXT.deliveryPlaceNotChosen} />,
+                            value: deliveryLocation || <MissingReviewValue message={DELIVERIES_TEXT.deliveryPlaceRequired} />,
                             testId: "review-delivery-location",
                           },
                           {

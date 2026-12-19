@@ -1,11 +1,11 @@
 import type { Prisma } from '@prisma/client';
 import { toBangkokIsoOrNull } from '../common/time/bangkok';
-import { displayLocation } from '../requisitions/requisition.rules';
+import { displayDeliveryLocation } from '../requisitions/requisition.rules';
 import { deliveryDue } from './delivery.rules';
 
 export const deliveryJobInclude = {
   requester: { select: { id: true, name: true } },
-  room: { select: { id: true, name: true } },
+  deliveryRoom: { select: { id: true, name: true } },
   courier: { select: { id: true, name: true } },
   _count: { select: { items: true } },
 } satisfies Prisma.RequisitionInclude;
@@ -20,7 +20,7 @@ export function toDeliveryJobDto(r: DeliveryJobRow, today: string | null) {
     requester: r.requester,
     status: r.status,
     itemCount: r._count.items,
-    location: displayLocation(r),
+    location: displayDeliveryLocation(r),
     date: r.deliveryDate!,
     slot: r.deliverySlot!,
     handoverPreference: r.handoverPreference!,

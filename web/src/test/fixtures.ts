@@ -62,7 +62,9 @@ export function deliveryRequisition(over: Partial<Requisition> = {}, delivery: P
     ...base,
     fulfillmentMethod: "DELIVERY",
     delivery: {
-      location: base.location,
+      room: null,
+      otherLocation: "ห้องพักอาจารย์ SC2-310",
+      location: "ห้องพักอาจารย์ SC2-310",
       date: "2026-12-08",
       slot: "MORNING",
       handoverPreference: "LEAVE_ALLOWED",

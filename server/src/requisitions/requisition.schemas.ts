@@ -25,11 +25,13 @@ export const updateRequisitionLocationSchema = z.object({
 export type UpdateRequisitionLocationInput = z.output<typeof updateRequisitionLocationSchema>;
 
 /**
- * Delivery details (UC-03 delivery extension). The place is the usage place of the
- * requisition (not sent here); date must be today or later in Bangkok.
+ * Delivery details (UC-03 delivery extension). Location: roomId OR otherLocation
+ * (checked in resolveDelivery); date must be today or later in Bangkok.
  */
 export const deliveryRequestSchema = z
   .object({
+    roomId: idInt().nullable().optional(),
+    otherLocation: optionalText(200),
     date: z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับของ' })
       .refine(isValidDateOnly, { error: 'วันที่ต้องการรับของต้องอยู่ในรูปแบบ YYYY-MM-DD' }),

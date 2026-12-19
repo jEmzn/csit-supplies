@@ -1,5 +1,6 @@
 import { AppException } from '../common/errors/app.exception';
 import {
+  displayDeliveryLocation,
   displayLocation,
   PICKUP_DELIVERY,
   resolveDelivery,
@@ -118,6 +119,8 @@ describe('BR-11 validateAcknowledgeItems', () => {
 
 describe('resolveDelivery (UC-03 delivery extension)', () => {
   const input = {
+    roomId: null,
+    otherLocation: 'ห้องพักอาจารย์ ชั้น 3',
     date: '2026-12-25',
     slot: 'MORNING' as const,
     handoverPreference: 'LEAVE_ALLOWED' as const,
@@ -125,13 +128,14 @@ describe('resolveDelivery (UC-03 delivery extension)', () => {
   };
 
   it('PICKUP nulls every delivery column even when details are sent', () => {
-    expect(resolveDelivery('PICKUP', input, 'ROOM_ACTIVITY')).toEqual(PICKUP_DELIVERY);
-    expect(resolveDelivery('PICKUP', input, 'OFFICIAL')).toEqual(PICKUP_DELIVERY);
+    expect(resolveDelivery('PICKUP', input)).toEqual(PICKUP_DELIVERY);
   });
 
-  it('DELIVERY of a ROOM_ACTIVITY requisition keeps the date / slot / handover / note', () => {
-    expect(resolveDelivery('DELIVERY', input, 'ROOM_ACTIVITY')).toEqual({
+  it('DELIVERY with a typed place', () => {
+    expect(resolveDelivery('DELIVERY', input)).toEqual({
       fulfillmentMethod: 'DELIVERY',
+      deliveryRoomId: null,
+      deliveryOtherLocation: 'ห้องพักอาจารย์ ชั้น 3',
       deliveryDate: '2026-12-25',
       deliverySlot: 'MORNING',
       handoverPreference: 'LEAVE_ALLOWED',
@@ -139,15 +143,25 @@ describe('resolveDelivery (UC-03 delivery extension)', () => {
     });
   });
 
-  it('OFFICIAL has no usage place, so it cannot be delivered', () => {
-    expect(fieldOf(() => resolveDelivery('DELIVERY', input, 'OFFICIAL'))?.field).toBe(
-      'fulfillmentMethod',
-    );
+  it('roomId wins over the typed place', () => {
+    const r = resolveDelivery('DELIVERY', { ...input, roomId: 3 });
+    expect(r).toMatchObject({ deliveryRoomId: 3, deliveryOtherLocation: null });
   });
 
-  it('DELIVERY without details is rejected', () => {
-    expect(fieldOf(() => resolveDelivery('DELIVERY', null, 'ROOM_ACTIVITY'))?.field).toBe(
-      'delivery',
+  it('DELIVERY without a place or without details is rejected', () => {
+    expect(fieldOf(() => resolveDelivery('DELIVERY', { ...input, otherLocation: null }))).toEqual({
+      field: 'delivery.otherLocation',
+      message: 'กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง',
+    });
+    expect(fieldOf(() => resolveDelivery('DELIVERY', null))?.field).toBe('delivery');
+  });
+
+  it('displays the room name before the typed place', () => {
+    expect(
+      displayDeliveryLocation({ deliveryRoom: { name: 'SC2-201' }, deliveryOtherLocation: null }),
+    ).toBe('SC2-201');
+    expect(displayDeliveryLocation({ deliveryRoom: null, deliveryOtherLocation: 'ลาน' })).toBe(
+      'ลาน',
     );
   });
 });

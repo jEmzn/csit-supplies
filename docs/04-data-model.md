@@ -96,6 +96,7 @@ erDiagram
 | preparedById | int? FK → User | |
 | cancelledAt | datetime? | |
 | fulfillmentMethod | enum `PICKUP` \| `DELIVERY` | default `PICKUP` |
+| deliveryRoomId / deliveryOtherLocation | int? FK → Room / string? | สถานที่จัดส่ง (อย่างใดอย่างหนึ่ง) |
 | deliveryDate | string? `YYYY-MM-DD` | วันที่ต้องการรับของ |
 | deliverySlot | enum? `MORNING` \| `AFTERNOON` \| `ANY` | |
 | handoverPreference | enum? `HAND_ONLY` \| `LEAVE_ALLOWED` | ที่ผู้เบิกเลือก |
@@ -105,7 +106,7 @@ erDiagram
 | handoverResult | enum? `HANDED` \| `LEFT_AT_SPOT` | ผลที่ผู้จัดส่งบันทึก |
 | dropSpot / deliveryResultNote | string? | จุดที่วาง / หมายเหตุผู้จัดส่ง |
 
-ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · สถานที่จัดส่ง = `roomId` / `otherLocation` ของใบเบิก (ไม่เก็บซ้ำ) · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1–3 รูป · รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
+ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1–3 รูป · รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 `location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `""` (OFFICIAL)
 

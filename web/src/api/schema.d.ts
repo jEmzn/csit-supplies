@@ -2092,7 +2092,7 @@ export interface components {
             purpose?: string | null;
             /** @description ไม่ส่ง = PICKUP */
             fulfillmentMethod?: components["schemas"]["FulfillmentMethod"];
-            /** @description จำเป็นเมื่อ fulfillmentMethod = DELIVERY (PICKUP ไม่สนใจ field นี้) · DELIVERY ใช้ได้เฉพาะ ROOM_ACTIVITY */
+            /** @description จำเป็นเมื่อ fulfillmentMethod = DELIVERY (PICKUP ไม่สนใจ field นี้) */
             delivery?: components["schemas"]["DeliveryRequest"] | null;
             /** @description materialId ห้ามซ้ำกัน */
             items: {
@@ -2100,11 +2100,10 @@ export interface components {
                 requestedQty: number;
             }[];
         };
-        /**
-         * @description สถานที่จัดส่ง = สถานที่ใช้งานของใบเบิก (roomId / otherLocation) จึงไม่ต้องส่งมา
-         *     ใช้ได้เฉพาะ type = ROOM_ACTIVITY (OFFICIAL ไม่มีสถานที่ใช้งาน → 400 field `fulfillmentMethod`)
-         */
+        /** @description ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่) */
         DeliveryRequest: {
+            roomId?: number | null;
+            otherLocation?: string | null;
             /**
              * Format: date
              * @description YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป
@@ -2234,7 +2233,9 @@ export interface components {
             url: string;
         };
         DeliveryInfo: {
-            /** @description สถานที่จัดส่ง = `location` ของใบเบิก (ตามการแก้ไขของเจ้าหน้าที่ด้วย) */
+            room?: components["schemas"]["Room"] | null;
+            otherLocation?: string | null;
+            /** @description ข้อความแสดงผล (ชื่อห้อง / สถานที่ที่พิมพ์) */
             location: string;
             /** Format: date */
             date: string;

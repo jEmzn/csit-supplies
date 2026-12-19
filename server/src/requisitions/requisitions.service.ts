@@ -20,6 +20,7 @@ import {
   toRequisitionSummaryDto,
 } from './requisition.mapper';
 import {
+  displayDeliveryLocation,
   displayLocation,
   PICKUP_DELIVERY,
   resolveDelivery,
@@ -70,10 +71,15 @@ export class RequisitionsService {
           const room = await tx.room.findUnique({ where: { id: input.roomId } });
           if (!room) details.push({ field: 'roomId', message: 'ไม่พบสถานที่ที่เลือก' });
         }
+        const deliveryRoomId = input.delivery?.roomId;
+        if (input.fulfillmentMethod === 'DELIVERY' && deliveryRoomId != null) {
+          const room = await tx.room.findUnique({ where: { id: deliveryRoomId } });
+          if (!room) details.push({ field: 'delivery.roomId', message: 'ไม่พบห้องที่เลือก' });
+        }
         if (details.length > 0) throw AppException.validation(details);
 
         const location = resolveLocation(input);
-        const delivery = resolveDelivery(input.fulfillmentMethod, input.delivery, input.type);
+        const delivery = resolveDelivery(input.fulfillmentMethod, input.delivery);
         const stock = await this.stock.getStockSummary(materialIds, tx);
         const insufficient: InsufficientItem[] = input.items
           .filter((item) => item.requestedQty > stock.get(item.materialId)!.available)
@@ -344,7 +350,7 @@ export class RequisitionsService {
   async prepare(user: AuthUser, id: number): Promise<RequisitionDto> {
     const r = await this.prisma.requisition.findUnique({
       where: { id },
-      include: { room: { select: { name: true } } },
+      include: { deliveryRoom: { select: { name: true } } },
     });
     if (!r) throw AppException.notFound();
     assertTransition(r.status, 'prepare');
@@ -370,7 +376,7 @@ export class RequisitionsService {
           refId: id,
           message: NotificationMessages.newDeliveryJob(
             r.number,
-            displayLocation(r),
+            displayDeliveryLocation(r),
             r.deliveryDate!,
           ),
         });

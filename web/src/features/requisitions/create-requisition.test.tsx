@@ -271,7 +271,7 @@ describe("ReviewScreen (S-03)", () => {
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toContain('"lines":[]');
   });
 
-  it("UC-03: delivery goes to the usage room (no separate place picker), validates and submits the delivery details", async () => {
+  it("UC-03: choosing delivery defaults the place to the usage room, validates and submits the delivery details", async () => {
     seedDraft({ header: { type: "ROOM_ACTIVITY", room: 3, otherLocation: "" }, lines: [line(pen, 1)] });
     const { calls } = mockFetch({
       ...baseRoutes(),
@@ -282,13 +282,8 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.queryByTestId("delivery-fields")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId("fulfillment-DELIVERY"));
-    expect(screen.queryByTestId("delivery-room-select")).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("delivery-place")).toHaveTextContent("SC2-305"));
-    expect(screen.getByTestId("review-delivery-location")).toHaveTextContent("SC2-305");
-
-    // changing the usage room changes the delivery place too
-    await pickOption("room-select", "SC2-201");
-    expect(screen.getByTestId("delivery-place")).toHaveTextContent("SC2-201");
+    await waitFor(() => expect(screen.getByTestId("delivery-room-select")).toHaveTextContent("SC2-305"));
+    expect(screen.getByTestId("review-fulfillment")).toHaveTextContent("ให้จัดส่ง");
 
     // date is required: the first submit only shows the field error
     await userEvent.click(screen.getByTestId("review-submit"));
@@ -300,31 +295,14 @@ describe("ReviewScreen (S-03)", () => {
     await userEvent.click(screen.getByTestId("delivery-handover-LEAVE_ALLOWED"));
     await userEvent.type(screen.getByTestId("delivery-note"), "วางหน้าห้องได้");
     expect(screen.getByTestId("review-delivery-date")).toHaveTextContent("ช่วงบ่าย");
+    expect(screen.getByTestId("review-delivery-handover")).toHaveTextContent("วางไว้ ณ จุดที่ระบุได้");
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/9"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     expect(post.body).toMatchObject({
-      type: "ROOM_ACTIVITY", roomId: 1,
       fulfillmentMethod: "DELIVERY",
-      delivery: { date: todayBangkok(), slot: "AFTERNOON", handoverPreference: "LEAVE_ALLOWED", note: "วางหน้าห้องได้" },
+      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", handoverPreference: "LEAVE_ALLOWED", note: "วางหน้าห้องได้" },
     });
-    expect((post.body as { delivery: object }).delivery).not.toHaveProperty("roomId");
-  });
-
-  it("UC-03: OFFICIAL has no usage place, so delivery is disabled and switching to it falls back to pickup", async () => {
-    seedDraft({
-      header: { type: "ROOM_ACTIVITY", room: 3, otherLocation: "" },
-      lines: [line(pen, 1)],
-      fulfillment: { method: "DELIVERY", date: todayBangkok(), slot: "ANY", handoverPreference: "HAND_ONLY", note: "" },
-    });
-    mockFetch(baseRoutes());
-    renderWithProviders(<ReviewScreen />, { user: requester });
-    expect(screen.getByTestId("review-fulfillment")).toHaveTextContent("ให้จัดส่ง");
-    await userEvent.click(within(screen.getByTestId("review-type-card-OFFICIAL")).getByText("เพื่อใช้ในงานราชการ"));
-    expect(screen.getByTestId("review-fulfillment")).toHaveTextContent("มารับเอง");
-    const option = screen.getByTestId("fulfillment-DELIVERY");
-    expect(within(option).getByRole("radio")).toBeDisabled();
-    expect(option).toHaveTextContent("เลือกให้จัดส่งไม่ได้");
   });
 
   it("409 INSUFFICIENT_AVAILABLE: stays on the page and highlights the rows with the latest available", async () => {

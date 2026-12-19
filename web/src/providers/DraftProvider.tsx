@@ -50,8 +50,7 @@ function load(): DraftState {
       if (parsed?.header && Array.isArray(parsed.lines)) {
         const { type, room, otherLocation } = parsed.header;
         // drafts saved before the delivery feature have no `fulfillment`
-        const { method, date, slot, handoverPreference, note } = { ...EMPTY_FULFILLMENT, ...parsed.fulfillment };
-        const fulfillment = { method, date, slot, handoverPreference, note };
+        const fulfillment = { ...EMPTY_FULFILLMENT, ...parsed.fulfillment };
         return { header: { type, room, otherLocation }, lines: parsed.lines, fulfillment };
       }
     }

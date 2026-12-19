@@ -32,6 +32,8 @@ export function resolveLocation(input: LocationInput): ResolvedLocation {
 }
 
 export interface DeliveryInput {
+  roomId?: number | null;
+  otherLocation: string | null;
   date: string;
   slot: DeliverySlot;
   handoverPreference: HandoverPreference;
@@ -41,6 +43,8 @@ export interface DeliveryInput {
 /** Requisition columns written for the chosen fulfillment method. */
 export interface ResolvedDelivery {
   fulfillmentMethod: 'PICKUP' | 'DELIVERY';
+  deliveryRoomId: number | null;
+  deliveryOtherLocation: string | null;
   deliveryDate: string | null;
   deliverySlot: DeliverySlot | null;
   handoverPreference: HandoverPreference | null;
@@ -49,6 +53,8 @@ export interface ResolvedDelivery {
 
 export const PICKUP_DELIVERY: ResolvedDelivery = {
   fulfillmentMethod: 'PICKUP',
+  deliveryRoomId: null,
+  deliveryOtherLocation: null,
   deliveryDate: null,
   deliverySlot: null,
   handoverPreference: null,
@@ -58,24 +64,22 @@ export const PICKUP_DELIVERY: ResolvedDelivery = {
 /**
  * UC-03 delivery extension:
  * - PICKUP: every delivery column is null (delivery details sent anyway are ignored)
- * - DELIVERY: delivered to the usage place of the requisition, so only ROOM_ACTIVITY
- *   (which always has a room or a typed place) can be delivered; OFFICIAL has no place -> 400
+ * - DELIVERY: needs a delivery place = roomId OR otherLocation (roomId wins when both are sent)
  */
 export function resolveDelivery(
   method: 'PICKUP' | 'DELIVERY',
   input: DeliveryInput | null | undefined,
-  type: RequisitionType,
 ): ResolvedDelivery {
   if (method === 'PICKUP') return PICKUP_DELIVERY;
-  if (type !== 'ROOM_ACTIVITY') {
-    throw AppException.field(
-      'fulfillmentMethod',
-      'ใบเบิกเพื่อใช้ในงานราชการไม่มีสถานที่ใช้งาน จึงเลือกให้จัดส่งไม่ได้ กรุณาเลือกมารับเอง',
-    );
-  }
   if (!input) throw AppException.field('delivery', 'กรุณาระบุข้อมูลการจัดส่ง');
+  const hasRoom = input.roomId !== undefined && input.roomId !== null;
+  if (!hasRoom && !input.otherLocation) {
+    throw AppException.field('delivery.otherLocation', 'กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง');
+  }
   return {
     fulfillmentMethod: 'DELIVERY',
+    deliveryRoomId: hasRoom ? input.roomId! : null,
+    deliveryOtherLocation: hasRoom ? null : input.otherLocation,
     deliveryDate: input.date,
     deliverySlot: input.slot,
     handoverPreference: input.handoverPreference,
@@ -89,6 +93,14 @@ export function displayLocation(r: {
   otherLocation: string | null;
 }): string {
   return r.room?.name ?? r.otherLocation ?? '';
+}
+
+/** Delivery place display text: room name ?? typed place. */
+export function displayDeliveryLocation(r: {
+  deliveryRoom?: { name: string } | null;
+  deliveryOtherLocation: string | null;
+}): string {
+  return r.deliveryRoom?.name ?? r.deliveryOtherLocation ?? '';
 }
 
 export interface RequisitionItemForAck {

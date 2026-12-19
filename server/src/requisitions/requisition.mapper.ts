@@ -1,12 +1,13 @@
 import type { Prisma } from '@prisma/client';
 import { toBangkokIso, toBangkokIsoOrNull } from '../common/time/bangkok';
-import { displayLocation } from './requisition.rules';
+import { displayDeliveryLocation, displayLocation } from './requisition.rules';
 
 const userRef = { select: { id: true, name: true } } as const;
 
 export const requisitionInclude = {
   requester: userRef,
   room: { select: { id: true, name: true } },
+  deliveryRoom: { select: { id: true, name: true } },
   courier: userRef,
   deliveryPhotos: { select: { id: true }, orderBy: { id: 'asc' } },
   acknowledgedBy: userRef,
@@ -36,8 +37,9 @@ export const deliveryPhotoPath = (requisitionId: number, photoId: number) =>
 export function toDeliveryInfo(r: RequisitionWithRelations) {
   if (r.fulfillmentMethod !== 'DELIVERY') return null;
   return {
-    // delivered to the usage place: follows the officer's location edits too
-    location: displayLocation(r),
+    room: r.deliveryRoom,
+    otherLocation: r.deliveryOtherLocation,
+    location: displayDeliveryLocation(r),
     date: r.deliveryDate!,
     slot: r.deliverySlot!,
     handoverPreference: r.handoverPreference!,

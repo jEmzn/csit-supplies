@@ -65,6 +65,7 @@ describe('createRequisitionSchema delivery fields', () => {
   const base = { type: 'OFFICIAL', items: [{ materialId: 1, requestedQty: 1 }] };
   const shift = (days: number) => bangkokDateString(new Date(Date.now() + days * 86_400_000));
   const delivery = {
+    otherLocation: 'ห้องพักอาจารย์',
     date: shift(1),
     slot: 'ANY',
     handoverPreference: 'HAND_ONLY',

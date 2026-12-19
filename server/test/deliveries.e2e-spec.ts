@@ -18,6 +18,8 @@ describe('Delivery (e2e)', () => {
     otherLocation: null,
     fulfillmentMethod: 'DELIVERY',
     delivery: {
+      roomId: null,
+      otherLocation: 'ห้องพักอาจารย์ SC2-310',
       date: dayFromToday(0),
       slot: 'MORNING',
       handoverPreference: 'LEAVE_ALLOWED',
@@ -64,7 +66,9 @@ describe('Delivery (e2e)', () => {
         status: 'PENDING',
         fulfillmentMethod: 'DELIVERY',
         delivery: {
-          location: 'SC2-201',
+          room: null,
+          otherLocation: 'ห้องพักอาจารย์ SC2-310',
+          location: 'ห้องพักอาจารย์ SC2-310',
           date: dayFromToday(0),
           slot: 'MORNING',
           handoverPreference: 'LEAVE_ALLOWED',
@@ -82,34 +86,30 @@ describe('Delivery (e2e)', () => {
       });
     });
 
-    it("delivers to the usage place: a typed place, and it follows the officer's location edit", async () => {
+    it('uses the delivery room name as the delivery location', async () => {
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', {
-          ...deliveryBody(),
-          roomId: null,
-          otherLocation: 'ห้องพักอาจารย์ SC2-310',
-        })
+        .post('/requisitions', deliveryBody({ roomId: 2, otherLocation: 'ignored' }))
         .expect(201);
-      expect(res.body.delivery.location).toBe('ห้องพักอาจารย์ SC2-310');
-      const edited = await ctx
-        .as('officer')
-        .patch(`/requisitions/${res.body.id}/location`, { roomId: 2 })
-        .expect(200);
-      expect(edited.body.delivery.location).toBe('SC2-202');
-    });
-
-    it('OFFICIAL requisitions (no usage place) cannot be delivered', async () => {
-      const res = await ctx
-        .as('requester1')
-        .post('/requisitions', { ...deliveryBody(), type: 'OFFICIAL', roomId: null })
-        .expect(400);
-      expect(res.body.error.details[0]).toMatchObject({ field: 'fulfillmentMethod' });
-      expect(res.body.error.details[0].message).toContain('มารับเอง');
+      expect(res.body.delivery).toMatchObject({
+        room: { id: 2, name: 'SC2-202' },
+        otherLocation: null,
+        location: 'SC2-202',
+      });
     });
 
     it.each([
       ['no delivery details', { delivery: null }, 'delivery'],
+      [
+        'no place',
+        { delivery: { ...deliveryBody().delivery, otherLocation: '' } },
+        'delivery.otherLocation',
+      ],
+      [
+        'unknown room',
+        { delivery: { ...deliveryBody().delivery, roomId: 9999 } },
+        'delivery.roomId',
+      ],
       [
         'a past date',
         { delivery: { ...deliveryBody().delivery, date: dayFromToday(-1) } },
@@ -135,7 +135,7 @@ describe('Delivery (e2e)', () => {
       for (const courier of ['courier1', 'courier2'] as const) {
         const job = (await notificationsOf(courier)).find((n) => n.refId === id);
         expect(job).toMatchObject({ type: 'NEW_DELIVERY_JOB' });
-        expect(job!.message).toContain('ส่งที่ SC2-201');
+        expect(job!.message).toContain('ห้องพักอาจารย์ SC2-310');
       }
       const requester = (await notificationsOf('requester1')).find(
         (n) => n.refId === id && n.type === 'REQUISITION_PREPARED',
@@ -187,7 +187,7 @@ describe('Delivery (e2e)', () => {
       expect(res.body.items[0]).toMatchObject({
         status: 'PREPARED',
         requester: { id: 1 },
-        location: 'SC2-201',
+        location: 'ห้องพักอาจารย์ SC2-310',
         date: dayFromToday(0),
         slot: 'MORNING',
         handoverPreference: 'LEAVE_ALLOWED',
