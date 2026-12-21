@@ -22,6 +22,7 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
 import { RequisitionTypeFields, useRequisitionRooms } from "./RequisitionTypeFields";
 import { ReviewMaterialRow } from "./ReviewMaterialRow";
+import { RequesterSignatureField } from "./RequesterSignatureField";
 
 const REVIEW_MATERIALS_KEY = ["materials", "review"] as const;
 const STOCK_REFRESH_MS = 10_000;
@@ -46,6 +47,7 @@ export function ReviewScreen() {
   const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : rooms.data?.find((room) => room.id === header.room)?.name;
   const headerFields = useRef<HTMLFieldSetElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [signature, setSignature] = useState<File | null>(null);
 
   const [serverErrors, setServerErrors] = useState<string[]>([]);
 
@@ -71,7 +73,7 @@ export function ReviewScreen() {
   const hasShortage = reviewLines.some(({ line, available }) => line.qty > available);
 
   const submit = useMutation({
-    mutationFn: () => api.createRequisition(buildCreateRequisitionBody(header, lines)),
+    mutationFn: (file: File) => api.createRequisition(buildCreateRequisitionBody(header, lines), file),
     onSuccess: (req) => {
       draft.clear();
       toast.success(REQUISITIONS_TEXT.submissionSuccess(req.number));
@@ -104,12 +106,13 @@ export function ReviewScreen() {
   });
 
   function confirmSubmit() {
+    if (!signature || itemsError || hasShortage || submit.isPending) return;
     setSubmitAttempted(true);
     if (Object.keys(headerErrors).length > 0) {
       headerFields.current?.focus();
       return;
     }
-    submit.mutate();
+    submit.mutate(signature);
   }
 
   const reviewHeading = (
@@ -197,6 +200,10 @@ export function ReviewScreen() {
                 </fieldset>
               </CardSection>
 
+              <CardSection title={REQUISITIONS_TEXT.requesterSignature} className="min-w-0 p-3 sm:p-4">
+                <RequesterSignatureField hasSignature={Boolean(signature)} disabled={submit.isPending} onChange={setSignature} />
+              </CardSection>
+
               <CardSection title={REQUISITIONS_TEXT.reviewSummary} className="min-w-0 p-3">
                 <DetailList
                   className="gap-2 sm:grid-cols-1 [&>div]:grid [&>div]:grid-cols-[auto_minmax(0,1fr)] [&>div]:gap-3 [&_dd]:text-end [&_dd]:text-sm [&_dd]:wrap-break-word"
@@ -220,8 +227,15 @@ export function ReviewScreen() {
                       : []),
                     { label: REQUISITIONS_TEXT.itemCount, value: lines.length, testId: "review-item-count" },
                     { label: REQUISITIONS_TEXT.totalQuantity, value: REQUISITIONS_TEXT.totalUnits(cartTotalQty(lines)), testId: "review-total-quantity" },
+                    ...(signature ? [{ label: REQUISITIONS_TEXT.requesterSignature, value: REQUISITIONS_TEXT.requesterSignatureReady }] : []),
                   ]}
                 />
+                {!signature && (
+                  <Alert className="mt-3 flex items-start gap-2 border-warning-700/30 bg-warning-50 px-3 py-2 text-warning-700" data-testid="review-signature-warning">
+                    <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    {REQUISITIONS_TEXT.requesterSignatureRequired}
+                  </Alert>
+                )}
               </CardSection>
             </div>
 
@@ -231,7 +245,7 @@ export function ReviewScreen() {
                 className="w-full"
                 onClick={confirmSubmit}
                 loading={submit.isPending}
-                disabled={!header.type || Boolean(itemsError) || hasShortage}
+                disabled={!signature || !header.type || Boolean(itemsError) || hasShortage}
                 data-testid="review-submit"
               >
                 {REQUISITIONS_TEXT.confirmSubmit}

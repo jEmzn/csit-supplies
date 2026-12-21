@@ -160,7 +160,7 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
     const before = await report(now.year, now.month);
     const cancelled = await ctx
       .as('requester1')
-      .post('/requisitions', {
+      .createRequisition({
         type: 'OFFICIAL',
         items: [{ materialId: 2, requestedQty: 1 }],
       })

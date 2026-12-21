@@ -59,7 +59,7 @@ describe('Notifications (e2e) — all 7 types', () => {
   it('NEW_REQUISITION -> every officer, message per FR-12', async () => {
     const res = await ctx
       .as('requester1')
-      .post('/requisitions', {
+      .createRequisition({
         type: 'ROOM_ACTIVITY',
         roomId: 1,
         items: [
@@ -84,7 +84,7 @@ describe('Notifications (e2e) — all 7 types', () => {
   it('REQUISITION_CANCELLED -> every officer', async () => {
     const created = await ctx
       .as('requester2')
-      .post('/requisitions', {
+      .createRequisition({
         type: 'OFFICIAL',
         items: [{ materialId: 9, requestedQty: 1 }],
       })

@@ -30,13 +30,13 @@ function addDays(days: number) {
 }
 
 describe("PurchaseRequestDialog (S-05)", () => {
-  it("?materialId= pre-selects the material (in-system mode)", async () => {
+  it("locks the material pre-selected by a material ID link", async () => {
     mockFetch({ "GET /materials": { body: catalogue } });
     renderWithProviders(<PurchaseRequestDialog initialMaterialId={3} onClose={() => {}} />, { user: requester });
     expect(await screen.findByTestId("selected-material-name")).toHaveTextContent("กระดาษ A4 80 แกรม");
     expect(screen.getByTestId("selected-material")).toHaveTextContent("PP-001 · หน่วยนับ รีม");
     expect(screen.getByTestId("selected-material-available")).toHaveTextContent("ยอดที่เบิกได้ตอนนี้ 0 รีม");
-    expect(screen.getByTestId("mode-existing")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("mode-existing")).not.toBeInTheDocument();
     expect(screen.getByLabelText(/จำนวน \(รีม\)/)).toBeInTheDocument();
   });
 
@@ -174,8 +174,14 @@ describe("PurchaseRequestDialog (S-05)", () => {
   });
 
   it("sends multiple materials together using one reason and needed date", async () => {
-    const { calls } = mockFetch({ "POST /purchase-requests": { status: 201, body: purchaseRequest() } });
-    renderWithProviders(<PurchaseRequestDialog initialMaterial={paper} onClose={() => {}} />, { user: requester });
+    const { calls } = mockFetch({
+      "GET /materials": { body: catalogue },
+      "POST /purchase-requests": { status: 201, body: purchaseRequest() },
+    });
+    renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
+    await userEvent.click(screen.getByTestId("mode-existing"));
+    await userEvent.type(screen.getByTestId("material-autocomplete"), paper.code);
+    await userEvent.click(await screen.findByRole("option", { name: /กระดาษ A4 80 แกรม/ }));
     await userEvent.click(screen.getByTestId("mode-new"));
     await userEvent.type(screen.getByTestId("pr-material-name"), "กล่องเก็บเอกสาร");
     await userEvent.type(screen.getByTestId("pr-reason"), "ใช้จัดเอกสาร");

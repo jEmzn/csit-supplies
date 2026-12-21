@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pickDate, pickOption } from "@/test/controls";
 import { todayBangkok } from "@/lib/date";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewRequisitionScreen } from "./NewRequisitionScreen";
 import { ReviewScreen } from "./ReviewScreen";
@@ -21,7 +21,7 @@ const baseRoutes = () => ({
 });
 
 describe("NewRequisitionScreen (S-02)", () => {
-  it("renders material cards and opens the purchase dialog with the out-of-stock item prefilled", async () => {
+  it("opens a single-material purchase request from the out-of-stock card", async () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
     const cards = await screen.findAllByTestId("material-card");
@@ -38,8 +38,20 @@ describe("NewRequisitionScreen (S-02)", () => {
     expect(within(cards[2]).getByTestId("out-of-stock-badge")).toBeInTheDocument();
     expect(within(cards[2]).queryByTestId("add-to-cart")).not.toBeInTheDocument();
     await userEvent.click(within(cards[2]).getByTestId("purchase-request-material"));
-    expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
-    expect(screen.getByTestId("selected-material-name")).toHaveTextContent(paper.name);
+    const dialog = within(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" }));
+    expect(dialog.getAllByTestId("selected-material")).toHaveLength(1);
+    expect(dialog.getByTestId("selected-material-name")).toHaveTextContent(paper.name);
+    for (const testId of ["mode-existing", "mode-new", "material-autocomplete", "pr-add-new-material", "clear-material"]) {
+      expect(dialog.queryByTestId(testId)).not.toBeInTheDocument();
+    }
+    const minus = dialog.getByRole("button", { name: /^ลดจำนวน/ });
+    expect(minus).toBeDisabled();
+    await userEvent.click(dialog.getByRole("button", { name: /^เพิ่มจำนวน/ }));
+    expect(dialog.getByTestId("pr-quantity")).toHaveValue("2");
+    await userEvent.click(minus);
+    expect(dialog.getByTestId("pr-quantity")).toHaveValue("1");
+    expect(minus).toBeDisabled();
+    expect(dialog.getByTestId("selected-material-name")).toHaveTextContent(paper.name);
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -216,6 +228,23 @@ function seedDraft(draft: DraftState) {
 }
 const line = (m: typeof pen, qty: number) => ({ materialId: m.id, code: m.code, name: m.name, model: m.model ?? null, unit: m.unit, qty, available: m.available });
 
+async function attachReviewSignature() {
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:signature";
+    static revokeObjectURL = () => {};
+  });
+  const file = new File(["signature"], "signature.png", { type: "image/png" });
+  await userEvent.upload(screen.getByLabelText("เลือกรูปลายเซ็น"), file);
+  const preview = screen.getByTestId("requester-signature-preview");
+  return { file, preview };
+}
+
+async function signReview() {
+  const { file, preview } = await attachReviewSignature();
+  fireEvent.load(preview);
+  return file;
+}
+
 describe("ReviewScreen (S-03)", () => {
   it("empty cart shows an empty state", () => {
     mockFetch(baseRoutes());
@@ -246,7 +275,7 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getByTestId("review-row")).toHaveTextContent(pen.name);
   });
 
-  it("reviews an existing draft, omits legacy purpose and submits the items", async () => {
+  it("requires a loaded signature, then submits the items and signature without legacy purpose", async () => {
     const savedHeader = { type: "ROOM_ACTIVITY" as const, room: 1, otherLocation: "", purpose: "ใช้สอน" };
     seedDraft({ header: savedHeader, lines: [line(pen, 2), line(brush, 1)] });
     const { calls } = mockFetch({
@@ -259,10 +288,26 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getAllByTestId("review-row")).toHaveLength(2);
     expect(screen.queryByRole("textbox", { name: /วัตถุประสงค์/ })).not.toBeInTheDocument();
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).not.toContain("purpose");
+    expect(screen.getByTestId("review-signature-warning")).toHaveTextContent("กรุณาเซ็นหรือแนบรูปลายเซ็นก่อนส่งใบเบิกวัสดุ");
+    expect(screen.getByTestId("review-submit")).toBeDisabled();
+    const { preview } = await attachReviewSignature();
+    expect(screen.getByTestId("review-submit")).toBeDisabled();
+    fireEvent.error(preview);
+    expect(screen.getByRole("alert")).toHaveTextContent("ไม่สามารถเปิดรูปลายเซ็นได้");
+    expect(screen.getByTestId("review-submit")).toBeDisabled();
+    await signReview();
+    expect(screen.queryByTestId("review-signature-warning")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "ล้างลายเซ็น" }));
+    expect(screen.getByTestId("review-signature-warning")).toBeInTheDocument();
+    expect(screen.getByTestId("review-submit")).toBeDisabled();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    const file = await signReview();
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/8"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
-    expect(post.body).toEqual({
+    const form = post.body as FormData;
+    expect(form.get("signature")).toBe(file);
+    expect(JSON.parse(String(form.get("requisition")))).toEqual({
       type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null,
       items: [{ materialId: 1, requestedQty: 2 }, { materialId: 4, requestedQty: 1 }],
     });
@@ -286,6 +331,7 @@ describe("ReviewScreen (S-03)", () => {
       },
     });
     renderWithProviders(<ReviewScreen />, { user: requester });
+    await signReview();
     await userEvent.click(await screen.findByTestId("review-submit"));
     expect(await screen.findByTestId("conflict-note")).toHaveTextContent("จำนวนไม่เพียงพอ · เบิกได้ 1 อัน");
     expect(router.push).not.toHaveBeenCalled();
@@ -316,6 +362,7 @@ describe("ReviewScreen (S-03)", () => {
       },
     });
     renderWithProviders(<ReviewScreen />, { user: requester });
+    await signReview();
     await userEvent.click(await screen.findByTestId("review-submit"));
     expect(await screen.findByTestId("conflict-note")).toHaveTextContent("รายการวัสดุหมด");
     expect(screen.getByText(brush.name).parentElement).toHaveClass("line-through", "text-neutral-500");
@@ -363,6 +410,7 @@ describe("ReviewScreen (S-03)", () => {
       },
     });
     renderWithProviders(<ReviewScreen />, { user: requester });
+    await signReview();
     await userEvent.click(await screen.findByTestId("review-submit"));
     expect(await screen.findByTestId("review-errors")).toHaveTextContent("ปากกาไวท์บอร์ด สีน้ำเงิน: จำนวนต้องเป็นจำนวนเต็มบวก");
   });
@@ -375,6 +423,7 @@ describe("ReviewScreen (S-03)", () => {
     expect(submit).toBeDisabled();
     expect(within(screen.getByTestId("review-type")).getByRole("img", { name: "กรุณาเลือกประเภทการเบิก" })).toBeInTheDocument();
     expect(within(screen.getByTestId("review-requester")).getByRole("img", { name: "ไม่พบข้อมูลผู้เบิก" })).toBeInTheDocument();
+    await signReview();
     await userEvent.click(submit);
     expect(calls.some((call) => call.method === "POST")).toBe(false);
     await userEvent.click(screen.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" }));
@@ -396,7 +445,8 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getByTestId("review-edit").textContent).toBe("");
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/7"));
-    expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+    const form = calls.find((call) => call.method === "POST")?.body as FormData;
+    expect(JSON.parse(String(form.get("requisition")))).toEqual({
       type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลานกิจกรรม", items: [{ materialId: pen.id, requestedQty: 2 }],
     });
   });

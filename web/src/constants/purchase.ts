@@ -10,6 +10,7 @@ export const PURCHASE_TEXT = {
   materialResults: "ผลการค้นหาวัสดุ",
   searching: "กำลังค้นหา...",
   noMaterialResults: "ไม่พบวัสดุ (ถ้าไม่มีในระบบ เลือก “วัสดุที่ไม่มีในระบบ”)",
+  linkedMaterialMissing: "ไม่พบวัสดุที่เลือกในรายการวัสดุ",
   outOfStockSuffix: " · หมด",
   noMyPurchaseRequests: "ยังไม่มีคำขอจัดซื้อเพิ่ม",
   completedNotice: "อัปเดตสถานะเป็นเสร็จสิ้นแล้ว แจ้งผู้เบิกเรียบร้อย",

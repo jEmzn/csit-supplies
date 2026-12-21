@@ -507,7 +507,7 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       expect(await ctx.stockOf(3)).toEqual({ balance: 50, available: 50 });
       await ctx
         .as('requester1')
-        .post('/requisitions', {
+        .createRequisition({
           type: 'OFFICIAL',
           items: [{ materialId: 3, requestedQty: 20 }],
         })

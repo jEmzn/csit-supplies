@@ -14,9 +14,10 @@ import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import { RequisitionDocumentsService } from './requisition-documents.service';
+import { MAX_SIGNATURE_BYTES } from './requisition-signature';
 
 const SignatureUpload = FileInterceptor('signature', {
-  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1, fieldSize: 512 },
+  limits: { fileSize: MAX_SIGNATURE_BYTES, files: 1, fields: 1, fieldSize: 512 },
 });
 const approverSchema = z.object({ name: z.string().trim().min(1).max(120) });
 

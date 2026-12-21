@@ -97,8 +97,12 @@ export const api = {
   removeMaterial: (id: number) => apiFetch<void>(`/materials/${id}`, { method: "DELETE" }),
 
   /* requisitions */
-  createRequisition: (body: CreateRequisitionRequest) =>
-    apiFetch<Requisition>("/requisitions", { method: "POST", body }),
+  createRequisition: (body: CreateRequisitionRequest, signature: File) => {
+    const form = new FormData();
+    form.set("requisition", JSON.stringify(body));
+    form.set("signature", signature);
+    return apiFetch<Requisition>("/requisitions", { method: "POST", body: form });
+  },
   myRequisitions: (page = 1, pageSize = 50) =>
     apiFetch<RequisitionSummaryPage>("/requisitions/mine", { query: { page, pageSize } }),
   requisitions: (q: OfficerRequisitionQuery = {}) =>

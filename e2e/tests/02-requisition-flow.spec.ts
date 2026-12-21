@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   addToCart, card, chooseRoom, confirmModal, findMaterial, login, loginInNewContext,
-  openNotification, openReview, submitReview, USERS,
+  openNotification, openReview, signReview, submitReview, USERS,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -114,6 +114,9 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(quantityControl).toHaveCSS('border-top-width', '1px');
     await expect(quantityControl.getByRole('button')).toHaveCount(2);
     await page.getByTestId('review-type-card-ROOM_ACTIVITY').click({ position: { x: 6, y: 6 } });
+    await expect(submit).toBeDisabled();
+    await expect(page.getByTestId('review-signature-warning')).toBeVisible();
+    await signReview(page);
     await expect(submit).toBeEnabled();
     await expect(page.getByTestId('review-location').getByRole('img', { name: 'กรุณาเลือกสถานที่ใช้งาน' })).toBeVisible();
     await submit.click();
@@ -259,8 +262,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
       await openReview(u.page);
       await chooseRoom(u.page);
     }
-    await a.page.getByTestId('review-submit').click();
-    await expect(a.page).toHaveURL(/\/requisitions\/\d+$/);
+    await submitReview(a.page);
 
     await b.page.reload();
     await expect(b.page.locator('[data-testid="review-row"][data-conflict="true"]')).toBeVisible();

@@ -85,5 +85,19 @@ describe('Requisition documents (e2e)', () => {
     expect(
       await ctx.prisma.requisitionDocumentSignatures.findUnique({ where: { requisitionId: 2 } }),
     ).toMatchObject({ approverName: 'หัวหน้าภาคคนใหม่' });
+
+    const requesterImage = await sharp({
+      create: { width: 96, height: 36, channels: 3, background: '#246735' },
+    }).png().toBuffer();
+    const signed = await ctx.as('requester1').createRequisition({
+      type: 'OFFICIAL',
+      items: [{ materialId: 1, requestedQty: 1 }],
+    }, requesterImage).expect(201);
+    const path = `/requisitions/${signed.body.id}`;
+    await ctx.as('officer').post(`${path}/acknowledge`, { items: [{ materialId: 1, issuedQty: 1 }] }).expect(200);
+    await ctx.as('officer').post(`${path}/prepare`).expect(200);
+    const signedPdf = await ctx.as('officer').get(`${path}/pdf`).expect(200);
+    expect((signedPdf.body.toString('latin1').match(/\/Subtype \/Image/g) ?? []).length)
+      .toBeGreaterThan((pdf.body.toString('latin1').match(/\/Subtype \/Image/g) ?? []).length);
   });
 });

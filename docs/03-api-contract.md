@@ -93,7 +93,9 @@ GET /materials?q=ปากกา&categoryId=1&sort=frequency&page=1&pageSize=20
 - วัสดุที่ `available = 0` **ต้องส่งมาด้วย** (FE แสดงป้าย "หมด")
 
 ### `POST /requisitions`
-Request (3 แบบ):
+ส่งแบบ `multipart/form-data` โดยใส่ข้อมูลใบเบิกเป็นข้อความ JSON ในฟิลด์ `requisition` และแนบไฟล์ลายเซ็นผู้เบิก PNG หรือ JPEG ขนาดไม่เกิน 2 MB ในฟิลด์ `signature`
+
+ตัวอย่างข้อมูลในฟิลด์ `requisition`:
 ```jsonc
 // ใช้ในห้อง: เลือกห้องจากรายการ
 { "type": "ROOM_ACTIVITY", "roomId": 1, "otherLocation": null,
@@ -109,10 +111,10 @@ Request (3 แบบ):
   "purpose": null, "items": [ { "materialId": 5, "requestedQty": 10 } ] }
 ```
 BE validate ตามลำดับ (ข้อไหนไม่ผ่านให้หยุดแล้วตอบทันที):
-1. รูปแบบข้อมูล: `type` อยู่ใน enum, `items` ≥ 1, `requestedQty` เป็นจำนวนเต็ม ≥ 1, `materialId` ไม่ซ้ำและมีอยู่จริง, `roomId` (ถ้ามี) มีอยู่จริง → ไม่ผ่านตอบ 400
+1. รูปแบบข้อมูล: ต้องแนบไฟล์ลายเซ็นที่เปิดได้, `type` อยู่ใน enum, `items` ≥ 1, `requestedQty` เป็นจำนวนเต็ม ≥ 1, `materialId` ไม่ซ้ำและมีอยู่จริง, `roomId` (ถ้ามี) มีอยู่จริง → ไม่ผ่านตอบ 400
 2. BR-3: `ROOM_ACTIVITY` ต้องมี `roomId` หรือ `otherLocation` (ไม่ว่าง) · `OFFICIAL` ไม่ต้องระบุอะไรเพิ่ม → ไม่ผ่านตอบ 400 · field ที่ไม่เกี่ยวกับ type ให้บันทึกเป็น null
 3. ใน DB transaction: คำนวณ `available` ของแต่ละรายการ ถ้ามีรายการที่ `requestedQty > available` ตอบ 409 พร้อม **ทุกรายการ** ที่ไม่พอ
-4. ออกเลข `REQ-YYYYMM-NNNN` → บันทึก (status `PENDING`) → สร้าง Notification ให้ OFFICER ทุกคน → commit
+4. ออกเลข `REQ-YYYYMM-NNNN` → บันทึกใบเบิกพร้อมลายเซ็น (status `PENDING`) → สร้าง Notification ให้ OFFICER ทุกคน → commit
 
 Response 201: `Requisition` ตัวเต็ม · 409:
 ```json

@@ -256,42 +256,23 @@ paths:
       description: |
         Role: REQUESTER
         BE ต้อง: validate → ตรวจ available ล่าสุดใน transaction → ออกเลขที่ → บันทึก (status PENDING)
-        → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
+        พร้อมลายเซ็นผู้เบิก → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CreateRequisitionRequest'
-            examples:
-              room:
-                summary: ใช้ในสถานที่และกิจกรรม (เลือกสถานที่จากรายการ)
-                value:
-                  type: ROOM_ACTIVITY
-                  roomId: 1
-                  otherLocation: null
-                  purpose: ใช้ในวิชา Software Engineering
-                  items:
-                    - { materialId: 1, requestedQty: 2 }
-                    - { materialId: 4, requestedQty: 1 }
-              activity:
-                summary: ใช้ในกิจกรรม (สถานที่อื่น)
-                value:
-                  type: ROOM_ACTIVITY
-                  roomId: null
-                  otherLocation: ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์)
-                  purpose: null
-                  items:
-                    - { materialId: 14, requestedQty: 5 }
-              official:
-                summary: ใช้ในราชการ
-                value:
-                  type: OFFICIAL
-                  roomId: null
-                  otherLocation: null
-                  purpose: null
-                  items:
-                    - { materialId: 5, requestedQty: 10 }
+              type: object
+              required: [requisition, signature]
+              properties:
+                requisition:
+                  type: string
+                  description: ข้อมูลใบเบิกวัสดุตาม CreateRequisitionRequest ในรูปแบบ JSON
+                  example: '{"type":"ROOM_ACTIVITY","roomId":1,"items":[{"materialId":1,"requestedQty":2}]}'
+                signature:
+                  type: string
+                  format: binary
+                  description: ภาพลายเซ็นผู้เบิก PNG หรือ JPEG ขนาดไม่เกิน 2 MB
       responses:
         '201':
           description: สร้างสำเร็จ
@@ -1277,6 +1258,7 @@ components:
       type: object
       required: [type, items]
       description: |
+        ข้อมูล JSON ที่ส่งในฟิลด์ requisition ของ POST /requisitions
         type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
         type = OFFICIAL → ไม่ต้องระบุสถานที่หรืองานราชการ
         field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)

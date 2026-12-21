@@ -14,6 +14,7 @@ import { useToast } from "@/providers/ToastProvider";
 import { todayBangkok, formatThaiDate } from "@/lib/date";
 import { buildPurchaseBody, buildPurchaseItem, purchaseStockErrors, validatePurchaseForm, type PurchaseErrors, type PurchaseFormValues, type PurchaseMode } from "@/lib/validation";
 import { Button } from "@/components/ui/shadcn/button";
+import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { DetailList } from "@/components/patterns/PageSections";
 import { TextAreaField, TextField } from "@/components/patterns/FormFields";
 import { DatePickerField } from "@/components/patterns/DatePickerField";
@@ -49,7 +50,7 @@ function PurchaseMaterialCard({ entry, errors, quantityTestId, onQuantityChange,
   errors?: PurchaseErrors;
   quantityTestId: string;
   onQuantityChange: (quantity: string) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   const hintId = useId();
   const errorId = useId();
@@ -67,7 +68,7 @@ function PurchaseMaterialCard({ entry, errors, quantityTestId, onQuantityChange,
       className="group relative rounded-lg border border-line bg-surface p-3 transition-colors hover:bg-primary-50/40 focus-within:bg-primary-50/40"
       data-testid={material ? "selected-material" : "new-purchase-material"}
     >
-      <div className="flex items-center justify-between gap-2 pe-7 sm:gap-4">
+      <div className={cn("flex items-center justify-between gap-2 sm:gap-4", onRemove && "pe-7")}>
         <div className="min-w-0 wrap-break-word">
           <p className="font-semibold" data-testid={material ? "selected-material-name" : undefined}>{name}</p>
           {material ? (
@@ -86,8 +87,9 @@ function PurchaseMaterialCard({ entry, errors, quantityTestId, onQuantityChange,
             variant="ghost"
             size="icon"
             className="size-8 rounded-full text-primary"
+            disabled={!onRemove && quantity === 1}
             aria-label={MATERIALS_TEXT.decreaseQuantity(name)}
-            onClick={() => quantity === 1 ? onRemove() : onQuantityChange(String((quantity ?? 2) - 1))}
+            onClick={() => quantity === 1 ? onRemove?.() : onQuantityChange(String((quantity ?? 2) - 1))}
           >
             <Minus aria-hidden />
           </Button>
@@ -115,16 +117,18 @@ function PurchaseMaterialCard({ entry, errors, quantityTestId, onQuantityChange,
           </Button>
         </div>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="absolute end-1 top-1 size-8 rounded-full text-muted hover:text-danger-700 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-        aria-label={`${PURCHASE_TEXT.removeMaterial} ${name}`}
-        onClick={onRemove}
-        data-testid="clear-material"
-      >
-        <X aria-hidden />
-      </Button>
+      {onRemove && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute end-1 top-1 size-8 rounded-full text-muted hover:text-danger-700 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+          aria-label={`${PURCHASE_TEXT.removeMaterial} ${name}`}
+          onClick={onRemove}
+          data-testid="clear-material"
+        >
+          <X aria-hidden />
+        </Button>
+      )}
       {errors?.quantity ? (
         <p id={errorId} role="alert" className="mt-1 text-sm text-danger-700" data-testid={`error-${quantityTestId}`}>{errors.quantity}</p>
       ) : stockHint && (
@@ -148,11 +152,11 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   const toast = useToast();
   const queryClient = useQueryClient();
   const nextKey = useRef(1);
-  const hasPreset = Boolean(initialMaterial) || initialMaterialId !== null;
-  const [items, setItems] = useState<DraftItem[]>(() => hasPreset
+  const singleMaterial = Boolean(initialMaterial) || initialMaterialId !== null;
+  const [items, setItems] = useState<DraftItem[]>(() => singleMaterial
     ? [{ ...EMPTY_NEW_MATERIAL, key: 0, mode: "existing", material: initialMaterial, quantity: "1" }]
     : []);
-  const [mode, setMode] = useState<PurchaseMode | null>(hasPreset ? "existing" : null);
+  const [mode, setMode] = useState<PurchaseMode | null>(null);
   const [newMaterial, setNewMaterial] = useState(EMPTY_NEW_MATERIAL);
   const [reason, setReason] = useState("");
   const [neededDate, setNeededDate] = useState("");
@@ -167,7 +171,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   const catalogue = useQuery({
     queryKey: ["materials", "all"],
     queryFn: api.allMaterials,
-    enabled: initialMaterialId !== null && items.some((item) => item.mode === "existing" && !item.material),
+    enabled: initialMaterialId !== null && !initialMaterial,
   });
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms, enabled: usage.type === "ROOM_ACTIVITY", staleTime: 5 * 60_000 });
   const roomName = rooms.data?.find((room) => room.id === usage.room)?.name ?? null;
@@ -194,8 +198,9 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
     const entry = toReviewItem(item, item.mode === "existing" ? item.material ?? preset : undefined);
     return item.mode === "existing" && !entry.material ? [] : [entry];
   });
-  const canAdd = entries.length < MAX_MATERIALS && !catalogue.isLoading;
-  const hasNewDraft = Object.values(newMaterial).some((value) => value.trim());
+  const canAdd = !singleMaterial && entries.length < MAX_MATERIALS;
+  const hasNewDraft = !singleMaterial && Object.values(newMaterial).some((value) => value.trim());
+  const waitingForMaterial = singleMaterial && entries.length === 0;
 
   const submit = useMutation({
     mutationFn: (reviewed: ReviewItem[]) => {
@@ -248,8 +253,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
   }
 
   function editItems(change: (current: DraftItem[]) => DraftItem[]) {
-    // Drop a linked preset if the catalogue no longer contains it.
-    setItems((current) => change(current.filter((item) => item.mode === "new" || item.material || preset)));
+    setItems(change);
     setFormError(null);
   }
 
@@ -280,7 +284,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
 
   function onReview(event: FormEvent) {
     event.preventDefault();
-    if (catalogue.isLoading) return;
+    if (waitingForMaterial) return;
     const reviewing = [...entries];
     const pending = hasNewDraft ? { ...newMaterial, key: nextKey.current, mode: "new" as const, quantity: "1" } : null;
     if (pending && !canAdd) {
@@ -343,7 +347,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
           <Button key="confirm" type="button" loading={submit.isPending} onClick={() => submit.mutate(review)} data-testid="confirm-modal-confirm">{COMMON_TEXT.confirm}</Button>
         </>
       ) : (
-        <Button key="review" type="submit" form={formId} variant="accent" disabled={catalogue.isLoading} data-testid="pr-submit">{PURCHASE_TEXT.reviewAndSend}</Button>
+        <Button key="review" type="submit" form={formId} variant="accent" disabled={waitingForMaterial} data-testid="pr-submit">{PURCHASE_TEXT.reviewAndSend}</Button>
       )}
     >
       {review ? (
@@ -372,6 +376,13 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
       ) : (
         <form ref={formRef} id={formId} onSubmit={onReview} noValidate className="flex flex-col gap-4" data-testid="purchase-form">
           <section className="grid gap-2">
+            {waitingForMaterial && (catalogue.isLoading ? (
+              <LoadingState />
+            ) : catalogue.isError ? (
+              <ErrorState error={catalogue.error} onRetry={() => catalogue.refetch()} />
+            ) : (
+              <Alert variant="destructive">{PURCHASE_TEXT.linkedMaterialMissing}</Alert>
+            ))}
             {entries.length > 0 && (
               <ul className="grid gap-2">
                 {entries.map((entry, index) => (
@@ -384,7 +395,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
                       editItems((current) => current.map((item) => item.key === entry.key ? { ...item, quantity } : item));
                       setLineErrors((current) => ({ ...current, [entry.key]: { ...current[entry.key], quantity: undefined } }));
                     }}
-                    onRemove={() => editItems((current) => current.filter((item) => item.key !== entry.key))}
+                    onRemove={singleMaterial ? undefined : () => editItems((current) => current.filter((item) => item.key !== entry.key))}
                   />
                 ))}
               </ul>

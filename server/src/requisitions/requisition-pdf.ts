@@ -69,6 +69,7 @@ export async function renderRequisitionPdf(
   requisition: RequisitionDto,
   preparedAt: Date,
   signatures: RequisitionDocumentSignatures,
+  requesterSignature?: Uint8Array,
 ): Promise<Buffer> {
   const official = requisition.type === 'OFFICIAL';
   const locationLabel = official
@@ -171,7 +172,7 @@ export async function renderRequisitionPdf(
         margin: [0, 10, 0, 0],
         unbreakable: true,
         stack: [
-          signature('ผู้เบิกวัสดุ', requisition.requester.name),
+          signature('ผู้เบิกวัสดุ', requisition.requester.name, requesterSignature),
           signature('เจ้าหน้าที่พัสดุ', signatures.officerName, signatures.officerSignatureImage),
           signature(
             'ผู้อนุมัติ (หัวหน้าภาควิชาคอมฯ)',

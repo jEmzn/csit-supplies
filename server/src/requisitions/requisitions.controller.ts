@@ -10,18 +10,22 @@ import {
   Query,
   Res,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
+import { AppException } from '../common/errors/app.exception';
 import { ParseIdPipe } from '../common/http/parse-id.pipe';
-import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
+import { parseOrThrow, ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import { RequisitionDocumentsService } from './requisition-documents.service';
+import { MAX_SIGNATURE_BYTES, normalizeSignature } from './requisition-signature';
 import {
   AcknowledgeInput,
   acknowledgeSchema,
-  CreateRequisitionInput,
   createRequisitionSchema,
   ListRequisitionsQuery,
   listRequisitionsSchema,
@@ -49,11 +53,25 @@ export class RequisitionsController {
 
   @Post()
   @Roles('REQUESTER')
-  create(
-    @Body(new ZodValidationPipe(createRequisitionSchema)) body: CreateRequisitionInput,
+  @UseInterceptors(FileInterceptor('signature', {
+    limits: { fileSize: MAX_SIGNATURE_BYTES, files: 1, fields: 1, fieldSize: 128 * 1024 },
+  }))
+  async create(
+    @Body('requisition') requisition: unknown,
     @CurrentUser() user: AuthUser,
+    @UploadedFile() file?: { buffer: Buffer },
   ) {
-    return this.requisitions.create(user, body);
+    if (!file?.buffer.length) {
+      throw AppException.field('signature', 'กรุณาเซ็นหรือแนบรูปลายเซ็นก่อนส่งใบเบิกวัสดุ');
+    }
+    let payload: unknown;
+    try {
+      payload = typeof requisition === 'string' ? JSON.parse(requisition) : undefined;
+    } catch {
+      throw AppException.field('requisition', 'ข้อมูลใบเบิกวัสดุไม่ถูกต้อง');
+    }
+    const body = parseOrThrow(createRequisitionSchema, payload);
+    return this.requisitions.create(user, body, await normalizeSignature(file.buffer));
   }
 
   @Get('mine')

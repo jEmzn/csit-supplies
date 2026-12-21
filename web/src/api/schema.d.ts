@@ -450,7 +450,7 @@ export interface paths {
          * สร้างและส่งใบเบิกวัสดุ (F1)
          * @description Role: REQUESTER
          *     BE ต้อง: validate → ตรวจ available ล่าสุดใน transaction → ออกเลขที่ → บันทึก (status PENDING)
-         *     → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
+         *     พร้อมลายเซ็นผู้เบิก → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
          */
         post: {
             parameters: {
@@ -461,7 +461,18 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CreateRequisitionRequest"];
+                    "multipart/form-data": {
+                        /**
+                         * @description ข้อมูลใบเบิกวัสดุตาม CreateRequisitionRequest ในรูปแบบ JSON
+                         * @example {"type":"ROOM_ACTIVITY","roomId":1,"items":[{"materialId":1,"requestedQty":2}]}
+                         */
+                        requisition: string;
+                        /**
+                         * Format: binary
+                         * @description ภาพลายเซ็นผู้เบิก PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         */
+                        signature: string;
+                    };
                 };
             };
             responses: {
@@ -1733,7 +1744,8 @@ export interface components {
             pageSize: number;
         };
         /**
-         * @description type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
+         * @description ข้อมูล JSON ที่ส่งในฟิลด์ requisition ของ POST /requisitions
+         *     type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
          *     type = OFFICIAL → ไม่ต้องระบุสถานที่หรืองานราชการ
          *     field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
          */
