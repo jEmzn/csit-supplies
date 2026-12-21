@@ -13,21 +13,27 @@ import { purchaseStatusLabel, requisitionStatusLabel, requisitionTypeLabel } fro
 import { HorizontalStatusTimeline, type StatusTimelineStep } from "@/components/patterns/HorizontalStatusTimeline";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
-import { RequestDetailLayout } from "@/components/patterns/RequestDetailLayout";
-import { Pill } from "@/components/patterns/StatusBadge";
+import { RequestDetailHeading, RequestDetailLayout } from "@/components/patterns/RequestDetailLayout";
+import { Pill, StatusBadge } from "@/components/patterns/StatusBadge";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { Button } from "@/components/ui/shadcn/button";
 import { purchaseMaterials } from "./purchase-materials";
 
 type TimelineAction = { status: PurchaseRequestStatus; content: ReactNode };
 
-export function PurchaseRequestDetails({ request, officer = false, timelineAction, trackingAction, trackingNotice }: {
+export function PurchaseRequestDetails({ request, backHref, officer = false, timelineAction, trackingAction, trackingNotice }: {
   request: PurchaseRequest;
+  backHref: string;
   officer?: boolean;
   timelineAction?: TimelineAction;
   trackingAction?: ReactNode;
   trackingNotice?: ReactNode;
 }) {
+  const heading = {
+    title: PURCHASE_TEXT.requestInfo,
+    back: { href: backHref, label: PURCHASE_TEXT.backToList },
+    reference: { label: PURCHASE_TEXT.requestNumber, number: PURCHASE_TEXT.requestCode(request.id) },
+  };
   const items = purchaseMaterials(request);
   // DONE needs the stock to be there first: the officer records receipts (any quantity) via this shortcut
   const hasCatalogueItems = items.some((item) => item.materialId !== null);
@@ -125,7 +131,7 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
     const quantity = items.reduce((total, item) => total + item.quantity, 0);
     return (
       <RequestDetailLayout
-        infoTitle={PURCHASE_TEXT.requestInfo}
+        heading={heading}
         status={{ code: request.status, label: purchaseStatusLabel(request.status) }}
         info={[
           ...info,
@@ -142,11 +148,12 @@ export function PurchaseRequestDetails({ request, officer = false, timelineActio
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <CardSection className="grid gap-3 p-3 sm:p-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <CardSection className="grid gap-2 p-2.5 sm:p-3">
+        <RequestDetailHeading {...heading} actions={<StatusBadge kind="purchase" status={request.status} />} />
         <DetailList className="grid-cols-2 gap-x-4 gap-y-2 text-sm xl:grid-cols-4 [&_dd]:wrap-break-word" items={info} />
-        <section className="min-w-0 border-t border-line pt-3">
-          <h2 className="mb-3 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
+        <section className="min-w-0 border-t border-line pt-2">
+          <h2 className="mb-2 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
           {timeline}
         </section>
       </CardSection>

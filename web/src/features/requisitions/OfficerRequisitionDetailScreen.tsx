@@ -12,13 +12,16 @@ import type { Material, Requisition } from "@/api/types";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
-import { CardSection, PageBackLink } from "@/components/patterns/PageSections";
+import { CardSection } from "@/components/patterns/PageSections";
+import { RequestDetailFallback, RequestDetailHeading } from "@/components/patterns/RequestDetailLayout";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { OfficerRequisitionLocationEditor } from "./OfficerRequisitionLocationEditor";
 import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
+
+const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
 
 interface BodyProps {
   requisition: Requisition;
@@ -83,16 +86,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   });
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <header className="flex shrink-0 flex-wrap items-center gap-2">
-        <BackToRequisitionList />
-        <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">
-          <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
-          <span data-testid="req-number">{r.number}</span>
-        </h1>
-        {r.status === "PREPARED" && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
-      </header>
-
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       {notice && (
         <Alert variant="destructive" className="shrink-0" data-testid="status-notice">
           {notice}
@@ -101,6 +95,11 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 
       <RequisitionStatusCard
         requisition={r}
+        heading={<RequestDetailHeading
+          title={REQUISITIONS_TEXT.requisitionInfo}
+          back={back}
+          actions={r.status === "PREPARED" && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
+        />}
         locationEditor={<OfficerRequisitionLocationEditor requisition={r} />}
         officerActions={{
           acknowledge: r.status === "PENDING" && (
@@ -209,15 +208,10 @@ export function OfficerRequisitionDetailScreen() {
 
   if (q.isLoading || q.isError || !q.data) {
     return (
-      <div className="space-y-3">
-        <BackToRequisitionList />
+      <RequestDetailFallback title={REQUISITIONS_TEXT.requisitionInfo} back={back}>
         {q.isLoading ? <LoadingState /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-      </div>
+      </RequestDetailFallback>
     );
   }
   return <OfficerRequisitionBody key={q.data.id} requisition={q.data} materials={materials.data} />;
-}
-
-function BackToRequisitionList() {
-  return <PageBackLink href="/officer/requisitions" label={REQUISITIONS_TEXT.backToOfficerList} />;
 }

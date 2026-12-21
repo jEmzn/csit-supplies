@@ -50,7 +50,7 @@ export const COMMON_TEXT = {
   materialList: "รายการวัสดุ",
   category: "หมวดหมู่วัสดุ",
   myRequisitions: "ใบเบิกวัสดุของฉัน",
-  itemStatus: "รายการ",
+  itemStatus: "ประวัติ",
   newRequisition: "เบิกวัสดุ",
   requisitionType: "ประเภทการเบิก",
   searchByNameOrCode: "ชื่อหรือรหัสวัสดุ",

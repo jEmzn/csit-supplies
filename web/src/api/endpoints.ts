@@ -22,6 +22,7 @@ import type {
   StockReceipt,
   StockReceiptPage,
   UpdateMaterialRequest,
+  UpdateProfileRequest,
   UpdateRequisitionLocationRequest,
   User,
 } from "./types";
@@ -84,6 +85,7 @@ export const api = {
       skipAuthRedirect: true,
     }),
   me: () => apiFetch<User>("/auth/me"),
+  updateProfile: (body: UpdateProfileRequest) => apiFetch<User>("/auth/me", { method: "PATCH", body }),
 
   /* master */
   categories: () => apiFetch<Category[]>("/categories"),

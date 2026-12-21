@@ -102,7 +102,37 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * แก้ไขโปรไฟล์ของผู้เบิกที่เข้าสู่ระบบ
+         * @description ผู้เบิกแก้ไขชื่อและตำแหน่งของบัญชีตนเองได้
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description บันทึกโปรไฟล์แล้ว */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["User"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         trace?: never;
     };
     "/categories": {
@@ -1594,6 +1624,10 @@ export interface components {
                     available: number;
                 }[];
             };
+        };
+        UpdateProfileRequest: {
+            name?: string;
+            position?: string | null;
         };
         LoginRequest: {
             /** Format: email */

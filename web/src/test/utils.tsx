@@ -18,6 +18,7 @@ export function renderWithProviders(ui: ReactElement, opts: { user?: User | null
     user,
     status: user ? "authed" : "anon",
     login: vi.fn(async () => user as User),
+    updateProfile: vi.fn(async (body) => ({ ...user as User, ...body })),
     logout: vi.fn(),
   };
   const Wrapper = ({ children }: { children: ReactNode }) => (

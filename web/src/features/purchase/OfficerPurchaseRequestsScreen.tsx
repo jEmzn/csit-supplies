@@ -66,21 +66,21 @@ export function OfficerPurchaseRequestsScreen() {
           const selected = TAB_VALUES.find((status) => status === value);
           if (selected) resetPage(setTab)(selected);
         }}
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
       >
         <StatusTabsList workflow={WORKFLOW_TABS} cancelledLabel={purchaseStatusLabel("CANCELLED")} counts={counts} />
         {TAB_VALUES.map((value) => (
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
             {value === tab && (
-              <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2.5 sm:p-3">
+                <div className="grid shrink-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   <DatePickerField label={PURCHASE_TEXT.requestedMonth} mode="month" value={month} onValueChange={resetPage(setMonth)} data-testid="filter-month" id="filter-month" />
                   <TextField label={PURCHASE_TEXT.requester} placeholder={PURCHASE_TEXT.searchRequester} value={requester} onChange={(e) => resetPage(setRequester)(e.target.value)} id="filter-requester" />
                   <TextField label={PURCHASE_TEXT.location} placeholder={REQUISITIONS_TEXT.searchLocation} value={location} onChange={(e) => resetPage(setLocation)(e.target.value)} id="filter-location" />
                   <TextField label={PURCHASE_TEXT.materialName} placeholder={PURCHASE_TEXT.searchMaterialName} value={material} onChange={(e) => resetPage(setMaterial)(e.target.value)} id="filter-material" />
                 </div>
 
-                <div className="mt-5 flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                   {q.isLoading ? (
                     <LoadingState />
                   ) : q.isError ? (

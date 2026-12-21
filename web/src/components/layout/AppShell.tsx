@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { usePurchaseRequestTabCounts } from "@/features/purchase/status-counts";
 import { useRequisitionTabCounts } from "@/features/requisitions/status-counts";
 import { cn } from "@/lib/cn";
@@ -10,12 +10,10 @@ import { useAuth } from "@/providers/AuthProvider";
 import { AppFooter } from "./AppFooter";
 import { AppHeader } from "./AppHeader";
 import { OfficerSidebar } from "./OfficerSidebar";
-import { RequesterNavigation } from "./RequesterNavigation";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
-  const { id } = useParams<{ id?: string }>();
   const main = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -23,9 +21,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const footerScrolls = pathname === "/requisitions/new";
   const isRequisitionReview = pathname === "/requisitions/new/review";
   const mobilePageScrolls = !isOfficer && (pathname === REQUESTER_STATUS_PATH || isRequisitionReview);
-  const isRequesterDetail = Boolean(id) && (pathname.startsWith("/requisitions/") || pathname.startsWith("/purchase-requests/"));
-  const hasRequesterNavigation = !isOfficer && !isRequisitionReview && !isRequesterDetail;
-  const showRequesterSidebar = hasRequesterNavigation && !footerScrolls && !mobilePageScrolls;
   const requisitionCounts = useRequisitionTabCounts(isOfficer ? user?.id : undefined, null, { poll: pathname !== "/officer/requisitions" });
   const purchaseCounts = usePurchaseRequestTabCounts(isOfficer ? user?.id : undefined, null, { poll: true });
   const menuCounts = { REQUISITION: requisitionCounts.ALL, PURCHASE_REQUEST: purchaseCounts.ALL };
@@ -42,8 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       "app-shell flex h-dvh flex-col overflow-hidden pt-(--app-header-height)",
       sidebarCollapsed ? "[--officer-sidebar-width:4rem]" : "[--officer-sidebar-width:var(--app-sidebar-width)]",
     )}>
-      <AppHeader user={user} logout={logout} counts={menuCounts} hasMobileNavigation={hasRequesterNavigation} />
-      {hasRequesterNavigation && <RequesterNavigation placement="header" />}
+      <AppHeader user={user} logout={logout} counts={menuCounts} />
       {isOfficer && (
         <OfficerSidebar counts={menuCounts} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
       )}
@@ -61,22 +55,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           ref={main}
           tabIndex={-1}
           className={cn(
-            "flex w-full min-w-0 flex-1 flex-col px-(--app-page-gutter) py-5 sm:py-6",
+            "flex w-full min-w-0 flex-1 flex-col",
+            isOfficer
+              ? "officer-workspace @container/officer p-2.5 sm:p-3"
+              : cn("px-(--app-page-gutter)", footerScrolls || isRequisitionReview ? "py-(--catalogue-offset)" : "py-5 sm:py-6"),
             !footerScrolls && "min-h-0 overflow-auto overscroll-contain",
             mobilePageScrolls && "max-md:min-h-fit max-md:overflow-visible",
-            isOfficer && "officer-workspace @container/officer",
           )}
         >
-          {showRequesterSidebar ? (
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:flex-row md:gap-5">
-              <div className="hidden shrink-0 self-start md:sticky md:top-6 md:block md:w-(--requester-sidebar-width)">
-                <RequesterNavigation />
-              </div>
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-            </div>
-          ) : children}
+          {children}
         </main>
-        <AppFooter className={footerScrolls ? "max-lg:mb-14" : undefined} />
+        {!isOfficer && <AppFooter className={footerScrolls ? "max-lg:mb-14" : undefined} />}
       </div>
     </div>
   );

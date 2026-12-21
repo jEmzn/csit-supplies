@@ -77,6 +77,29 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Auth]
+      summary: แก้ไขโปรไฟล์ของผู้เบิกที่เข้าสู่ระบบ
+      description: ผู้เบิกแก้ไขชื่อและตำแหน่งของบัญชีตนเองได้
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: บันทึกโปรไฟล์แล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /categories:
     get:
@@ -1109,6 +1132,14 @@ components:
               available: 0
 
     # ---------- Auth ----------
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        position: { type: string, nullable: true, maxLength: 120 }
+
     LoginRequest:
       type: object
       required: [email, password]

@@ -7,11 +7,16 @@
   --app-page-gutter: clamp(1rem, 3vw, 3rem);
   --app-sidebar-width: 13.5rem;
   --requester-sidebar-width: 13rem;
+  --catalogue-offset: 0.75rem;
 }
 
 body:has(.app-shell) {
   min-height: 0;
   overflow: hidden;
+}
+
+@media (width >= 40rem) {
+  :root { --catalogue-offset: 1rem; }
 }
 
 @media (width >= 80rem) {
@@ -69,6 +74,26 @@ input, select, textarea { font-size: 1rem; }
 @keyframes status-travel {
   0% { transform: translateX(-100%); }
   80%, 100% { transform: translateX(300%); }
+}
+
+@keyframes account-drawer-enter {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes account-drawer-exit {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes account-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes account-backdrop-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 [data-sonner-toaster][data-x-position="center"].app-toaster {

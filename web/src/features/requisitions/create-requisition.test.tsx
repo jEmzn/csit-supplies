@@ -26,13 +26,13 @@ describe("NewRequisitionScreen (S-02)", () => {
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
     const cards = await screen.findAllByTestId("material-card");
     expect(cards).toHaveLength(3);
-    const catalogueHeading = screen.getByRole("heading", { name: "รายการวัสดุ" });
-    expect(catalogueHeading.parentElement).toContainElement(screen.getByTestId("material-search"));
-    expect(screen.getByTestId("material-search")).toHaveClass("rounded-full");
-    const requesterNav = screen.getByTestId("main-nav");
-    expect(requesterNav.parentElement).toContainElement(screen.getByTestId("desktop-material-filters"));
+    const search = screen.getByTestId("material-search");
+    expect(screen.getByTestId("material-list-header")).toContainElement(search);
+    expect(search).toHaveClass("w-full", "rounded-full");
+    expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
+    expect(search.closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByTestId("material-list").closest('[data-slot="card"]')).toBeNull();
     expect(screen.queryByTestId("requisition-type-fields")).not.toBeInTheDocument();
-    expect(within(requesterNav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "รายการ"]);
     expect(within(cards[0]).getByTestId("material-balance")).toHaveTextContent("30");
     expect(within(cards[0]).getByTestId("material-available")).toHaveTextContent("28");
     expect(within(cards[2]).getByTestId("out-of-stock-badge")).toBeInTheDocument();
@@ -90,7 +90,9 @@ describe("NewRequisitionScreen (S-02)", () => {
     await screen.findAllByTestId("material-card");
     await userEvent.type(screen.getByTestId("material-search"), "ปากกา");
     const desktopFilters = within(screen.getByTestId("desktop-material-filters"));
-    await userEvent.click(desktopFilters.getByRole("checkbox", { name: "เครื่องเขียน" }));
+    const stationery = desktopFilters.getByRole("checkbox", { name: "เครื่องเขียน" });
+    expect(stationery.closest("label")?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    await userEvent.click(stationery);
     await userEvent.click(desktopFilters.getByRole("radio", { name: "ความถี่" }));
     await waitFor(() => {
       const last = calls.filter((c) => c.path === "/materials").at(-1)!;
@@ -170,6 +172,20 @@ describe("NewRequisitionScreen (S-02)", () => {
     await userEvent.type(penQty, "3");
     expect(screen.getAllByTestId("cart-line")).toHaveLength(1);
     expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("3 ด้าม");
+    expect(screen.getByTestId("cart-total")).toHaveTextContent("1 รายการ");
+
+    const materialList = screen.getByTestId("material-list");
+    const gridView = screen.getByRole("button", { name: "แสดงแบบการ์ด" });
+    const listView = screen.getByRole("button", { name: "แสดงแบบรายการ" });
+    expect(gridView).toHaveAttribute("aria-pressed", "true");
+    expect(materialList).toHaveAttribute("data-view", "grid");
+    await userEvent.click(listView);
+    expect(listView).toHaveAttribute("aria-pressed", "true");
+    expect(materialList).toHaveAttribute("data-view", "list");
+    expect(penQty).toHaveValue("3");
+    expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("3 ด้าม");
+    await userEvent.click(gridView);
+    expect(materialList).toHaveAttribute("data-view", "grid");
 
     await userEvent.click(penCard.getByTestId("add-to-cart"));
     expect(screen.getAllByTestId("cart-line")).toHaveLength(1);
@@ -203,12 +219,13 @@ describe("NewRequisitionScreen (S-02)", () => {
     mockFetch(baseRoutes());
     renderWithProviders(<NewRequisitionScreen />, { user: requester });
     const cards = await screen.findAllByTestId("material-card");
-    await userEvent.click(screen.getByTestId("go-review"));
-    expect(screen.getByTestId("cart-form-error")).toBeInTheDocument();
+    const review = screen.getByTestId("go-review");
+    expect(review).toBeDisabled();
+    expect(screen.getByTestId("cart-total")).toHaveTextContent("0 รายการ");
     expect(router.push).not.toHaveBeenCalled();
     await userEvent.click(within(cards[0]).getByTestId("add-to-cart"));
-    expect(screen.queryByTestId("cart-form-error")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("go-review"));
+    expect(review).toBeEnabled();
+    await userEvent.click(review);
     expect(router.push).toHaveBeenCalledWith("/requisitions/new/review");
   });
 
@@ -288,7 +305,7 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getAllByTestId("review-row")).toHaveLength(2);
     expect(screen.queryByRole("textbox", { name: /วัตถุประสงค์/ })).not.toBeInTheDocument();
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).not.toContain("purpose");
-    expect(screen.getByTestId("review-signature-warning")).toHaveTextContent("กรุณาเซ็นหรือแนบรูปลายเซ็นก่อนส่งใบเบิกวัสดุ");
+    expect(screen.getByTestId("review-signature-warning")).toHaveAccessibleName("กรุณาเซ็นหรือแนบรูปลายเซ็นก่อนส่งใบเบิกวัสดุ");
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     const { preview } = await attachReviewSignature();
     expect(screen.getByTestId("review-submit")).toBeDisabled();
@@ -297,7 +314,19 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     await signReview();
     expect(screen.queryByTestId("review-signature-warning")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "ช่องเซ็นลายเซ็น" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "เซ็นลายเซ็น" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "แนบรูปลายเซ็น" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("review-submit")).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "ล้างลายเซ็น" }));
+    expect(screen.queryByTestId("requester-signature-preview")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "แนบรูปลายเซ็น" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "เซ็นลายเซ็น" }));
+    const padDialog = screen.getByRole("dialog", { name: "เซ็นลายเซ็น" });
+    expect(within(padDialog).getByRole("img", { name: "ช่องเซ็นลายเซ็น" })).toBeInTheDocument();
+    expect(within(padDialog).getByRole("button", { name: "ใช้ลายเซ็น" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    expect(padDialog).not.toBeInTheDocument();
     expect(screen.getByTestId("review-signature-warning")).toBeInTheDocument();
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     expect(calls.some((c) => c.method === "POST")).toBe(false);

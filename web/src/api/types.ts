@@ -18,6 +18,7 @@ export type RequisitionSignatureSettings = S["RequisitionSignatureSettings"];
 export type RequisitionItem = S["RequisitionItem"];
 export type RequisitionSummary = S["RequisitionSummary"];
 export type RequisitionSummaryPage = S["RequisitionSummaryPage"];
+export type UpdateProfileRequest = S["UpdateProfileRequest"];
 export type CreateRequisitionRequest = S["CreateRequisitionRequest"];
 export type UpdateRequisitionLocationRequest = S["UpdateRequisitionLocationRequest"];
 export type AcknowledgeRequisitionRequest = S["AcknowledgeRequisitionRequest"];

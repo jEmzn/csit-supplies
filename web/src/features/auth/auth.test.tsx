@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { LoginScreen } from "./LoginScreen";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { AuthGate } from "./AuthGate";
+import { RequesterProfileScreen } from "./RequesterProfileScreen";
 import { AppShell } from "@/components/layout/AppShell";
 import { OfficerRequisitionsScreen } from "@/features/requisitions/OfficerRequisitionsScreen";
 import { RequesterStatusScreen } from "@/features/status/RequesterStatusScreen";
@@ -173,11 +174,13 @@ describe("AppShell menu by role (FR-03)", () => {
     });
     navState.pathname = "/requisitions/status";
     renderWithProviders(<AppShell><RequesterStatusScreen /></AppShell>, { user: requester });
-    const nav = screen.getByTestId("main-nav");
+    const nav = screen.getByTestId("requester-header-nav");
+    expect(screen.getByRole("banner")).toContainElement(nav);
     expect(nav).toHaveTextContent("เบิกวัสดุ");
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "รายการ"]);
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
     expect(nav).not.toHaveTextContent("รายงานวัสดุรายเดือน");
     expect(screen.queryByTestId("officer-sidebar")).not.toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(screen.getByTestId("user-name")).toHaveTextContent("อ.สมชาย ใจดี");
     expect(screen.getByTestId("user-menu-toggle")).toHaveAccessibleDescription(`${requester.name} ผู้เบิก`);
     expect(screen.getByTestId("nav-item-status")).toHaveAttribute("aria-current", "page");
@@ -197,6 +200,7 @@ describe("AppShell menu by role (FR-03)", () => {
     const { client } = renderWithProviders(<AppShell><OfficerRequisitionsScreen /></AppShell>, { user: officer });
     const nav = screen.getByTestId("main-nav");
     expect(screen.getByTestId("officer-sidebar")).toContainElement(nav);
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
     expect(within(nav).getAllByRole("link")[0]).toHaveTextContent("รายงานวัสดุรายเดือน");
     expect(nav).toHaveTextContent("ใบเบิกวัสดุ");
     expect(nav).toHaveTextContent("คลังวัสดุ");
@@ -231,25 +235,62 @@ describe("AppShell menu by role (FR-03)", () => {
     expect(screen.getByRole("button", { name: "ย่อแถบด้านข้าง" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("confirms logout from the account menu without putting requester links in the mobile menu", async () => {
+  it("offers the requester links and confirmed logout in the account menu and drawer", async () => {
     mockFetch({ "GET /notifications": { body: { items: [], unreadCount: 0 } } });
     const { auth } = renderWithProviders(<AppShell>content</AppShell>, { user: requester });
     await userEvent.click(screen.getByTestId("user-menu-toggle"));
     expect(await screen.findByTestId("user-info")).toHaveTextContent(requester.name);
     expect(within(screen.getByTestId("user-info")).getByText("ผู้เบิก")).toBeInTheDocument();
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์", "ออกจากระบบ"]);
+    expect(items[2]).toHaveAttribute("href", "/profile");
     await userEvent.click(screen.getByTestId("logout"));
     expect(auth.logout).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByTestId("confirm-modal-cancel"));
     expect(auth.logout).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId("menu-toggle"));
-    expect(screen.queryByTestId("mobile-nav")).not.toBeInTheDocument();
+    const mobileNav = within(screen.getByTestId("mobile-nav"));
+    expect(mobileNav.getAllByRole("link").map((item) => item.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
+    expect(mobileNav.getByRole("link", { name: "โปรไฟล์" })).toHaveAttribute("href", "/profile");
     const mobileUser = screen.getByTestId("mobile-user-info");
     expect(mobileUser).toHaveTextContent(requester.name);
     expect(within(mobileUser).getByText("ผู้เบิก")).toBeInTheDocument();
-    await userEvent.click(within(mobileUser).getByRole("button", { name: "ออกจากระบบ" }));
+    await userEvent.click(within(screen.getByTestId("mobile-menu")).getByRole("button", { name: "ออกจากระบบ" }));
     await userEvent.click(await screen.findByTestId("confirm-modal-confirm"));
     expect(auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves requester profile fields and refreshes the name in the header", async () => {
+    setToken("jwt");
+    navState.pathname = "/profile";
+    const updated = { ...requester, name: "สมชาย ใจดี", position: null };
+    const { calls } = mockFetch({
+      "GET /auth/me": { body: requester },
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "PATCH /auth/me": { body: updated },
+    });
+    renderWithRealAuth(<AppShell><RequesterProfileScreen /></AppShell>);
+    const form = within(await screen.findByRole("form", { name: "โปรไฟล์" }));
+    const save = form.getByRole("button", { name: "บันทึกการเปลี่ยนแปลง" });
+    const name = form.getByRole("textbox", { name: "ชื่อและนามสกุล" });
+    expect(name).toHaveValue(requester.name);
+    expect(form.getByLabelText("อีเมลสำหรับเข้าสู่ระบบ")).toHaveAttribute("readonly");
+    expect(save).toBeDisabled();
+    await userEvent.clear(name);
+    await userEvent.click(save);
+    expect(form.getByText("กรุณากรอกชื่อและนามสกุล")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    await userEvent.type(name, " สมชาย ใจดี ");
+    await userEvent.clear(form.getByLabelText("ตำแหน่ง"));
+    await userEvent.click(save);
+    await waitFor(() => expect(screen.getByTestId("user-name")).toHaveTextContent(/^สมชาย ใจดี$/));
+    expect(calls.find((call) => call.method === "PATCH")).toMatchObject({
+      path: "/auth/me",
+      body: { name: updated.name, position: null },
+    });
+    expect(name).toHaveValue(updated.name);
+    expect(save).toBeDisabled();
   });
 
   it("logout through the real provider clears token and goes to /login", async () => {

@@ -37,4 +37,12 @@ export class AuthService {
     const token = await this.jwt.signAsync(payload);
     return { token, user: toUserDto(user) };
   }
+
+  async updateProfile(id: number, data: { name?: string; position?: string | null }): Promise<AuthUser> {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { name: data.name, position: data.position },
+    });
+    return toUserDto(user);
+  }
 }

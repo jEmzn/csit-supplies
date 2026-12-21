@@ -318,10 +318,12 @@ describe("MyPurchaseRequestsScreen (S-06)", () => {
     fireEvent.error(image);
     expect(catalogued.querySelector("svg")).toBeInTheDocument();
     expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
-    const back = screen.getByRole("link", { name: "กลับไปรายการ" });
+    const menu = within(screen.getByRole("banner")).getByTestId("requester-header-nav");
+    expect(within(menu).getByRole("link", { name: "ประวัติ" })).toHaveAttribute("aria-current", "page");
+    const back = info.getByRole("link", { name: "กลับไปรายการ" });
     expect(back).toHaveAttribute("href", "/requisitions/status?tab=purchases");
     expect(back.textContent).toBe("");
-    expect(screen.getByRole("heading", { name: "เลขที่คำขอจัดซื้อเพิ่ม PR-0002" })).toBeInTheDocument();
+    expect(back.closest('[data-slot="card"]')).toContainElement(info.getByRole("heading", { name: "เลขที่คำขอจัดซื้อเพิ่ม PR-0002" }));
     expect(screen.getByRole("list", { name: "สถานะคำขอจัดซื้อเพิ่ม" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
   });
@@ -453,7 +455,9 @@ describe("Officer purchase requests (S-08)", () => {
     expect(screen.getByTestId("go-receive")).toHaveAttribute("href", "/officer/stock?receiveMaterialId=3");
     expect(screen.getByTestId("pr-usage")).toHaveTextContent("เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม · SC2-201");
     expect(screen.getByTestId("pr-auto-requisition")).toHaveTextContent("สร้างให้เมื่อดำเนินการเสร็จสิ้น");
-    expect(screen.getByRole("link", { name: "กลับไปรายการ" }).textContent).toBe("");
+    const back = screen.getByRole("link", { name: "กลับไปรายการ" });
+    expect(back.textContent).toBe("");
+    expect(back.closest('[data-slot="card"]')).toContainElement(screen.getByTestId("page-title"));
     expect(screen.queryByTestId("mark-done")).not.toBeInTheDocument();
     await userEvent.click(within(screen.getByTestId("timeline-IN_PROGRESS")).getByRole("button", { name: "เริ่มดำเนินการ" }));
     const finish = await within(screen.getByTestId("timeline-DONE")).findByRole("button", { name: "ดำเนินการเสร็จสิ้น" });
