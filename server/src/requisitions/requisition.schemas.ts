@@ -36,7 +36,7 @@ export const deliveryRequestSchema = z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับของ' })
       .refine(isValidDateOnly, { error: 'วันที่ต้องการรับของต้องอยู่ในรูปแบบ YYYY-MM-DD' }),
     slot: z.enum(['MORNING', 'AFTERNOON', 'ANY'], { error: 'กรุณาเลือกช่วงเวลา' }),
-    handoverPreference: z.enum(['HAND_ONLY', 'LEAVE_ALLOWED'], {
+    handoverMethod: z.enum(['HAND_OVER', 'DROP_OFF'], {
       error: 'กรุณาเลือกวิธีส่งมอบ',
     }),
     note: optionalText(500),

@@ -2,8 +2,7 @@ import { COMMON_TEXT } from "./common";
 import type {
   DeliverySlot,
   FulfillmentMethod,
-  HandoverPreference,
-  HandoverResult,
+  HandoverMethod,
   NotificationType,
   PurchaseRequestStatus,
   RequisitionStatus,
@@ -47,15 +46,11 @@ export const DELIVERY_SLOT_LABEL: Record<DeliverySlot, string> = {
   ANY: "ไม่ระบุช่วงเวลา",
 };
 
-export const HANDOVER_PREFERENCE_LABEL: Record<HandoverPreference, string> = {
-  HAND_ONLY: "ส่งถึงมือ",
-  LEAVE_ALLOWED: "วางไว้ ณ จุดที่ระบุได้",
+export const HANDOVER_METHOD_LABEL: Record<HandoverMethod, string> = {
+  HAND_OVER: "ส่งถึงมือ",
+  DROP_OFF: "วางไว้ ณ จุดที่ระบุ",
 };
 
-export const HANDOVER_RESULT_LABEL: Record<HandoverResult, string> = {
-  HANDED: "ส่งถึงมือ",
-  LEFT_AT_SPOT: "วางไว้ ณ จุดที่ระบุ",
-};
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
   PENDING: "รอดำเนินการ",

@@ -7,7 +7,6 @@ import type {
   CreateRequisitionRequest,
   CreateStockReceiptRequest,
   DeliveryJobPage,
-  HandoverResult,
   LoginResponse,
   Material,
   MaterialPage,
@@ -79,9 +78,8 @@ function materialPayload(body: UpdateMaterialRequest, image?: File) {
 
 export type DeliveryScope = "queue" | "mine" | "history";
 
+/** The handover method comes from the requisition (BR-D7): DROP_OFF sends 1 photo, HAND_OVER none. */
 export interface DeliverRequest {
-  handoverResult: HandoverResult;
-  dropSpot?: string;
   note?: string;
   photos: File[];
 }

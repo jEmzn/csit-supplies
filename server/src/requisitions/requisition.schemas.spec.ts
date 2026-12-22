@@ -68,7 +68,7 @@ describe('createRequisitionSchema delivery fields', () => {
     otherLocation: 'ห้องพักอาจารย์',
     date: shift(1),
     slot: 'ANY',
-    handoverPreference: 'HAND_ONLY',
+    handoverMethod: 'HAND_OVER',
   };
 
   it('defaults to PICKUP', () => {
@@ -90,6 +90,6 @@ describe('createRequisitionSchema delivery fields', () => {
     expect(fields({ date: shift(-1) })).toEqual(['delivery.date']);
     expect(fields({ date: '2026-02-30' })).toEqual(['delivery.date']);
     expect(fields({ slot: 'NIGHT' })).toEqual(['delivery.slot']);
-    expect(fields({ handoverPreference: undefined })).toEqual(['delivery.handoverPreference']);
+    expect(fields({ handoverMethod: undefined })).toEqual(['delivery.handoverMethod']);
   });
 });

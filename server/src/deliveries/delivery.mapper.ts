@@ -23,12 +23,11 @@ export function toDeliveryJobDto(r: DeliveryJobRow, today: string | null) {
     location: displayDeliveryLocation(r),
     date: r.deliveryDate!,
     slot: r.deliverySlot!,
-    handoverPreference: r.handoverPreference!,
+    handoverMethod: r.handoverMethod!,
     note: r.deliveryNote,
     courier: r.courier,
     preparedAt: toBangkokIsoOrNull(r.preparedAt),
     deliveredAt: toBangkokIsoOrNull(r.deliveredAt),
-    handoverResult: r.handoverResult,
     due: today ? deliveryDue(r.deliveryDate!, today) : null,
   };
 }

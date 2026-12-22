@@ -1,4 +1,4 @@
-import type { DeliverySlot, HandoverPreference, RequisitionType } from '@prisma/client';
+import type { DeliverySlot, HandoverMethod, RequisitionType } from '@prisma/client';
 import { AppException, FieldError } from '../common/errors/app.exception';
 
 export interface LocationInput {
@@ -36,7 +36,7 @@ export interface DeliveryInput {
   otherLocation: string | null;
   date: string;
   slot: DeliverySlot;
-  handoverPreference: HandoverPreference;
+  handoverMethod: HandoverMethod;
   note: string | null;
 }
 
@@ -47,7 +47,7 @@ export interface ResolvedDelivery {
   deliveryOtherLocation: string | null;
   deliveryDate: string | null;
   deliverySlot: DeliverySlot | null;
-  handoverPreference: HandoverPreference | null;
+  handoverMethod: HandoverMethod | null;
   deliveryNote: string | null;
 }
 
@@ -57,7 +57,7 @@ export const PICKUP_DELIVERY: ResolvedDelivery = {
   deliveryOtherLocation: null,
   deliveryDate: null,
   deliverySlot: null,
-  handoverPreference: null,
+  handoverMethod: null,
   deliveryNote: null,
 };
 
@@ -82,7 +82,7 @@ export function resolveDelivery(
     deliveryOtherLocation: hasRoom ? null : input.otherLocation,
     deliveryDate: input.date,
     deliverySlot: input.slot,
-    handoverPreference: input.handoverPreference,
+    handoverMethod: input.handoverMethod,
     deliveryNote: input.note,
   };
 }

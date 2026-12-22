@@ -30,7 +30,7 @@ describe("fulfillment draft (UC-03 delivery extension)", () => {
   it("builds the request body (typed place trimmed, empty note -> null)", () => {
     expect(buildFulfillment({ ...delivery, room: "OTHER", otherLocation: " ห้องพัก ", note: " " })).toEqual({
       fulfillmentMethod: "DELIVERY",
-      delivery: { roomId: null, otherLocation: "ห้องพัก", date: today, slot: "ANY", handoverPreference: "HAND_ONLY", note: null },
+      delivery: { roomId: null, otherLocation: "ห้องพัก", date: today, slot: "ANY", handoverMethod: "HAND_OVER", note: null },
     });
   });
 });

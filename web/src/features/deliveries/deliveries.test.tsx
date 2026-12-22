@@ -19,12 +19,11 @@ const job = (over: Partial<DeliveryJob> = {}): DeliveryJob => ({
   location: "ห้องพักอาจารย์ SC2-310",
   date: "2026-12-08",
   slot: "MORNING",
-  handoverPreference: "LEAVE_ALLOWED",
+  handoverMethod: "DROP_OFF",
   note: null,
   courier: null,
   preparedAt: "2026-12-06T14:00:00+07:00",
   deliveredAt: null,
-  handoverResult: null,
   due: "TODAY",
   ...over,
 });
@@ -42,7 +41,7 @@ describe("courier queue (UC-10)", () => {
       "GET /notifications": notifications,
       "GET /deliveries": ({ url }) => (url.searchParams.get("scope") === "mine"
         ? page([job({ id: 9, number: "REQ-202612-0009", status: "ASSIGNED", courier: { id: 4, name: courier.name } })])
-        : page([job({ id: 1 }), job({ id: 2, number: "REQ-202612-0005", due: "UPCOMING", slot: "AFTERNOON", handoverPreference: "HAND_ONLY" })])),
+        : page([job({ id: 1 }), job({ id: 2, number: "REQ-202612-0005", due: "UPCOMING", slot: "AFTERNOON", handoverMethod: "HAND_OVER" })])),
     });
     renderWithProviders(<CourierDeliveriesScreen />, { user: courier });
     const today = await screen.findByTestId("due-TODAY");
@@ -60,7 +59,7 @@ describe("courier queue (UC-10)", () => {
     mockFetch({
       "GET /notifications": notifications,
       "GET /deliveries": ({ url }) => (url.searchParams.get("scope") === "history"
-        ? page([job({ status: "DELIVERED", due: null, deliveredAt: "2026-12-08T10:00:00+07:00", handoverResult: "HANDED" })])
+        ? page([job({ status: "DELIVERED", due: null, deliveredAt: "2026-12-08T10:00:00+07:00", handoverMethod: "HAND_OVER" })])
         : page([])),
     });
     const { unmount } = renderWithProviders(<CourierDeliveriesScreen />, { user: courier });
@@ -124,7 +123,7 @@ describe("courier job detail (UC-10)", () => {
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("มีผู้จัดส่งรับงานนี้ไปแล้ว");
   });
 
-  it("confirms 'left at spot' with a photo and a drop spot (multipart)", async () => {
+  it("drop-off: needs 1 evidence photo before confirming (multipart)", async () => {
     navState.params = { id: "7" };
     const out = deliveryRequisition({ status: "OUT_FOR_DELIVERY" }, { courier: { id: 4, name: courier.name }, outForDeliveryAt: "2026-12-08T09:00:00+07:00" });
     const { calls } = mockFetch({
@@ -134,45 +133,52 @@ describe("courier job detail (UC-10)", () => {
       "GET /deliveries": page([]),
     });
     renderWithProviders(<CourierDeliveryDetailScreen />, { user: courier });
-    await userEvent.click(await screen.findByTestId("handover-result-LEFT_AT_SPOT"));
+    expect(await screen.findByTestId("deliver-method")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
+    expect(screen.queryByTestId("drop-spot")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("confirm-delivery"));
-    expect(screen.getByTestId("error-photos")).toHaveTextContent("อย่างน้อย 1 รูป");
+    expect(screen.getByTestId("error-photos")).toHaveTextContent("กรุณาแนบรูปหลักฐาน 1 รูป");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
-    await userEvent.type(screen.getByTestId("drop-spot"), "โต๊ะหน้าห้อง");
     const photo = new File(["x"], "spot.jpg", { type: "image/jpeg" });
     await userEvent.upload(screen.getByTestId("photo-input"), photo);
     expect(screen.getAllByTestId("photo-preview")).toHaveLength(1);
+    expect(screen.queryByTestId("add-photo")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByTestId("result-note"), "วางไว้ใต้โต๊ะ");
     await userEvent.click(screen.getByTestId("confirm-delivery"));
     await waitFor(() => expect(calls.some((c) => c.path === "/deliveries/7/deliver")).toBe(true));
     const form = calls.find((c) => c.path === "/deliveries/7/deliver")!.body as FormData;
-    expect(form.get("handoverResult")).toBe("LEFT_AT_SPOT");
-    expect(form.get("dropSpot")).toBe("โต๊ะหน้าห้อง");
+    expect(form.get("handoverResult")).toBeNull();
+    expect(form.get("note")).toBe("วางไว้ใต้โต๊ะ");
     expect(form.getAll("photos")).toHaveLength(1);
   });
 
-  it("does not offer 'left at spot' when the requester asked for hand delivery only", async () => {
+  it("hand-over: no photo field; confirms without a photo", async () => {
     navState.params = { id: "7" };
-    mockFetch({
+    const out = deliveryRequisition({ status: "OUT_FOR_DELIVERY" }, { handoverMethod: "HAND_OVER", courier: { id: 4, name: courier.name } });
+    const { calls } = mockFetch({
       "GET /notifications": notifications,
-      "GET /deliveries/7": { body: deliveryRequisition({ status: "OUT_FOR_DELIVERY" }, { handoverPreference: "HAND_ONLY", courier: { id: 4, name: courier.name } }) },
+      "GET /deliveries/7": { body: out },
+      "POST /deliveries/7/deliver": { body: { ...out, status: "DELIVERED" } },
+      "GET /deliveries": page([]),
     });
     renderWithProviders(<CourierDeliveryDetailScreen />, { user: courier });
-    const option = await screen.findByTestId("handover-result-LEFT_AT_SPOT");
-    expect(within(option).getByRole("radio")).toBeDisabled();
-    expect(option).toHaveTextContent("ติดต่อผู้เบิกนอกระบบ");
+    const method = await screen.findByTestId("deliver-method");
+    expect(method).toHaveTextContent("ส่งถึงมือ");
+    expect(method).toHaveTextContent("ติดต่อผู้เบิกนอกระบบ");
+    expect(screen.queryByTestId("photo-input")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("confirm-delivery"));
+    await waitFor(() => expect(calls.some((c) => c.path === "/deliveries/7/deliver")).toBe(true));
+    const form = calls.find((c) => c.path === "/deliveries/7/deliver")!.body as FormData;
+    expect(form.getAll("photos")).toHaveLength(0);
   });
 });
 
 describe("deliver form validation", () => {
   const file = (size = 10) => new File([new Uint8Array(size)], "a.jpg", { type: "image/jpeg" });
-  it("mirrors the server rules", () => {
-    expect(validateDeliverForm({ handoverResult: null, dropSpot: "", note: "", photos: [] }, "LEAVE_ALLOWED")).toHaveProperty("handoverResult");
-    expect(validateDeliverForm({ handoverResult: "HANDED", dropSpot: "", note: "", photos: [] }, "HAND_ONLY")).toEqual({});
-    expect(validateDeliverForm({ handoverResult: "LEFT_AT_SPOT", dropSpot: "", note: "", photos: [] }, "LEAVE_ALLOWED")).toEqual({
-      dropSpot: "กรุณาระบุจุดที่วางวัสดุ",
-      photos: "กรุณาถ่ายรูปวัสดุที่วางไว้อย่างน้อย 1 รูป",
-    });
-    expect(validateDeliverForm({ handoverResult: "HANDED", dropSpot: "", note: "", photos: [file(6 * 1024 * 1024)] }, "HAND_ONLY")).toEqual({ photos: "รูปต้องมีขนาดไม่เกิน 5 MB" });
+  it("mirrors the server rules (BR-D7)", () => {
+    expect(validateDeliverForm({ note: "", photo: null }, "HAND_OVER")).toEqual({});
+    expect(validateDeliverForm({ note: "", photo: null }, "DROP_OFF")).toEqual({ photos: "กรุณาแนบรูปหลักฐาน 1 รูป" });
+    expect(validateDeliverForm({ note: "", photo: file() }, "DROP_OFF")).toEqual({});
+    expect(validateDeliverForm({ note: "", photo: file(6 * 1024 * 1024) }, "DROP_OFF")).toEqual({ photos: "รูปต้องมีขนาดไม่เกิน 5 MB" });
   });
 });

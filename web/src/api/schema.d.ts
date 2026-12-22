@@ -1675,8 +1675,10 @@ export interface paths {
         /**
          * ยืนยันการจัดส่งพร้อมหลักฐาน
          * @description Role: COURIER (ผู้ที่รับงานเท่านั้น). OUT_FOR_DELIVERY → DELIVERED, deliveredAt = now
-         *     - HANDED: รูปไม่บังคับ (0–3)
-         *     - LEFT_AT_SPOT: ต้องมีรูป 1–3 รูปและ dropSpot; ผู้เบิกต้องเลือก handoverPreference = LEAVE_ALLOWED ไว้ (ไม่งั้น 409)
+         *     ผู้จัดส่งส่งมอบตาม handoverMethod ที่ผู้เบิกเลือก (BR-D7) ระบบตรวจข้อมูลการส่งมอบก่อนบันทึก
+         *     - DROP_OFF: ต้องแนบรูปหลักฐาน 1 รูปพอดี (ไม่มี / เกิน → 400 field `photos`)
+         *     - HAND_OVER: ไม่แนบรูป (แนบมา → 400 field `photos`)
+         *     - note (หมายเหตุจากผู้จัดส่ง) ไม่บังคับทั้ง 2 แบบ
          *     รูป JPEG/PNG/WebP ไม่เกินรูปละ 5 MB → สร้าง Notification `DELIVERED` ให้ผู้เบิก
          */
         post: {
@@ -1688,11 +1690,9 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody: {
+            requestBody?: {
                 content: {
                     "multipart/form-data": {
-                        handoverResult: components["schemas"]["HandoverResult"];
-                        dropSpot?: string;
                         note?: string;
                         photos?: string[];
                     };
@@ -1873,12 +1873,10 @@ export interface components {
         /** @enum {string} */
         DeliverySlot: "MORNING" | "AFTERNOON" | "ANY";
         /**
-         * @description HAND_ONLY = ส่งถึงมือ, LEAVE_ALLOWED = วางไว้ ณ จุดที่ระบุได้
+         * @description วิธีส่งมอบที่ผู้เบิกเลือก ผู้จัดส่งต้องส่งตามนี้ — HAND_OVER = ส่งถึงมือ (ไม่ต้องแนบรูป), DROP_OFF = วางไว้ ณ จุดที่ระบุ (แนบรูป 1 รูป)
          * @enum {string}
          */
-        HandoverPreference: "HAND_ONLY" | "LEAVE_ALLOWED";
-        /** @enum {string} */
-        HandoverResult: "HANDED" | "LEFT_AT_SPOT";
+        HandoverMethod: "HAND_OVER" | "DROP_OFF";
         /** @enum {string} */
         DeliveryDue: "OVERDUE" | "TODAY" | "UPCOMING";
         /** @enum {string} */
@@ -2110,7 +2108,7 @@ export interface components {
              */
             date: string;
             slot: components["schemas"]["DeliverySlot"];
-            handoverPreference: components["schemas"]["HandoverPreference"];
+            handoverMethod: components["schemas"]["HandoverMethod"];
             /** @description หมายเหตุถึงผู้จัดส่ง */
             note?: string | null;
         };
@@ -2240,7 +2238,7 @@ export interface components {
             /** Format: date */
             date: string;
             slot: components["schemas"]["DeliverySlot"];
-            handoverPreference: components["schemas"]["HandoverPreference"];
+            handoverMethod: components["schemas"]["HandoverMethod"];
             note?: string | null;
             courier?: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
@@ -2249,8 +2247,7 @@ export interface components {
             outForDeliveryAt?: string | null;
             /** Format: date-time */
             deliveredAt?: string | null;
-            handoverResult?: components["schemas"]["HandoverResult"] | null;
-            dropSpot?: string | null;
+            /** @description หมายเหตุจากผู้จัดส่ง */
             resultNote?: string | null;
             photos: components["schemas"]["DeliveryPhotoRef"][];
         };
@@ -2264,14 +2261,13 @@ export interface components {
             /** Format: date */
             date: string;
             slot: components["schemas"]["DeliverySlot"];
-            handoverPreference: components["schemas"]["HandoverPreference"];
+            handoverMethod: components["schemas"]["HandoverMethod"];
             note?: string | null;
             courier?: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
             preparedAt?: string | null;
             /** Format: date-time */
             deliveredAt?: string | null;
-            handoverResult?: components["schemas"]["HandoverResult"] | null;
             due?: components["schemas"]["DeliveryDue"] | null;
         };
         DeliveryJobPage: {

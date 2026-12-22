@@ -99,14 +99,13 @@ erDiagram
 | deliveryRoomId / deliveryOtherLocation | int? FK → Room / string? | สถานที่จัดส่ง (อย่างใดอย่างหนึ่ง) |
 | deliveryDate | string? `YYYY-MM-DD` | วันที่ต้องการรับของ |
 | deliverySlot | enum? `MORNING` \| `AFTERNOON` \| `ANY` | |
-| handoverPreference | enum? `HAND_ONLY` \| `LEAVE_ALLOWED` | ที่ผู้เบิกเลือก |
+| handoverMethod | enum? `HAND_OVER` \| `DROP_OFF` | วิธีส่งมอบที่ผู้เบิกเลือก ผู้จัดส่งต้องส่งตามนี้ (BR-D7) |
 | deliveryNote | string? | หมายเหตุถึงผู้จัดส่ง |
 | courierId | int? FK → User (COURIER) | ผู้รับงาน (ล้างเมื่อคืนงาน) |
 | assignedAt / outForDeliveryAt / deliveredAt | datetime? | |
-| handoverResult | enum? `HANDED` \| `LEFT_AT_SPOT` | ผลที่ผู้จัดส่งบันทึก |
-| dropSpot / deliveryResultNote | string? | จุดที่วาง / หมายเหตุผู้จัดส่ง |
+| deliveryResultNote | string? | หมายเหตุจากผู้จัดส่ง (ไม่บังคับ) |
 
-ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1–3 รูป · รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
+ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1 รูป (เฉพาะใบที่เลือก `DROP_OFF`) · รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 `location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `""` (OFFICIAL)
 

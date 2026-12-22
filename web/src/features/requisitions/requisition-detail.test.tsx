@@ -375,7 +375,7 @@ describe("officer detail: delivery requisition (UC-06 → UC-10)", () => {
     const details = screen.getByTestId("delivery-details");
     expect(details).toHaveTextContent("ห้องพักอาจารย์ SC2-310");
     expect(details).toHaveTextContent("ช่วงเช้า");
-    expect(details).toHaveTextContent("วางไว้ ณ จุดที่ระบุได้");
+    expect(details).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
     expect(details).toHaveTextContent("วางที่โต๊ะหน้าห้องได้");
   });
 
@@ -394,7 +394,7 @@ describe("officer detail: delivery requisition (UC-06 → UC-10)", () => {
 });
 
 describe("requester detail: delivery tracking and evidence (UC-03)", () => {
-  it("shows the courier, the handover result and the evidence photos", async () => {
+  it("shows the courier, the handover method, the courier note and the evidence photo", async () => {
     navState.params = { id: "7" };
     URL.createObjectURL ??= () => "blob:photo";
     URL.revokeObjectURL ??= () => undefined;
@@ -403,26 +403,24 @@ describe("requester detail: delivery tracking and evidence (UC-03)", () => {
       assignedAt: "2026-12-07T08:00:00+07:00",
       outForDeliveryAt: "2026-12-08T09:00:00+07:00",
       deliveredAt: "2026-12-08T09:30:00+07:00",
-      handoverResult: "LEFT_AT_SPOT",
-      dropSpot: "โต๊ะหน้าห้อง",
-      photos: [{ id: 1, url: "/requisitions/7/delivery-photos/1" }, { id: 2, url: "/requisitions/7/delivery-photos/2" }],
+      resultNote: "วางไว้ใต้โต๊ะ",
+      photos: [{ id: 1, url: "/requisitions/7/delivery-photos/1" }],
     });
     const { calls } = mockFetch({
       "GET /notifications": { body: { items: [], unreadCount: 0 } },
       "GET /requisitions/7": { body: delivered },
       "GET /materials": { body: materials },
       "GET /requisitions/7/delivery-photos/1": { body: "x" },
-      "GET /requisitions/7/delivery-photos/2": { body: "x" },
     });
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     const timeline = await screen.findByTestId("timeline");
     expect(timeline).toHaveTextContent("กำลังจัดส่ง");
     expect(screen.getByTestId("delivery-courier")).toHaveTextContent("คุณสมศักดิ์ ส่งไว");
-    expect(screen.getByTestId("delivery-handover-result")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
-    expect(screen.getByTestId("delivery-drop-spot")).toHaveTextContent("โต๊ะหน้าห้อง");
-    await waitFor(() => expect(screen.getAllByTestId("delivery-photo")).toHaveLength(2));
+    expect(screen.getByTestId("delivery-handover-method")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
+    expect(screen.getByTestId("delivery-result-note")).toHaveTextContent("วางไว้ใต้โต๊ะ");
+    await waitFor(() => expect(screen.getAllByTestId("delivery-photo")).toHaveLength(1));
     // loaded through the API client (token-protected), not as a plain <img src>
-    expect(calls.filter((c) => c.path.includes("/delivery-photos/")).map((c) => c.path)).toEqual(["/requisitions/7/delivery-photos/1", "/requisitions/7/delivery-photos/2"]);
+    expect(calls.filter((c) => c.path.includes("/delivery-photos/")).map((c) => c.path)).toEqual(["/requisitions/7/delivery-photos/1"]);
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
   });
 });

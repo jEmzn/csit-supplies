@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Requisition } from "@/api/types";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
-import { DELIVERY_SLOT_LABEL, HANDOVER_PREFERENCE_LABEL, HANDOVER_RESULT_LABEL } from "@/constants/status-labels";
+import { DELIVERY_SLOT_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/date";
 
@@ -15,12 +15,10 @@ export function deliveryInfoItems(d: Delivery): { label: string; value: ReactNod
   return [
     { label: DELIVERIES_TEXT.deliveryPlace, value: d.location, testId: "delivery-location" },
     { label: DELIVERIES_TEXT.deliveryDate, value: deliveryWhen(d), testId: "delivery-when" },
-    { label: DELIVERIES_TEXT.handoverPreference, value: HANDOVER_PREFERENCE_LABEL[d.handoverPreference], testId: "delivery-handover-preference" },
+    { label: DELIVERIES_TEXT.handoverMethod, value: HANDOVER_METHOD_LABEL[d.handoverMethod], testId: "delivery-handover-method" },
     ...(d.note ? [{ label: DELIVERIES_TEXT.deliveryNote, value: d.note, testId: "delivery-note-view", className: "col-span-full" }] : []),
     ...(d.courier ? [{ label: DELIVERIES_TEXT.courier, value: d.courier.name, testId: "delivery-courier" }] : []),
     ...(d.deliveredAt ? [{ label: DELIVERIES_TEXT.deliveredAt, value: formatThaiDateTime(d.deliveredAt), testId: "delivery-delivered-at" }] : []),
-    ...(d.handoverResult ? [{ label: DELIVERIES_TEXT.handoverResult, value: HANDOVER_RESULT_LABEL[d.handoverResult], testId: "delivery-handover-result" }] : []),
-    ...(d.dropSpot ? [{ label: DELIVERIES_TEXT.dropSpot, value: d.dropSpot, testId: "delivery-drop-spot" }] : []),
     ...(d.resultNote ? [{ label: DELIVERIES_TEXT.resultNote, value: d.resultNote, testId: "delivery-result-note", className: "col-span-full" }] : []),
   ];
 }

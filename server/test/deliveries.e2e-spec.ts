@@ -22,7 +22,7 @@ describe('Delivery (e2e)', () => {
       otherLocation: 'ห้องพักอาจารย์ SC2-310',
       date: dayFromToday(0),
       slot: 'MORNING',
-      handoverPreference: 'LEAVE_ALLOWED',
+      handoverMethod: 'DROP_OFF',
       note: 'วางที่โต๊ะหน้าห้องได้',
       ...delivery,
     },
@@ -71,10 +71,10 @@ describe('Delivery (e2e)', () => {
           location: 'ห้องพักอาจารย์ SC2-310',
           date: dayFromToday(0),
           slot: 'MORNING',
-          handoverPreference: 'LEAVE_ALLOWED',
+          handoverMethod: 'DROP_OFF',
           note: 'วางที่โต๊ะหน้าห้องได้',
           courier: null,
-          handoverResult: null,
+          resultNote: null,
           photos: [],
         },
       });
@@ -190,7 +190,7 @@ describe('Delivery (e2e)', () => {
         location: 'ห้องพักอาจารย์ SC2-310',
         date: dayFromToday(0),
         slot: 'MORNING',
-        handoverPreference: 'LEAVE_ALLOWED',
+        handoverMethod: 'DROP_OFF',
         itemCount: 1,
         courier: null,
         due: 'TODAY',
@@ -316,21 +316,16 @@ describe('Delivery (e2e)', () => {
       return req;
     };
 
-    it('HANDED: no photo needed; requester is notified and stock is unchanged', async () => {
-      const id = await outForDelivery();
+    it('HAND_OVER: no photo; requester is notified and stock is unchanged', async () => {
+      const id = await outForDelivery({ handoverMethod: 'HAND_OVER' });
       const before = await ctx.stockOf(5);
-      const res = await deliver(id, { handoverResult: 'HANDED', note: 'ส่งให้อาจารย์โดยตรง' }).expect(
-        200,
-      );
+      const res = await deliver(id, { note: 'ส่งให้อาจารย์โดยตรง' }).expect(200);
       expect(res.body).toMatchObject({
         status: 'DELIVERED',
-        delivery: {
-          handoverResult: 'HANDED',
-          dropSpot: null,
-          resultNote: 'ส่งให้อาจารย์โดยตรง',
-          photos: [],
-        },
+        delivery: { handoverMethod: 'HAND_OVER', resultNote: 'ส่งให้อาจารย์โดยตรง', photos: [] },
       });
+      expect(res.body.delivery).not.toHaveProperty('handoverResult');
+      expect(res.body.delivery).not.toHaveProperty('dropSpot');
       expect(await ctx.stockOf(5)).toEqual(before);
       const n = (await notificationsOf('requester1')).find(
         (x) => x.refId === id && x.type === 'DELIVERED',
@@ -340,37 +335,33 @@ describe('Delivery (e2e)', () => {
       expect(history.body.items[0]).toMatchObject({
         id,
         status: 'DELIVERED',
-        handoverResult: 'HANDED',
+        handoverMethod: 'HAND_OVER',
         due: null,
       });
     });
 
-    it('LEFT_AT_SPOT: needs photos + drop spot; evidence is visible to requester / officer / the courier only', async () => {
+    it('HAND_OVER: attaching a photo is refused', async () => {
+      const id = await outForDelivery({ handoverMethod: 'HAND_OVER' });
+      const res = await deliver(id, {}, 1).expect(400);
+      expect(res.body.error.details[0].field).toBe('photos');
+    });
+
+    it('DROP_OFF: needs exactly 1 photo; evidence is visible to requester / officer / the courier only', async () => {
       const id = await outForDelivery();
-      const missing = await deliver(id, { handoverResult: 'LEFT_AT_SPOT' }).expect(400);
-      expect(missing.body.error.details.map((d: { field: string }) => d.field)).toEqual([
-        'photos',
-        'dropSpot',
-      ]);
-      const tooMany = await deliver(
-        id,
-        { handoverResult: 'LEFT_AT_SPOT', dropSpot: 'โต๊ะ' },
-        4,
-      ).expect(400);
+      const missing = await deliver(id, {}).expect(400);
+      expect(missing.body.error.details.map((d: { field: string }) => d.field)).toEqual(['photos']);
+      const tooMany = await deliver(id, {}, 2).expect(400);
       expect(tooMany.body.error.details[0].field).toBe('photos');
 
-      const res = await deliver(
-        id,
-        { handoverResult: 'LEFT_AT_SPOT', dropSpot: 'โต๊ะหน้าห้อง SC2-310' },
-        2,
-      ).expect(200);
-      expect(res.body.delivery).toMatchObject({
-        handoverResult: 'LEFT_AT_SPOT',
-        dropSpot: 'โต๊ะหน้าห้อง SC2-310',
-      });
-      expect(res.body.delivery.photos).toHaveLength(2);
+      const res = await deliver(id, { note: 'วางไว้ใต้โต๊ะ' }, 1).expect(200);
+      expect(res.body.delivery).toMatchObject({ handoverMethod: 'DROP_OFF', resultNote: 'วางไว้ใต้โต๊ะ' });
+      expect(res.body.delivery.photos).toHaveLength(1);
       const url: string = res.body.delivery.photos[0].url;
       expect(url).toMatch(new RegExp(`^/requisitions/${id}/delivery-photos/\\d+$`));
+      const n = (await notificationsOf('requester1')).find(
+        (x) => x.refId === id && x.type === 'DELIVERED',
+      );
+      expect(n!.message).toContain('วางไว้ ณ จุดที่ระบุ');
 
       for (const who of ['requester1', 'officer', 'courier1'] as const) {
         const photo = await ctx.as(who).get(url).expect(200);
@@ -380,26 +371,17 @@ describe('Delivery (e2e)', () => {
       await ctx.http().get(`/api/v1${url}`).expect(401);
     });
 
-    it('LEFT_AT_SPOT is refused (409) when the requester asked for hand delivery only', async () => {
-      const id = await outForDelivery({ handoverPreference: 'HAND_ONLY' });
-      const res = await deliver(id, { handoverResult: 'LEFT_AT_SPOT', dropSpot: 'โต๊ะ' }, 1).expect(
-        409,
-      );
-      expect(res.body.error.message).toContain('ไม่ได้อนุญาตให้วาง');
-    });
-
     it('rejects unreadable photos and deliveries by another courier / in the wrong status', async () => {
       const id = await outForDelivery();
       const bad = await ctx
         .as('courier1')
         .post(`/deliveries/${id}/deliver`)
-        .field('handoverResult', 'HANDED')
         .attach('photos', Buffer.from('not an image'), 'x.png')
         .expect(400);
       expect(bad.body.error.details[0].field).toBe('photos');
-      await deliver(id, { handoverResult: 'HANDED' }, 0, 'courier2').expect(404);
-      await deliver(id, { handoverResult: 'HANDED' }).expect(200);
-      await deliver(id, { handoverResult: 'HANDED' }).expect(409);
+      await deliver(id, {}, 1, 'courier2').expect(404);
+      await deliver(id, {}, 1).expect(200);
+      await deliver(id, {}, 1).expect(409);
     });
   });
 

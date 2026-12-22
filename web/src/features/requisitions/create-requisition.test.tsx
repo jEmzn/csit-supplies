@@ -292,16 +292,16 @@ describe("ReviewScreen (S-03)", () => {
 
     await pickDate("delivery-date", todayBangkok());
     await userEvent.click(screen.getByTestId("delivery-slot-AFTERNOON"));
-    await userEvent.click(screen.getByTestId("delivery-handover-LEAVE_ALLOWED"));
+    await userEvent.click(screen.getByTestId("delivery-handover-DROP_OFF"));
     await userEvent.type(screen.getByTestId("delivery-note"), "วางหน้าห้องได้");
     expect(screen.getByTestId("review-delivery-date")).toHaveTextContent("ช่วงบ่าย");
-    expect(screen.getByTestId("review-delivery-handover")).toHaveTextContent("วางไว้ ณ จุดที่ระบุได้");
+    expect(screen.getByTestId("review-delivery-handover")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/9"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     expect(post.body).toMatchObject({
       fulfillmentMethod: "DELIVERY",
-      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", handoverPreference: "LEAVE_ALLOWED", note: "วางหน้าห้องได้" },
+      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", handoverMethod: "DROP_OFF", note: "วางหน้าห้องได้" },
     });
   });
 

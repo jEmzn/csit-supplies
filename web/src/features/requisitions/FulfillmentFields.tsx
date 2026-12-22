@@ -1,9 +1,9 @@
 import { useId } from "react";
 import { Check } from "lucide-react";
-import type { DeliverySlot, FulfillmentMethod, HandoverPreference } from "@/api/types";
+import type { DeliverySlot, FulfillmentMethod, HandoverMethod } from "@/api/types";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_PREFERENCE_LABEL } from "@/constants/status-labels";
+import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { SelectField, TextAreaField, TextField } from "@/components/patterns/FormFields";
 import { OTHER_LOCATION, type RequisitionDraftHeader } from "@/lib/cart";
@@ -17,9 +17,9 @@ const METHODS: { value: FulfillmentMethod; hint: string }[] = [
   { value: "DELIVERY", hint: DELIVERIES_TEXT.deliveryHint },
 ];
 const SLOTS: DeliverySlot[] = ["MORNING", "AFTERNOON", "ANY"];
-const HANDOVERS: { value: HandoverPreference; hint: string }[] = [
-  { value: "HAND_ONLY", hint: DELIVERIES_TEXT.handOnlyHint },
-  { value: "LEAVE_ALLOWED", hint: DELIVERIES_TEXT.leaveAllowedHint },
+const HANDOVERS: { value: HandoverMethod; hint: string }[] = [
+  { value: "HAND_OVER", hint: DELIVERIES_TEXT.handOverHint },
+  { value: "DROP_OFF", hint: DELIVERIES_TEXT.dropOffHint },
 ];
 
 function ChoiceCard({ name, checked, label, hint, onSelect, testId }: {
@@ -141,15 +141,15 @@ export function FulfillmentFields({ value, header, errors, onChange }: {
           </fieldset>
 
           <fieldset className="grid gap-2">
-            <legend className="mb-1.5 text-sm font-medium">{DELIVERIES_TEXT.handoverPreference}</legend>
+            <legend className="mb-1.5 text-sm font-medium">{DELIVERIES_TEXT.handoverMethod}</legend>
             {HANDOVERS.map((handover) => (
               <ChoiceCard
                 key={handover.value}
                 name={handoverGroup}
-                checked={value.handoverPreference === handover.value}
-                label={HANDOVER_PREFERENCE_LABEL[handover.value]}
+                checked={value.handoverMethod === handover.value}
+                label={HANDOVER_METHOD_LABEL[handover.value]}
                 hint={handover.hint}
-                onSelect={() => patch({ handoverPreference: handover.value })}
+                onSelect={() => patch({ handoverMethod: handover.value })}
                 testId={`delivery-handover-${handover.value}`}
               />
             ))}

@@ -183,7 +183,7 @@ export class DeliveriesService {
     return this.getDto(id);
   }
 
-  /** POST /deliveries/{id}/deliver — OUT_FOR_DELIVERY → DELIVERED with the handover evidence. */
+  /** POST /deliveries/{id}/deliver — OUT_FOR_DELIVERY → DELIVERED with the handover record. */
   async deliver(
     user: AuthUser,
     id: number,
@@ -192,13 +192,8 @@ export class DeliveriesService {
   ): Promise<RequisitionDto> {
     const r = await this.findOwnJob(id, user.id);
     assertTransition(r.status, 'deliver');
-    const leftAtSpot = input.handoverResult === 'LEFT_AT_SPOT';
-    validateDeliveryEvidence({
-      handoverResult: input.handoverResult,
-      handoverPreference: r.handoverPreference,
-      dropSpot: input.dropSpot,
-      photoCount: photos.length,
-    });
+    const dropOff = r.handoverMethod === 'DROP_OFF';
+    validateDeliveryEvidence({ handoverMethod: r.handoverMethod!, photoCount: photos.length });
     const contents = await Promise.all(photos.map(normalizePhoto));
 
     await this.prisma.$transaction(async (tx) => {
@@ -208,8 +203,6 @@ export class DeliveriesService {
         'deliver',
         {
           deliveredAt: new Date(),
-          handoverResult: input.handoverResult,
-          dropSpot: leftAtSpot ? input.dropSpot : null,
           deliveryResultNote: input.note,
         },
         { courierId: user.id },
@@ -223,7 +216,7 @@ export class DeliveriesService {
         type: 'DELIVERED',
         refType: 'REQUISITION',
         refId: id,
-        message: NotificationMessages.delivered(r.number, leftAtSpot),
+        message: NotificationMessages.delivered(r.number, dropOff),
       });
     });
     return this.getDto(id);

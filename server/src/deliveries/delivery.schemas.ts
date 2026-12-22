@@ -12,10 +12,14 @@ export const listDeliveriesSchema = z.object({
 });
 export type ListDeliveriesQuery = z.output<typeof listDeliveriesSchema>;
 
-/** multipart fields of POST /deliveries/{id}/deliver (photos come as files). */
-export const deliverSchema = z.object({
-  handoverResult: z.enum(['HANDED', 'LEFT_AT_SPOT'], { error: 'กรุณาเลือกผลการส่งมอบ' }),
-  dropSpot: optionalText(200),
-  note: optionalText(500),
-});
+/**
+ * multipart fields of POST /deliveries/{id}/deliver (the evidence photo comes as a file).
+ * A hand-over without a note sends no fields at all, so a missing body counts as empty.
+ */
+export const deliverSchema = z.preprocess(
+  (v) => v ?? {},
+  z.object({
+    note: optionalText(500),
+  }),
+);
 export type DeliverInput = z.output<typeof deliverSchema>;

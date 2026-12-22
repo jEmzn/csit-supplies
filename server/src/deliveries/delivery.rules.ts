@@ -1,5 +1,5 @@
-import type { DeliverySlot, HandoverPreference, HandoverResult } from '@prisma/client';
-import { AppException, FieldError } from '../common/errors/app.exception';
+import type { DeliverySlot, HandoverMethod } from '@prisma/client';
+import { AppException } from '../common/errors/app.exception';
 
 export type DeliveryDue = 'OVERDUE' | 'TODAY' | 'UPCOMING';
 
@@ -41,33 +41,24 @@ export function assertDeliveryDateReached(deliveryDate: string, today: string): 
   }
 }
 
-export const MAX_DELIVERY_PHOTOS = 3;
+export const MAX_DELIVERY_PHOTOS = 1;
 
 /**
- * Evidence rules of "ยืนยันการจัดส่ง":
- * - LEFT_AT_SPOT: allowed only if the requester chose LEAVE_ALLOWED (409), needs 1–3 photos and a drop spot
- * - HANDED: photos optional (0–3)
+ * "ข้อมูลการส่งมอบครบถ้วนหรือไม่" of "ยืนยันการจัดส่ง" (BR-D7): the courier hands over the way
+ * the requester chose, so the photo count follows the requisition's handover method.
+ * - DROP_OFF: exactly 1 evidence photo
+ * - HAND_OVER: no photo
  */
 export function validateDeliveryEvidence(input: {
-  handoverResult: HandoverResult;
-  handoverPreference: HandoverPreference | null;
-  dropSpot: string | null;
+  handoverMethod: HandoverMethod;
   photoCount: number;
 }): void {
-  if (input.handoverResult === 'LEFT_AT_SPOT' && input.handoverPreference !== 'LEAVE_ALLOWED') {
-    throw AppException.invalidTransition(
-      'ผู้เบิกไม่ได้อนุญาตให้วางวัสดุไว้ ณ จุดที่ระบุ กรุณาส่งถึงมือหรือติดต่อผู้เบิกเพื่อนัดส่งใหม่',
-    );
-  }
-  const errors: FieldError[] = [];
-  if (input.photoCount > MAX_DELIVERY_PHOTOS) {
-    errors.push({ field: 'photos', message: `แนบรูปได้ไม่เกิน ${MAX_DELIVERY_PHOTOS} รูป` });
-  }
-  if (input.handoverResult === 'LEFT_AT_SPOT') {
-    if (input.photoCount === 0) {
-      errors.push({ field: 'photos', message: 'กรุณาถ่ายรูปวัสดุที่วางไว้อย่างน้อย 1 รูป' });
+  if (input.handoverMethod === 'DROP_OFF') {
+    if (input.photoCount === 0) throw AppException.field('photos', 'กรุณาแนบรูปหลักฐาน 1 รูป');
+    if (input.photoCount > MAX_DELIVERY_PHOTOS) {
+      throw AppException.field('photos', `แนบรูปหลักฐานได้ ${MAX_DELIVERY_PHOTOS} รูปเท่านั้น`);
     }
-    if (!input.dropSpot) errors.push({ field: 'dropSpot', message: 'กรุณาระบุจุดที่วางวัสดุ' });
+  } else if (input.photoCount > 0) {
+    throw AppException.field('photos', 'ใบเบิกวัสดุที่ส่งถึงมือไม่ต้องแนบรูปหลักฐาน');
   }
-  if (errors.length > 0) throw AppException.validation(errors);
 }

@@ -46,8 +46,8 @@ export const NotificationMessages = {
     `งานจัดส่งใหม่ ${number}: ส่งที่ ${location} วันที่ ${formatThaiDateOnly(date)}`,
   deliveryStarted: (number: string, courierName: string) =>
     `${courierName} เริ่มจัดส่งวัสดุตามใบเบิก ${number} แล้ว`,
-  delivered: (number: string, leftAtSpot: boolean) =>
-    leftAtSpot
+  delivered: (number: string, dropOff: boolean) =>
+    dropOff
       ? `ใบเบิกวัสดุ ${number} จัดส่งแล้ว (วางไว้ ณ จุดที่ระบุ ดูรูปหลักฐานได้ในใบเบิก)`
       : `ใบเบิกวัสดุ ${number} จัดส่งถึงมือแล้ว`,
   requisitionAutoCreated: (number: string, purchaseCode: string) =>

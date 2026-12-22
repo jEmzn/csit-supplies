@@ -124,7 +124,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
 
       {r.status === "OUT_FOR_DELIVERY" && (
         <CardSection title={DELIVERIES_TEXT.deliverFormTitle} className="p-3 sm:p-4">
-          <DeliverForm preference={d.handoverPreference} submitting={deliver.isPending} onSubmit={(body) => deliver.mutate(body)} />
+          <DeliverForm method={d.handoverMethod} submitting={deliver.isPending} onSubmit={(body) => deliver.mutate(body)} />
         </CardSection>
       )}
 

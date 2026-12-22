@@ -18,7 +18,7 @@ import { requisitionTypeLabel } from "@/lib/labels";
 import { formatThaiDate } from "@/lib/date";
 import { buildFulfillment, validateFulfillment } from "@/lib/fulfillment";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
-import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_PREFERENCE_LABEL } from "@/constants/status-labels";
+import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { CardSection, DetailList, PageBackLink } from "@/components/patterns/PageSections";
@@ -254,8 +254,8 @@ export function ReviewScreen() {
                             testId: "review-delivery-date",
                           },
                           {
-                            label: DELIVERIES_TEXT.handoverPreference,
-                            value: HANDOVER_PREFERENCE_LABEL[fulfillment.handoverPreference],
+                            label: DELIVERIES_TEXT.handoverMethod,
+                            value: HANDOVER_METHOD_LABEL[fulfillment.handoverMethod],
                             testId: "review-delivery-handover",
                           },
                         ]

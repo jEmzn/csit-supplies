@@ -1,28 +1,22 @@
-import type { HandoverPreference, HandoverResult } from "@/api/types";
+import type { HandoverMethod } from "@/api/types";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 
-export const MAX_PHOTOS = 3;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 export interface DeliverFormValues {
-  handoverResult: HandoverResult | null;
-  dropSpot: string;
   note: string;
-  photos: File[];
+  photo: File | null;
 }
 
-export type DeliverFormErrors = Partial<Record<"handoverResult" | "dropSpot" | "photos", string>>;
+export type DeliverFormErrors = Partial<Record<"photos", string>>;
 
-/** Same rules as POST /deliveries/{id}/deliver (checked again by the server). */
-export function validateDeliverForm(values: DeliverFormValues, preference: HandoverPreference): DeliverFormErrors {
-  const errors: DeliverFormErrors = {};
-  if (!values.handoverResult) return { handoverResult: DELIVERIES_TEXT.handoverResultRequired };
-  if (values.handoverResult === "LEFT_AT_SPOT") {
-    if (preference !== "LEAVE_ALLOWED") errors.handoverResult = DELIVERIES_TEXT.leftNotAllowed;
-    if (!values.dropSpot.trim()) errors.dropSpot = DELIVERIES_TEXT.dropSpotRequired;
-    if (values.photos.length === 0) errors.photos = DELIVERIES_TEXT.photoRequired;
-  }
-  if (values.photos.length > MAX_PHOTOS) errors.photos = DELIVERIES_TEXT.photoTooMany;
-  else if (values.photos.some((photo) => photo.size > MAX_PHOTO_BYTES)) errors.photos = DELIVERIES_TEXT.photoTooLarge;
-  return errors;
+/**
+ * "ข้อมูลการส่งมอบครบถ้วนหรือไม่" (BR-D7) — same rules as POST /deliveries/{id}/deliver
+ * (checked again by the server): DROP_OFF needs 1 photo, HAND_OVER takes none.
+ */
+export function validateDeliverForm(values: DeliverFormValues, method: HandoverMethod): DeliverFormErrors {
+  if (method === "HAND_OVER") return {};
+  if (!values.photo) return { photos: DELIVERIES_TEXT.photoRequired };
+  if (values.photo.size > MAX_PHOTO_BYTES) return { photos: DELIVERIES_TEXT.photoTooLarge };
+  return {};
 }

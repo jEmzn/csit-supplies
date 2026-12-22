@@ -123,7 +123,7 @@ describe('resolveDelivery (UC-03 delivery extension)', () => {
     otherLocation: 'ห้องพักอาจารย์ ชั้น 3',
     date: '2026-12-25',
     slot: 'MORNING' as const,
-    handoverPreference: 'LEAVE_ALLOWED' as const,
+    handoverMethod: 'DROP_OFF' as const,
     note: 'โทรก่อนถึง',
   };
 
@@ -138,7 +138,7 @@ describe('resolveDelivery (UC-03 delivery extension)', () => {
       deliveryOtherLocation: 'ห้องพักอาจารย์ ชั้น 3',
       deliveryDate: '2026-12-25',
       deliverySlot: 'MORNING',
-      handoverPreference: 'LEAVE_ALLOWED',
+      handoverMethod: 'DROP_OFF',
       deliveryNote: 'โทรก่อนถึง',
     });
   });

@@ -1032,26 +1032,24 @@ paths:
       summary: ยืนยันการจัดส่งพร้อมหลักฐาน
       description: |
         Role: COURIER (ผู้ที่รับงานเท่านั้น). OUT_FOR_DELIVERY → DELIVERED, deliveredAt = now
-        - HANDED: รูปไม่บังคับ (0–3)
-        - LEFT_AT_SPOT: ต้องมีรูป 1–3 รูปและ dropSpot; ผู้เบิกต้องเลือก handoverPreference = LEAVE_ALLOWED ไว้ (ไม่งั้น 409)
+        ผู้จัดส่งส่งมอบตาม handoverMethod ที่ผู้เบิกเลือก (BR-D7) ระบบตรวจข้อมูลการส่งมอบก่อนบันทึก
+        - DROP_OFF: ต้องแนบรูปหลักฐาน 1 รูปพอดี (ไม่มี / เกิน → 400 field `photos`)
+        - HAND_OVER: ไม่แนบรูป (แนบมา → 400 field `photos`)
+        - note (หมายเหตุจากผู้จัดส่ง) ไม่บังคับทั้ง 2 แบบ
         รูป JPEG/PNG/WebP ไม่เกินรูปละ 5 MB → สร้าง Notification `DELIVERED` ให้ผู้เบิก
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
-        required: true
+        required: false
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [handoverResult]
               properties:
-                handoverResult:
-                  $ref: '#/components/schemas/HandoverResult'
-                dropSpot: { type: string, maxLength: 200 }
                 note: { type: string, maxLength: 500 }
                 photos:
                   type: array
-                  maxItems: 3
+                  maxItems: 1
                   items: { type: string, format: binary }
       responses:
         '200':
@@ -1234,13 +1232,10 @@ components:
     DeliverySlot:
       type: string
       enum: [MORNING, AFTERNOON, ANY]
-    HandoverPreference:
+    HandoverMethod:
       type: string
-      enum: [HAND_ONLY, LEAVE_ALLOWED]
-      description: HAND_ONLY = ส่งถึงมือ, LEAVE_ALLOWED = วางไว้ ณ จุดที่ระบุได้
-    HandoverResult:
-      type: string
-      enum: [HANDED, LEFT_AT_SPOT]
+      enum: [HAND_OVER, DROP_OFF]
+      description: วิธีส่งมอบที่ผู้เบิกเลือก ผู้จัดส่งต้องส่งตามนี้ — HAND_OVER = ส่งถึงมือ (ไม่ต้องแนบรูป), DROP_OFF = วางไว้ ณ จุดที่ระบุ (แนบรูป 1 รูป)
     DeliveryDue:
       type: string
       enum: [OVERDUE, TODAY, UPCOMING]
@@ -1518,7 +1513,7 @@ components:
               requestedQty: { type: integer, minimum: 1 }
     DeliveryRequest:
       type: object
-      required: [date, slot, handoverPreference]
+      required: [date, slot, handoverMethod]
       description: ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่)
       properties:
         roomId: { type: integer, nullable: true }
@@ -1526,8 +1521,8 @@ components:
         date: { type: string, format: date, description: 'YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป' }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
-        handoverPreference:
-          $ref: '#/components/schemas/HandoverPreference'
+        handoverMethod:
+          $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true, maxLength: 500, description: หมายเหตุถึงผู้จัดส่ง }
     UpdateRequisitionLocationRequest:
       type: object
@@ -1657,7 +1652,7 @@ components:
         url: { type: string, description: 'path ใต้ API base เช่น /requisitions/9/delivery-photos/1 (ต้องส่ง token)' }
     DeliveryInfo:
       type: object
-      required: [location, date, slot, handoverPreference, photos]
+      required: [location, date, slot, handoverMethod, photos]
       properties:
         room:
           allOf:
@@ -1668,8 +1663,8 @@ components:
         date: { type: string, format: date }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
-        handoverPreference:
-          $ref: '#/components/schemas/HandoverPreference'
+        handoverMethod:
+          $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true }
         courier:
           allOf:
@@ -1678,19 +1673,14 @@ components:
         assignedAt: { type: string, format: date-time, nullable: true }
         outForDeliveryAt: { type: string, format: date-time, nullable: true }
         deliveredAt: { type: string, format: date-time, nullable: true }
-        handoverResult:
-          allOf:
-            - $ref: '#/components/schemas/HandoverResult'
-          nullable: true
-        dropSpot: { type: string, nullable: true }
-        resultNote: { type: string, nullable: true }
+        resultNote: { type: string, nullable: true, description: หมายเหตุจากผู้จัดส่ง }
         photos:
           type: array
           items:
             $ref: '#/components/schemas/DeliveryPhotoRef'
     DeliveryJob:
       type: object
-      required: [id, number, requester, status, itemCount, location, date, slot, handoverPreference]
+      required: [id, number, requester, status, itemCount, location, date, slot, handoverMethod]
       properties:
         id: { type: integer }
         number: { type: string }
@@ -1703,8 +1693,8 @@ components:
         date: { type: string, format: date }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
-        handoverPreference:
-          $ref: '#/components/schemas/HandoverPreference'
+        handoverMethod:
+          $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true }
         courier:
           allOf:
@@ -1712,10 +1702,6 @@ components:
           nullable: true
         preparedAt: { type: string, format: date-time, nullable: true }
         deliveredAt: { type: string, format: date-time, nullable: true }
-        handoverResult:
-          allOf:
-            - $ref: '#/components/schemas/HandoverResult'
-          nullable: true
         due:
           allOf:
             - $ref: '#/components/schemas/DeliveryDue'

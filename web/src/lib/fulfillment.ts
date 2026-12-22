@@ -1,4 +1,4 @@
-import type { CreateRequisitionRequest, DeliverySlot, FulfillmentMethod, HandoverPreference } from "@/api/types";
+import type { CreateRequisitionRequest, DeliverySlot, FulfillmentMethod, HandoverMethod } from "@/api/types";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { OTHER_LOCATION, type RequisitionDraftHeader } from "./cart";
 import { isPastDate, todayBangkok } from "./date";
@@ -13,7 +13,7 @@ export interface FulfillmentDraft {
   /** "YYYY-MM-DD" (Bangkok calendar date) or "" */
   date: string;
   slot: DeliverySlot;
-  handoverPreference: HandoverPreference;
+  handoverMethod: HandoverMethod;
   note: string;
 }
 
@@ -23,7 +23,7 @@ export const EMPTY_FULFILLMENT: FulfillmentDraft = {
   otherLocation: "",
   date: "",
   slot: "ANY",
-  handoverPreference: "HAND_ONLY",
+  handoverMethod: "HAND_OVER",
   note: "",
 };
 
@@ -61,7 +61,7 @@ export function buildFulfillment(draft: FulfillmentDraft): Pick<CreateRequisitio
       otherLocation: room === null ? draft.otherLocation.trim() : null,
       date: draft.date,
       slot: draft.slot,
-      handoverPreference: draft.handoverPreference,
+      handoverMethod: draft.handoverMethod,
       note: draft.note.trim() || null,
     },
   };

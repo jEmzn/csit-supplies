@@ -52,46 +52,26 @@ describe('delivery rules (UC-10)', () => {
     expect(() => assertDeliveryDateReached('2026-12-18', '2026-12-19')).not.toThrow();
   });
 
-  describe('delivery evidence', () => {
-    const base = {
-      handoverResult: 'LEFT_AT_SPOT' as const,
-      handoverPreference: 'LEAVE_ALLOWED' as const,
-      dropSpot: 'โต๊ะหน้าห้อง',
-      photoCount: 1,
-    };
-
-    it('accepts 1–3 photos + drop spot when leaving is allowed', () => {
-      expect(() => validateDeliveryEvidence(base)).not.toThrow();
-      expect(() => validateDeliveryEvidence({ ...base, photoCount: 3 })).not.toThrow();
-    });
-
-    it('LEFT_AT_SPOT without permission -> 409', () => {
-      const e = errorOf(() =>
-        validateDeliveryEvidence({ ...base, handoverPreference: 'HAND_ONLY' }),
-      );
-      expect(e?.code).toBe('INVALID_STATUS_TRANSITION');
-    });
-
-    it('LEFT_AT_SPOT without photo / drop spot, or more than 3 photos -> 400 per field', () => {
-      expect(
-        errorOf(() =>
-          validateDeliveryEvidence({ ...base, photoCount: 0, dropSpot: null }),
-        )?.details?.map((d) => d.field),
-      ).toEqual(['photos', 'dropSpot']);
-      expect(
-        errorOf(() => validateDeliveryEvidence({ ...base, photoCount: 4 }))?.details?.[0].field,
-      ).toBe('photos');
-    });
-
-    it('HANDED needs no photo, even when the requester chose hand-only', () => {
+  describe('delivery evidence (BR-D7)', () => {
+    it('DROP_OFF needs exactly 1 photo', () => {
       expect(() =>
-        validateDeliveryEvidence({
-          handoverResult: 'HANDED',
-          handoverPreference: 'HAND_ONLY',
-          dropSpot: null,
-          photoCount: 0,
-        }),
+        validateDeliveryEvidence({ handoverMethod: 'DROP_OFF', photoCount: 1 }),
       ).not.toThrow();
+      for (const photoCount of [0, 2]) {
+        const e = errorOf(() => validateDeliveryEvidence({ handoverMethod: 'DROP_OFF', photoCount }));
+        expect(e?.code).toBe('VALIDATION_ERROR');
+        expect(e?.details?.map((d) => d.field)).toEqual(['photos']);
+      }
+    });
+
+    it('HAND_OVER takes no photo', () => {
+      expect(() =>
+        validateDeliveryEvidence({ handoverMethod: 'HAND_OVER', photoCount: 0 }),
+      ).not.toThrow();
+      expect(
+        errorOf(() => validateDeliveryEvidence({ handoverMethod: 'HAND_OVER', photoCount: 1 }))
+          ?.details?.[0].field,
+      ).toBe('photos');
     });
   });
 });
