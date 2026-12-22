@@ -28,17 +28,17 @@ def shift(y):
     if y < 1740:      # up to the merge after choosing the requisition type
         return 0
     if y < 1900:      # confirm + type check
-        return 620
+        return 740
     if y < 2140:      # stock check + save
-        return 760
-    return 780        # rest (save box grows by 20)
+        return 880
+    return 900        # rest (save box grows by 20)
 
 
 tree = ET.parse(SRC)
 root = tree.getroot()
 model = root.find("diagram/mxGraphModel")
 model.set("pageWidth", "1650")
-model.set("pageHeight", "3900")
+model.set("pageHeight", "4020")
 cells = model.find("root")
 by_id = {c.get("id"): c for c in cells.iter("mxCell")}
 
@@ -51,11 +51,11 @@ for c in cells.iter("mxCell"):
         y = float(g.get("y"))
         cid = c.get("id")
         if cid in ("lane0", "lane1"):
-            g.set("height", str(float(g.get("height")) + 780))
+            g.set("height", str(float(g.get("height")) + 900))
         elif cid == "ph2":
-            g.set("height", str(float(g.get("height")) + 620))
+            g.set("height", str(float(g.get("height")) + 740))
         elif cid == "ph3":
-            g.set("y", str(y + 620))
+            g.set("y", str(y + 740))
             g.set("height", str(float(g.get("height")) + 160))
         else:
             g.set("y", str(y + shift(y)))
@@ -119,26 +119,29 @@ node("p_date", "proc", "ระบุ" + term("วันที่ต้องก�
      + " (เช้า / บ่าย / ไม่ระบุ)", 200, 2035, 220, 64)
 node("p_hand", "proc", "เลือก" + term("วิธีส่งมอบ") + "<br>(" + term("ส่งถึงมือ") + " / "
      + term("วางไว้ ณ จุดที่ระบุ") + ")", 200, 2129, 220, 64)
-node("p_note", "proc", "ระบุ" + term("หมายเหตุถึงผู้จัดส่ง") + "<br>(ไม่บังคับ)", 200, 2223, 220, 56)
-node("m_f2", "merge", "", 298, 2323, 24, 24)
+node("dd_note", "dec", "ต้องการระบุ<br>" + term("หมายเหตุถึงผู้จัดส่ง") + "<br>หรือไม่", 210, 2223, 200, 96)
+node("p_note", "proc", "ระบุ" + term("หมายเหตุถึงผู้จัดส่ง"), 200, 2350, 220, 50)
+node("m_f2", "merge", "", 298, 2428, 24, 24)
 
 by_id["e29"].set("target", "m_f")
 edge("n1", "cD_in", "m_f")
 edge("n2", "m_f", "d_method")
 edge("n3", "d_method", "p_loc", term("ให้จัดส่ง"), (0.5, 1), (0.5, 0))
 edge("n4", "d_method", "m_f2", term("มารับเอง") + "<br>(ค่าเริ่มต้น)", (1, 0.5), (1, 0.5),
-     pts=[(480, 1855), (480, 2335)])
+     pts=[(480, 1855), (480, 2440)])
 edge("n5", "p_loc", "p_date")
 edge("n6", "p_date", "p_hand")
-edge("n7", "p_hand", "p_note")
+edge("n7", "p_hand", "dd_note")
+edge("n7b", "dd_note", "p_note", "ต้องการ", (0.5, 1), (0.5, 0))
+edge("n7c", "dd_note", "m_f2", "ไม่ต้องการ", (0, 0.5), (0, 0.5), pts=[(150, 2271), (150, 2440)])
 edge("n8", "p_note", "m_f2")
 edge("n9", "m_f2", "p_confirm")
 
 # ---- system checks the fulfilment data (phase 3)
-node("d_ful", "dec", "ข้อมูล" + term("วิธีรับวัสดุ") + "<br>ครบถ้วนหรือไม่", 720, 2533, 210, 104)
+node("d_ful", "dec", "ข้อมูล" + term("วิธีรับวัสดุ") + "<br>ครบถ้วนหรือไม่", 720, 2653, 210, 104)
 node("p_fulmsg", "io", "แสดงข้อความแจ้งเตือนให้ระบุข้อมูล" + term("วิธีรับวัสดุ") + "ให้ครบถ้วน",
-     985, 2545, 150, 76)
-node("cD_1", "conn", "4", 1043, 2640, 34, 34)
+     985, 2665, 150, 76)
+node("cD_1", "conn", "4", 1043, 2760, 34, 34)
 by_id["e34d"].set("target", "d_ful")
 edge("n10", "d_ful", "p_fulmsg", "ไม่", (1, 0.5), (0, 0.5))
 edge("n11", "p_fulmsg", "cD_1")
@@ -162,7 +165,7 @@ LEGEND = (
     "• " + term("วิธีส่งมอบ") + ": ผู้จัดส่งต้องส่งตามแบบที่ผู้เบิกเลือก<br>"
     "&nbsp;&nbsp;– " + term("ส่งถึงมือ") + ": ส่งให้ผู้เบิกหรือคนที่ระบุในหมายเหตุ ไม่ต้องถ่ายรูป<br>"
     "&nbsp;&nbsp;– " + term("วางไว้ ณ จุดที่ระบุ") + ": วางไว้ ณ สถานที่จัดส่ง ผู้จัดส่งต้องถ่ายรูป 1 รูป<br>"
-    "• " + term("หมายเหตุถึงผู้จัดส่ง") + ": ข้อความจากผู้เบิกถึงผู้จัดส่ง (ไม่บังคับ)<br>"
+    "• " + term("หมายเหตุถึงผู้จัดส่ง") + ": ข้อความจากผู้เบิกถึงผู้จัดส่ง<br>"
     "• " + term("ข้อมูลการจัดส่ง") + ": สถานที่จัดส่ง วันที่ต้องการรับของ ช่วงเวลา วิธีส่งมอบ และหมายเหตุ<br><br>"
     "<b>สถานะที่เพิ่ม (เฉพาะใบเบิกวัสดุที่ให้จัดส่ง)</b><br>"
     "ต่อจาก \"จัดเตรียมเสร็จสิ้น\" ซึ่งแสดงเป็น " + term("จัดเตรียมเสร็จสิ้น (รอจัดส่ง)")
