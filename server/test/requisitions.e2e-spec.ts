@@ -100,6 +100,7 @@ describe('Requisitions (e2e)', () => {
         location: 'SC2-201',
         purpose: 'ใช้ในวิชา Software Engineering',
         status: 'PENDING',
+        fundSource: null,
         requestedAt: expect.stringMatching(BANGKOK_ISO),
         acknowledgedAt: null,
         acknowledgedBy: null,
@@ -427,11 +428,21 @@ describe('Requisitions (e2e)', () => {
       ]) {
         const res = await ctx
           .as('officer')
-          .post('/requisitions/7/acknowledge', { items })
+          .post('/requisitions/7/acknowledge', { fundSource: 'STATE_BUDGET', items })
           .expect(400);
         expectError(res.body, 'VALIDATION_ERROR');
       }
       await ctx.as('officer').post('/requisitions/7/acknowledge', {}).expect(400);
+      const noFund = await ctx
+        .as('officer')
+        .post('/requisitions/7/acknowledge', {
+          items: [
+            { materialId: 1, issuedQty: 1 },
+            { materialId: 4, issuedQty: 1 },
+          ],
+        })
+        .expect(400);
+      expect(noFund.body.error.details.map((d: { field: string }) => d.field)).toEqual(['fundSource']);
       expect((await ctx.as('officer').get('/requisitions/7').expect(200)).body.status).toBe(
         'PENDING',
       );
@@ -441,7 +452,10 @@ describe('Requisitions (e2e)', () => {
       const before = await ctx.stockOf(1);
       const res = await ctx
         .as('officer')
-        .post('/requisitions/6/acknowledge', { items: [{ materialId: 1, issuedQty: 2 }] })
+        .post('/requisitions/6/acknowledge', {
+          fundSource: 'STATE_BUDGET',
+          items: [{ materialId: 1, issuedQty: 2 }],
+        })
         .expect(200);
       expect(res.body).toMatchObject({
         id: 6,
@@ -460,7 +474,10 @@ describe('Requisitions (e2e)', () => {
     it('acknowledging twice -> 409 INVALID_STATUS_TRANSITION', async () => {
       const res = await ctx
         .as('officer')
-        .post('/requisitions/6/acknowledge', { items: [{ materialId: 1, issuedQty: 2 }] })
+        .post('/requisitions/6/acknowledge', {
+          fundSource: 'STATE_BUDGET',
+          items: [{ materialId: 1, issuedQty: 2 }],
+        })
         .expect(409);
       expectError(res.body, 'INVALID_STATUS_TRANSITION');
     });
@@ -472,6 +489,7 @@ describe('Requisitions (e2e)', () => {
       const res = await ctx
         .as('officer')
         .post('/requisitions/7/acknowledge', {
+          fundSource: 'STATE_BUDGET',
           items: [
             { materialId: 4, issuedQty: 0 },
             { materialId: 1, issuedQty: 1 },
@@ -514,7 +532,10 @@ describe('Requisitions (e2e)', () => {
     it('acknowledge / prepare on unknown id -> 404', async () => {
       await ctx
         .as('officer')
-        .post('/requisitions/9999/acknowledge', { items: [{ materialId: 1, issuedQty: 1 }] })
+        .post('/requisitions/9999/acknowledge', {
+          fundSource: 'STATE_BUDGET',
+          items: [{ materialId: 1, issuedQty: 1 }],
+        })
         .expect(404);
       await ctx.as('officer').post('/requisitions/9999/prepare').expect(404);
     });
@@ -526,6 +547,7 @@ describe('Requisitions (e2e)', () => {
         .expect(201);
       const ack = () =>
         ctx.as('officer').post(`/requisitions/${created.body.id}/acknowledge`, {
+          fundSource: 'STATE_BUDGET',
           items: [{ materialId: 10, issuedQty: 2 }],
         });
       const results = await Promise.all([ack(), ack()]);
@@ -541,6 +563,7 @@ describe('Requisitions (e2e)', () => {
       const [c, a] = await Promise.all([
         ctx.as('requester1').post(`/requisitions/${created.body.id}/cancel`),
         ctx.as('officer').post(`/requisitions/${created.body.id}/acknowledge`, {
+          fundSource: 'STATE_BUDGET',
           items: [{ materialId: 10, issuedQty: 1 }],
         }),
       ]);
@@ -583,6 +606,7 @@ describe('Requisitions (e2e)', () => {
           await ctx
             .as('officer')
             .post(`/requisitions/${created.body.id}/acknowledge`, {
+              fundSource: 'STATE_BUDGET',
               items: [{ materialId: 13, issuedQty: 3 }],
             })
             .expect(409)

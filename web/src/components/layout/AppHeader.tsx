@@ -4,7 +4,7 @@ import { LAYOUT_TEXT } from "@/constants/layout";
 import Image from "next/image";
 import Link from "next/link";
 import type { User } from "@/api/types";
-import { homePathFor, type OfficerMenuCounts } from "@/lib/nav";
+import { hasSidebar, homePathFor, type OfficerMenuCounts } from "@/lib/nav";
 import { cn } from "@/lib/cn";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { AccountMenu } from "./AccountMenu";
@@ -16,8 +16,8 @@ export function AppHeader({ user, logout, counts }: {
   logout: () => void;
   counts: OfficerMenuCounts;
 }) {
-  // requester and courier share the header tabs; the officer has a sidebar
-  const hasHeaderTabs = user.role !== "OFFICER";
+  // requester and courier share the header tabs; officer and head have a sidebar
+  const hasHeaderTabs = !hasSidebar(user.role);
 
   return (
     <div className="fixed inset-x-0 top-0 z-40">
@@ -41,7 +41,7 @@ export function AppHeader({ user, logout, counts }: {
               }
             />
           </Link>
-          {user.role !== "OFFICER" && <RequesterNavigation role={user.role} />}
+          {!hasSidebar(user.role) && <RequesterNavigation role={user.role} />}
           <div className="flex items-center justify-self-end max-sm:gap-0 sm:gap-3">
             <NotificationBell />
             <AccountMenu user={user} logout={logout} counts={counts} />

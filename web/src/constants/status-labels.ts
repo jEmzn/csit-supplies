@@ -3,6 +3,7 @@ import type {
   DeliverySlot,
   FulfillmentMethod,
   HandoverMethod,
+  FundSource,
   NotificationType,
   PurchaseRequestStatus,
   RequisitionStatus,
@@ -15,7 +16,19 @@ export const ROLE_LABEL: Record<Role, string> = {
   REQUESTER: COMMON_TEXT.requester,
   OFFICER: "เจ้าหน้าที่พัสดุ",
   COURIER: "ผู้จัดส่งวัสดุ",
+  HEAD: "หัวหน้าภาควิชา",
 };
+
+/** แหล่งเงินที่ใช้จ่ายค่าวัสดุ (เจ้าหน้าที่พัสดุเลือกตอนรับทราบใบเบิก) */
+export const FUND_SOURCE_LABEL: Record<FundSource, string> = {
+  STATE_BUDGET: "งบประมาณแผ่นดิน",
+  REVENUE: "เงินรายได้",
+};
+export const FUND_SOURCE_HINT: Record<FundSource, string> = {
+  STATE_BUDGET: "งบที่รัฐบาลจัดสรรผ่านมหาวิทยาลัยและคณะ",
+  REVENUE: "เงินที่คณะจัดสรรให้ภาควิชา",
+};
+export const FUND_SOURCES: FundSource[] = ["STATE_BUDGET", "REVENUE"];
 
 export const REQUISITION_TYPE_LABEL: Record<RequisitionType, string> = {
   ROOM_ACTIVITY: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม",

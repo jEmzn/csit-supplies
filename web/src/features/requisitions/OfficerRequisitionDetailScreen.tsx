@@ -2,13 +2,15 @@
 
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import { ClipboardCheck, PackageCheck } from "lucide-react";
-import { useState } from "react";
+import { Check, ClipboardCheck, PackageCheck } from "lucide-react";
+import { useId, useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
-import type { Material, Requisition } from "@/api/types";
+import type { FundSource, Material, Requisition } from "@/api/types";
+import { FUND_SOURCE_HINT, FUND_SOURCE_LABEL, FUND_SOURCES } from "@/constants/status-labels";
+import { FieldError } from "@/components/ui/shadcn/field";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
@@ -17,6 +19,7 @@ import { RequestDetailFallback, RequestDetailHeading } from "@/components/patter
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
+import { cn } from "@/lib/cn";
 import { OfficerRequisitionLocationEditor } from "./OfficerRequisitionLocationEditor";
 import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
@@ -36,6 +39,15 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState<"ack" | "prepare" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [fundSource, setFundSource] = useState<FundSource | null>(null);
+  const [fundError, setFundError] = useState<string | null>(null);
+  const fundGroup = useId();
+
+  const closeAcknowledge = () => {
+    setConfirm(null);
+    setFundSource(null);
+    setFundError(null);
+  };
 
   const matById = new Map((materials ?? []).map((m) => [m.id, m]));
 
@@ -55,8 +67,9 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   };
 
   const acknowledge = useMutation({
-    mutationFn: () =>
+    mutationFn: (fund: FundSource) =>
       api.acknowledgeRequisition(r.id, {
+        fundSource: fund,
         items: r.items.map((it) => ({ materialId: it.materialId, issuedQty: it.requestedQty })),
       }),
     onSuccess: (updated) => {
@@ -180,9 +193,49 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         message={REQUISITIONS_TEXT.acknowledgeConfirmationBody(r.number)}
         confirmLabel={REQUISITIONS_TEXT.confirmAcknowledgment}
         loading={acknowledge.isPending}
-        onConfirm={() => acknowledge.mutate()}
-        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          if (!fundSource) {
+            setFundError(REQUISITIONS_TEXT.chooseFundSource);
+            return;
+          }
+          acknowledge.mutate(fundSource);
+        }}
+        onCancel={closeAcknowledge}
       >
+        <fieldset className="mt-3 min-w-0" aria-describedby={fundError ? `${fundGroup}-error` : undefined} data-testid="ack-fund-source">
+          <legend className="mb-1.5 text-sm font-medium">{REQUISITIONS_TEXT.fundSource}</legend>
+          <div className="grid gap-2">
+            {FUND_SOURCES.map((fund) => {
+              const selected = fundSource === fund;
+              return (
+                <label
+                  key={fund}
+                  className={cn(
+                    "relative flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
+                    selected ? "border-primary-500 bg-primary-50" : "border-line bg-surface hover:border-primary-300",
+                  )}
+                  data-testid={`ack-fund-${fund}`}
+                >
+                  <input
+                    type="radio"
+                    name={fundGroup}
+                    className="sr-only"
+                    value={fund}
+                    checked={selected}
+                    onChange={() => { setFundSource(fund); setFundError(null); }}
+                    required
+                  />
+                  <span className="grid min-w-0 flex-1 gap-0.5 px-1">
+                    <span className="font-semibold text-primary">{FUND_SOURCE_LABEL[fund]}</span>
+                    <span className="text-[0.8125rem] leading-snug text-muted">{FUND_SOURCE_HINT[fund]}</span>
+                  </span>
+                  <Check aria-hidden className={cn("size-4 shrink-0 text-primary", !selected && "invisible")} />
+                </label>
+              );
+            })}
+          </div>
+          {fundError && <FieldError id={`${fundGroup}-error`} data-testid="ack-fund-error">{fundError}</FieldError>}
+        </fieldset>
         <ul className="mt-3 divide-y divide-line rounded-md border border-line text-sm" data-testid="ack-summary">
           {r.items.map((it) => (
             <li key={it.materialId} className="flex justify-between gap-3 px-3 py-2">

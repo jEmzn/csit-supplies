@@ -332,7 +332,7 @@ query params ผ่าน helper `queryInt/queryText/queryBool` (ว่าง = 
 
 | ข้อมูล | รายละเอียด |
 |---|---|
-| ผู้ใช้ 5 คน | requester1, requester2, officer, courier1, courier2 — รหัสผ่าน `demo1234` (bcrypt) |
+| ผู้ใช้ 6 คน | requester1, requester2, officer, courier1, courier2, head — รหัสผ่าน `demo1234` (bcrypt) |
 | หมวดหมู่ 4, ห้อง 6 | เครื่องเขียน / กระดาษ / อุปกรณ์คอมพิวเตอร์และไฟฟ้า / วัสดุงานบ้านงานครัว; SC2-201 … ห้องประชุมภาควิชา |
 | วัสดุ 15 รายการ | `SEED_MATERIALS` (id, code, ชื่อ, หมวด, รุ่น, หน่วย, ยอดยกมา) เช่น ST-001 ปากกาไวท์บอร์ดสีน้ำเงิน (40), PP-001 กระดาษ A4 (20), IT-003 แฟลชไดรฟ์ (3); `imageUrl = /static/materials/{code}.jpg` |
 | Opening stock | บันทึก 1 ก.ย. 2026 08:00 โดยเจ้าหน้าที่ |

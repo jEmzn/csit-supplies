@@ -78,6 +78,7 @@ cd web && npm run dev                 # http://localhost:5173
 | `officer@demo.local` | คุณมานี มีของ | เจ้าหน้าที่พัสดุ (`OFFICER`) | `/officer/requisitions` |
 | `courier1@demo.local` | คุณสมศักดิ์ ส่งไว | ผู้จัดส่งวัสดุ (`COURIER`) | `/courier/deliveries` |
 | `courier2@demo.local` | คุณวันดี ถึงที่ | ผู้จัดส่งวัสดุ (`COURIER`) | `/courier/deliveries` |
+| `head@demo.local` | ผศ.ดร.วิชัย นำทีม | หัวหน้าภาควิชา (`HEAD`) | `/head/dashboard` |
 
 เคล็ดลับ: ใช้คนละ browser profile (หรือ incognito) เพื่อ login หลายบทบาทพร้อมกัน
 เพราะ token เก็บใน `localStorage` ซึ่งใช้ร่วมกันทั้ง browser profile

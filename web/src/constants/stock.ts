@@ -41,4 +41,9 @@ export const STOCK_TEXT = {
   recordedBy: "ผู้บันทึก",
   receiptHistory: "ประวัติการรับเข้าวัสดุ",
   stockView: "มุมมอง",
+  reorderPoint: "จุดสั่งซื้อขั้นต่ำ",
+  reorderPointHint: "ยอดคงเหลือไม่เกินค่านี้ ถือว่าใกล้หมด",
+  lowStockBadge: (reorderPoint: number, unit: string) => `ใกล้หมด (จุดสั่งซื้อ ${reorderPoint} ${unit})`,
+  outOfStock: "หมดแล้ว",
+  invalidReorderPoint: "กรอกจำนวนเต็มตั้งแต่ 0 ถึง 1,000,000",
 } as const;

@@ -9,6 +9,9 @@
 | ผู้เบิก | Requester | role `REQUESTER` | อาจารย์ และเจ้าหน้าที่ภาควิชา |
 | เจ้าหน้าที่พัสดุ | Inventory Officer | role `OFFICER` | |
 | ผู้จัดส่งวัสดุ | Courier | role `COURIER` | บุคลากรภายใน · คำศัพท์งานจัดส่งอยู่ใน [GLOSSARY.md](feat-delivery/p3/GLOSSARY.md) |
+| หัวหน้าภาควิชา | Department Head | role `HEAD` | ดูภาพรวมและรายงาน ตั้งงบประมาณ นอกนั้นอ่านอย่างเดียว |
+| แหล่งเงิน | Fund Source | `FundSource` | งบประมาณแผ่นดิน `STATE_BUDGET` หรือเงินรายได้ `REVENUE` เจ้าหน้าที่เลือกตอนรับทราบใบเบิก |
+| จุดสั่งซื้อขั้นต่ำ | Reorder Point | `reorderPoint` | ยอดคงเหลือไม่เกินค่านี้ถือว่าใกล้หมด |
 | ผู้ใช้งาน | User | `User` | |
 | วัสดุ | Supplies | `Material` | เฉพาะวัสดุใช้แล้วสิ้นเปลือง ไม่ต้องคืน |
 | หมวดหมู่วัสดุ | Category | `Category` | |
@@ -50,6 +53,7 @@
 | `REQUESTER` | ผู้เบิก |
 | `OFFICER` | เจ้าหน้าที่พัสดุ |
 | `COURIER` | ผู้จัดส่งวัสดุ |
+| `HEAD` | หัวหน้าภาควิชา |
 
 ### `RequisitionType`
 | ค่า | Label | ฟิลด์ที่ต้องกรอกเพิ่ม |

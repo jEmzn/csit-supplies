@@ -38,7 +38,7 @@ describe('Delivery (e2e)', () => {
     const id: number = created.body.id;
     await ctx
       .as('officer')
-      .post(`/requisitions/${id}/acknowledge`, { items: [{ materialId: 5, issuedQty: 1 }] })
+      .post(`/requisitions/${id}/acknowledge`, { fundSource: 'STATE_BUDGET', items: [{ materialId: 5, issuedQty: 1 }] })
       .expect(200);
     if (prepare) await ctx.as('officer').post(`/requisitions/${id}/prepare`).expect(200);
     return id;
@@ -158,7 +158,7 @@ describe('Delivery (e2e)', () => {
       const id: number = created.body.id;
       await ctx
         .as('officer')
-        .post(`/requisitions/${id}/acknowledge`, { items: [{ materialId: 5, issuedQty: 1 }] })
+        .post(`/requisitions/${id}/acknowledge`, { fundSource: 'STATE_BUDGET', items: [{ materialId: 5, issuedQty: 1 }] })
         .expect(200);
       await ctx.as('officer').post(`/requisitions/${id}/prepare`).expect(200);
       expect((await notificationsOf('courier1')).some((n) => n.refId === id)).toBe(false);

@@ -33,7 +33,7 @@ import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import { MaterialsService } from './materials.service';
 
 const MaterialImageUpload = FileInterceptor('image', {
-  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 8, fieldSize: 8192 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 9, fieldSize: 8192 },
 });
 const parseMultipartInteger = (value: unknown) =>
   typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
@@ -78,6 +78,15 @@ const materialSchema = z.object({
   openingQuantity: z.preprocess(
     parseMultipartInteger,
     z.number().int().min(0).max(2_147_483_647).optional(),
+  ),
+  reorderPoint: z.preprocess(
+    parseMultipartInteger,
+    z
+      .number({ error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
+      .int({ error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
+      .min(0, { error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
+      .max(1_000_000, { error: 'จุดสั่งซื้อขั้นต่ำต้องไม่เกิน 1,000,000' })
+      .optional(),
   ),
 });
 

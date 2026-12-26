@@ -101,7 +101,10 @@ describe('Notifications (e2e) — all 7 types', () => {
   it('REQUISITION_ACKNOWLEDGED -> requester (owner)', async () => {
     await ctx
       .as('officer')
-      .post('/requisitions/6/acknowledge', { items: [{ materialId: 1, issuedQty: 2 }] })
+      .post('/requisitions/6/acknowledge', {
+        fundSource: 'STATE_BUDGET',
+        items: [{ materialId: 1, issuedQty: 2 }],
+      })
       .expect(200);
     expect(await latest('requester2')).toMatchObject({
       type: 'REQUISITION_ACKNOWLEDGED',

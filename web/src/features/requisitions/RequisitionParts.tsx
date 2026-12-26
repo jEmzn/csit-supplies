@@ -7,7 +7,7 @@ import type { Requisition } from "@/api/types";
 import { formatThaiDateTime } from "@/lib/date";
 import { requisitionStatusLabel, requisitionStatusText, requisitionTypeLabel } from "@/lib/labels";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
-import { FULFILLMENT_METHOD_LABEL } from "@/constants/status-labels";
+import { FULFILLMENT_METHOD_LABEL, FUND_SOURCE_LABEL } from "@/constants/status-labels";
 import { HorizontalStatusTimeline, type StatusTimelineStep } from "@/components/patterns/HorizontalStatusTimeline";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 
@@ -38,6 +38,7 @@ export function requisitionInfoItems(r: Requisition, { officer, locationEditor, 
       value: FULFILLMENT_METHOD_LABEL[r.fulfillmentMethod ?? "PICKUP"],
       testId: "req-fulfillment",
     },
+    ...(r.fundSource ? [{ label: REQUISITIONS_TEXT.fundSource, value: FUND_SOURCE_LABEL[r.fundSource], testId: "req-fund-source", className: fullWidth }] : []),
     ...(r.purchaseRequestId ? [{
       label: REQUISITIONS_TEXT.fromPurchaseRequest,
       className: fullWidth,

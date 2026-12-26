@@ -1,15 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { MENU_BY_ROLE, homePathFor, isMenuActive, isPathAllowed, notificationHref } from "./nav";
+import { MENU_BY_ROLE, homePathFor, isMenuActive, isPathAllowed, notificationHref, hasSidebar } from "./nav";
 
 describe("role home pages and menus", () => {
   it("sends each role to its home page", () => {
     expect(homePathFor("REQUESTER")).toBe("/requisitions/new");
     expect(homePathFor("OFFICER")).toBe("/officer/requisitions");
     expect(homePathFor("COURIER")).toBe("/courier/deliveries");
+    expect(homePathFor("HEAD")).toBe("/head/dashboard");
   });
   it("shows the role-specific menu (FR-03)", () => {
     expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
     expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานวัสดุรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ", "จัดการลายเซ็น"]);
+    expect(MENU_BY_ROLE.HEAD.map((m) => m.label)).toEqual(["ภาพรวม", "แยกตามผู้เบิก/สถานที่", "รายงานวัสดุรายเดือน", "รายงานรายปี"]);
+  });
+});
+
+describe("sidebar layout", () => {
+  it.each([
+    ["REQUESTER", false],
+    ["COURIER", false],
+    ["OFFICER", true],
+    ["HEAD", true],
+  ] as const)("%s -> %s", (role, expected) => {
+    expect(hasSidebar(role)).toBe(expected);
   });
 });
 
@@ -26,6 +39,16 @@ describe("route guard", () => {
     expect(isPathAllowed("COURIER", "/officer/requisitions")).toBe(false);
     expect(isPathAllowed("REQUESTER", "/courier/deliveries")).toBe(false);
     expect(isPathAllowed("OFFICER", "/courier/deliveries")).toBe(false);
+    expect(isPathAllowed("OFFICER", "/head/dashboard")).toBe(false);
+    expect(isPathAllowed("COURIER", "/head/dashboard")).toBe(false);
+    expect(isPathAllowed("HEAD", "/courier/deliveries")).toBe(false);
+  });
+  it("the department head only opens /head pages", () => {
+    expect(isPathAllowed("HEAD", "/head/dashboard")).toBe(true);
+    expect(isPathAllowed("HEAD", "/head/reports/monthly")).toBe(true);
+    expect(isPathAllowed("HEAD", "/officer/stock")).toBe(false);
+    expect(isPathAllowed("HEAD", "/requisitions/new")).toBe(false);
+    expect(isPathAllowed("REQUESTER", "/head/dashboard")).toBe(false);
   });
 });
 
