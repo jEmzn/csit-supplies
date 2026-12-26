@@ -7,17 +7,17 @@
 
 | เรื่อง | กติกา |
 |---|---|
-| Base URL | ตอนรันจริง `http://localhost:3000/api/v1` · ตอนใช้ mock `http://localhost:4010` (FE ตั้งผ่าน env `VITE_API_BASE_URL`) |
-| รูปแบบข้อมูล | JSON (`Content-Type: application/json`), ชื่อ field เป็น **camelCase** |
-| Auth | `Authorization: Bearer <token>` ทุก endpoint ยกเว้น `POST /auth/login` · token เป็น JWT อายุ 8 ชม. payload `{ sub: userId, role }` |
+| Base URL | ตอนรันจริง `http://localhost:3000/api/v1` · ตอนใช้ mock `http://localhost:4010` (FE ตั้งผ่าน env `NEXT_PUBLIC_API_BASE_URL`) |
+| รูปแบบข้อมูล | JSON (`Content-Type: application/json`) ยกเว้น endpoint ที่รับไฟล์ใช้ `multipart/form-data` (รูปวัสดุ, ลายเซ็น, รูปหลักฐานการจัดส่ง), ชื่อ field เป็น **camelCase** |
+| Auth | `Authorization: Bearer <token>` ทุก endpoint ยกเว้น `POST /auth/login` และ `GET /materials/{id}/image` · token เป็น JWT อายุ 8 ชม. payload `{ sub: userId, role }` |
 | วันเวลา | ISO-8601 มี timezone (`2026-12-06T09:30:00+07:00`) · วันที่อย่างเดียว `YYYY-MM-DD` · ปีใน API เป็น ค.ศ. เสมอ |
 | ID | integer |
 | Enum | ตัวพิมพ์ใหญ่ภาษาอังกฤษ (ดู [01-domain.md](01-domain.md#2-enum-ค่าที่ส่งใน-api--ข้อความที่แสดงบน-ui)) |
 | Field ว่าง | ส่ง `null` (ห้ามตัด field ทิ้ง ห้ามส่ง `""` แทน null) |
-| Pagination | query `?page=1&pageSize=20` → response `{ items, total, page, pageSize }` (ใช้กับ list ของ materials, requisitions, purchase-requests, stock-receipts) |
-| Action ที่เปลี่ยนสถานะ | ใช้ `POST /resource/{id}/<action>` (cancel, acknowledge, prepare) ตอบกลับเป็น resource ตัวเต็มที่อัปเดตแล้ว |
+| Pagination | query `?page=1&pageSize=20` → response `{ items, total, page, pageSize }` (ใช้กับ list ของ materials, requisitions, purchase-requests, stock-receipts, deliveries) |
+| Action ที่เปลี่ยนสถานะ | ใช้ `POST /resource/{id}/<action>` (cancel, acknowledge, prepare, accept, release, start, deliver) ตอบกลับเป็น resource ตัวเต็มที่อัปเดตแล้ว |
 | Error | รูปแบบเดียวทั้งระบบ (ด้านล่าง) · `message` เป็นภาษาไทยที่ FE แสดงผู้ใช้ได้ทันที |
-| CORS | BE อนุญาต origin `http://localhost:5173` |
+| CORS | BE อนุญาต origin ตาม env `CORS_ORIGIN` (ค่าเริ่มต้น `http://localhost:5173`) |
 
 ### รูปแบบ Error
 ```json
@@ -25,7 +25,7 @@
   "error": {
     "code": "VALIDATION_ERROR",
     "message": "ข้อมูลไม่ถูกต้อง",
-    "details": [ { "field": "otherLocation", "message": "กรุณาเลือกห้องหรือระบุสถานที่จัดกิจกรรม" } ]
+    "details": [ { "field": "otherLocation", "message": "กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม" } ]
   }
 }
 ```
@@ -37,7 +37,7 @@
 | 401 | `UNAUTHORIZED` | ไม่มี token / token หมดอายุ | ลบ token แล้วไป `/login` |
 | 403 | `FORBIDDEN` | role ไม่มีสิทธิ์ | redirect ไปหน้าแรกของ role ตัวเอง |
 | 404 | `NOT_FOUND` | ไม่พบ หรือเป็นข้อมูลของคนอื่น | แสดงหน้า "ไม่พบข้อมูล" |
-| 409 | `INSUFFICIENT_AVAILABLE` | ส่งใบเบิกแต่ยอดที่เบิกได้ไม่พอ | ไฮไลต์รายการใน `error.items` (มี `available` ล่าสุด) |
+| 409 | `INSUFFICIENT_AVAILABLE` | ส่งใบเบิก หรือปิดคำขอจัดซื้อ (`DONE`) แต่ยอดที่เบิกได้ไม่พอ | ไฮไลต์รายการใน `error.items` (มี `available` ล่าสุด) |
 | 409 | `INVALID_STATUS_TRANSITION` | สถานะปัจจุบันทำ action นี้ไม่ได้ (เช่น ยกเลิกใบที่รับทราบแล้ว, รับทราบซ้ำ, คำขอ DONE อยู่แล้ว) | แสดง message แล้วโหลดข้อมูลใหม่ |
 | 500 | `INTERNAL_ERROR` | BE พัง | toast "เกิดข้อผิดพลาด กรุณาลองใหม่" |
 
@@ -50,16 +50,25 @@
 | GET | `/categories` | ทุก role | F1, F2, F6 | หมวดหมู่วัสดุ |
 | GET | `/rooms` | ทุก role | F1 | รายการห้อง |
 | GET | `/materials?q&categoryId&sort&page&pageSize` | ทุก role | F1, F2, F4, F6 | ค้นหาวัสดุ + `balance` + `available` |
+| POST | `/materials` | OFFICER | F6 | เพิ่มวัสดุ + ยอดตั้งต้น + รูป (multipart) |
+| PATCH | `/materials/{id}` | OFFICER | F6 | แก้ไขวัสดุ ยอดตั้งต้น หรือรูป (multipart) |
+| DELETE | `/materials/{id}` | OFFICER | F6 | นำวัสดุออกจากคลัง ประวัติเดิมยังอยู่ (204) |
+| GET | `/materials/{id}/image` | – (สาธารณะ) | F1, F6 | รูปวัสดุที่อัปโหลด (webp) |
 | POST | `/requisitions` | REQUESTER | F1 | ส่งใบเบิก |
 | GET | `/requisitions/mine` | REQUESTER | F4, F5 | ใบเบิกของฉัน |
 | GET | `/requisitions?month&requester&location&number&status` | OFFICER | F4 | รายการใบเบิกทั้งหมด |
 | GET | `/requisitions/{id}` | OFFICER / เจ้าของ | F1, F4, F5 | รายละเอียดใบเบิก |
+| PATCH | `/requisitions/{id}/location` | OFFICER | F4 | แก้สถานที่ใช้งาน (เฉพาะ `ROOM_ACTIVITY` ใบราชการตอบ 400) |
 | POST | `/requisitions/{id}/cancel` | REQUESTER (เจ้าของ) | F5 | ยกเลิก (`PENDING → CANCELLED`) |
 | POST | `/requisitions/{id}/acknowledge` | OFFICER | F4 | รับทราบ + จ่ายจริง (`PENDING → ACKNOWLEDGED`) |
 | POST | `/requisitions/{id}/prepare` | OFFICER | F4 | จัดเตรียมเสร็จสิ้น (`ACKNOWLEDGED → PREPARED`) |
+| GET, POST | `/requisitions/{id}/pdf` | OFFICER | PDF | ดูตัวอย่าง (GET) และบันทึก (POST) ใบเบิก PDF ตั้งแต่ `PREPARED` ขึ้นไป |
+| GET | `/requisition-signatures` | OFFICER | PDF | ลายเซ็นที่ตั้งไว้ |
+| PUT | `/requisition-signatures/approver` | OFFICER | PDF | ชื่อและลายเซ็นผู้อนุมัติ (multipart) |
+| PUT | `/requisition-signatures/officer` | OFFICER | PDF | ลายเซ็นของเจ้าหน้าที่ที่ login อยู่ (multipart) |
 | POST | `/purchase-requests` | REQUESTER | F2 | ส่งคำขอจัดซื้อ |
 | GET | `/purchase-requests/mine` | REQUESTER | F2 | ติดตามสถานะคำขอของฉัน |
-| GET | `/purchase-requests?status` | OFFICER | F2 | รายการคำขอทั้งหมด |
+| GET | `/purchase-requests?month&requester&location&material&status` | OFFICER | F2 | รายการคำขอทั้งหมด |
 | GET | `/purchase-requests/{id}` | OFFICER / เจ้าของ | F2 | รายละเอียดคำขอ |
 | PATCH | `/purchase-requests/{id}/status` | OFFICER | F2 | `PENDING → IN_PROGRESS → DONE` |
 | POST | `/purchase-requests/{id}/cancel` | REQUESTER (เจ้าของ) | F2 | ยกเลิกคำขอที่ยังเป็น `PENDING` (BR-16) |
@@ -73,7 +82,7 @@
 | POST | `/deliveries/{id}/accept` | COURIER | UC-10 | รับงาน (`PREPARED → ASSIGNED`) |
 | POST | `/deliveries/{id}/release` | COURIER (ผู้รับงาน) | UC-10 | คืนงาน (`ASSIGNED → PREPARED`) |
 | POST | `/deliveries/{id}/start` | COURIER (ผู้รับงาน) | UC-10 | เริ่มจัดส่ง (`ASSIGNED → OUT_FOR_DELIVERY`) ได้เมื่อถึงวันที่ต้องการ |
-| POST | `/deliveries/{id}/deliver` | COURIER (ผู้รับงาน) | UC-10 | multipart: ยืนยันการจัดส่ง + รูปหลักฐาน (`OUT_FOR_DELIVERY → DELIVERED`) |
+| POST | `/deliveries/{id}/deliver` | COURIER (ผู้รับงาน) | UC-10 | multipart (`note`, `photos`): ยืนยันการจัดส่ง (`OUT_FOR_DELIVERY → DELIVERED`) · ใบ `DROP_OFF` ต้องแนบรูป 1 รูปพอดี ใบ `HAND_OVER` ห้ามแนบรูป ผิดกติกาตอบ 400 `photos` |
 | GET | `/requisitions/{id}/delivery-photos/{photoId}` | เจ้าของ / OFFICER / ผู้จัดส่งของงาน | UC-03, UC-10 | รูปหลักฐาน (ต้องมี token) |
 
 `POST /requisitions` รับ `fulfillmentMethod` (default `PICKUP`) + `delivery` และ `GET /requisitions?status=PREPARED` รวมสถานะจัดส่งด้วย — schema เต็มอยู่ใน `openapi.yaml`
@@ -118,9 +127,15 @@ Request (3 แบบ):
 { "type": "OFFICIAL", "roomId": null, "otherLocation": null,
   "purpose": null, "items": [ { "materialId": 5, "requestedQty": 10 } ] }
 ```
+ถ้าให้จัดส่ง ให้เพิ่มสองช่องนี้ใน body แบบใดก็ได้ข้างบน (ไม่ส่ง = `PICKUP` มารับเอง):
+```jsonc
+"fulfillmentMethod": "DELIVERY",
+"delivery": { "roomId": 1, "otherLocation": null, "date": "2026-12-28", "slot": "MORNING",
+              "handoverMethod": "DROP_OFF", "note": "วางไว้บนโต๊ะหน้าห้อง" }
+```
 BE validate ตามลำดับ (ข้อไหนไม่ผ่านให้หยุดแล้วตอบทันที):
 1. รูปแบบข้อมูล: `type` อยู่ใน enum, `items` ≥ 1, `requestedQty` เป็นจำนวนเต็ม ≥ 1, `materialId` ไม่ซ้ำและมีอยู่จริง, `roomId` (ถ้ามี) มีอยู่จริง → ไม่ผ่านตอบ 400
-2. BR-3: `ROOM_ACTIVITY` ต้องมี `roomId` หรือ `otherLocation` (ไม่ว่าง) · `OFFICIAL` ไม่ต้องระบุอะไรเพิ่ม → ไม่ผ่านตอบ 400 · field ที่ไม่เกี่ยวกับ type ให้บันทึกเป็น null
+2. BR-3: `ROOM_ACTIVITY` ต้องมี `roomId` หรือ `otherLocation` (ไม่ว่าง) · `OFFICIAL` ไม่ต้องระบุอะไรเพิ่ม → ไม่ผ่านตอบ 400 · field ที่ไม่เกี่ยวกับ type ให้บันทึกเป็น null · `DELIVERY` ต้องมีสถานที่จัดส่ง วันที่ที่ไม่ใช่อดีต ช่วงเวลา และวิธีส่งมอบ ไม่ครบตอบ 400 ที่ `delivery.*`
 3. ใน DB transaction: คำนวณ `available` ของแต่ละรายการ ถ้ามีรายการที่ `requestedQty > available` ตอบ 409 พร้อม **ทุกรายการ** ที่ไม่พอ
 4. ออกเลข `REQ-YYYYMM-NNNN` → บันทึก (status `PENDING`) → สร้าง Notification ให้ OFFICER ทุกคน → commit
 
@@ -148,14 +163,16 @@ Response 201: `Requisition` ตัวเต็ม · 409:
   "requestedAt": "2026-12-06T09:30:00+07:00",
   "acknowledgedAt": "2026-12-06T09:45:00+07:00", "acknowledgedBy": { "id": 3, "name": "คุณมานี มีของ" },
   "preparedAt": null, "preparedBy": null, "cancelledAt": null,
+  "fulfillmentMethod": "PICKUP", "delivery": null,
   "items": [
     { "materialId": 1, "materialCode": "ST-001", "materialName": "ปากกาไวท์บอร์ด สีน้ำเงิน",
       "model": "Pilot WBMK-M", "unit": "ด้าม", "requestedQty": 2, "issuedQty": 2 }
   ]
 }
 ```
-- `location` = ข้อความแสดงผลที่ BE สร้างให้ (ชื่อห้อง / สถานที่อื่น / งานราชการ) FE ใช้แสดงในตารางได้เลย
+- `location` = ข้อความแสดงผลที่ BE สร้างให้ (ชื่อห้อง / สถานที่อื่น / `""` ถ้าเป็นราชการ) FE ใช้แสดงในตารางได้เลย
 - `issuedQty: null` = ยังไม่รับทราบ
+- `delivery` มีค่าเมื่อ `fulfillmentMethod = DELIVERY`: สถานที่ วันที่ ช่วงเวลา วิธีส่งมอบ หมายเหตุ ผู้จัดส่ง เวลาแต่ละขั้น และรูปหลักฐาน
 
 ### `POST /requisitions/{id}/acknowledge`
 ```json
@@ -168,29 +185,40 @@ BE:
 4. ตอบ 200 `Requisition` ที่อัปเดตแล้ว
 
 > ไม่ต้องเช็คยอดคงเหลือติดลบแยก เพราะยอดถูกจองไว้ตั้งแต่ตอนส่งใบเบิกแล้ว (`issuedQty ≤ requestedQty ≤ ยอดที่จองไว้`)
+>
+> หน้าเว็บตอนนี้ส่ง `issuedQty = requestedQty` ทุกรายการ เพราะไม่มีช่องให้เจ้าหน้าที่แก้จำนวน แต่ API ยังรับค่าที่น้อยกว่าได้
 
 ### `POST /requisitions/{id}/prepare` และ `POST /requisitions/{id}/cancel`
 ไม่มี body
-- `prepare`: OFFICER, ใบต้องเป็น `ACKNOWLEDGED` → `PREPARED`, `preparedAt`, `preparedBy` → แจ้งผู้เบิก (`REQUISITION_PREPARED`)
+- `prepare`: OFFICER, ใบต้องเป็น `ACKNOWLEDGED` → `PREPARED`, `preparedAt`, `preparedBy` → แจ้งผู้เบิก (`REQUISITION_PREPARED`) · ใบที่ให้จัดส่งแจ้งผู้จัดส่งทุกคนด้วย (`NEW_DELIVERY_JOB`)
 - `cancel`: REQUESTER เจ้าของใบ (ใบคนอื่นตอบ 404), ใบต้องเป็น `PENDING` → `CANCELLED`, `cancelledAt` → แจ้งเจ้าหน้าที่ทุกคน (`REQUISITION_CANCELLED`)
 - สถานะไม่ตรงตอบ 409 `INVALID_STATUS_TRANSITION` พร้อม message ภาษาไทยที่บอกเหตุผล
 
 ### `POST /purchase-requests`
 ```json
-{ "materialId": 3, "quantity": 10, "reason": "ใช้ในงานสัมมนาปลายภาค", "neededDate": "2026-12-20" }
+{ "materialId": 3, "quantity": 10, "reason": "ใช้ในงานสัมมนาปลายภาค", "neededDate": "2026-12-28",
+  "requisitionType": "ROOM_ACTIVITY", "roomId": 1, "otherLocation": null }
 ```
-หรือ (วัสดุที่ไม่มีในระบบ)
+หรือ (วัสดุที่ไม่มีในระบบ และมีหลายวัสดุในคำขอเดียว)
 ```json
 { "materialName": "ปากกาเลเซอร์พรีเซนต์", "spec": "แบบชาร์จ USB-C", "unit": "อัน",
-  "quantity": 2, "reason": "ใช้สอนในห้องบรรยาย", "neededDate": "2027-01-05" }
+  "quantity": 2, "reason": "ใช้สอนในห้องบรรยาย", "neededDate": "2027-01-05",
+  "requisitionType": "OFFICIAL",
+  "additionalItems": [ { "materialId": 3, "quantity": 10 } ] }
 ```
+- `requisitionType` + `roomId` / `otherLocation` ใช้กฎเดียวกับใบเบิก (BR-3) และใช้สร้างใบเบิกให้เมื่อคำขอเสร็จสิ้น
+- `additionalItems` คือวัสดุรายการที่ 2 เป็นต้นไป ใช้เหตุผลและวันที่เดียวกัน (รวมทั้งคำขอไม่เกิน 50 รายการ)
 - ต้องมี `materialId` **หรือ** `materialName` (ถ้ามาทั้งคู่ให้ยึด `materialId`) · `neededDate` ต้องไม่เป็นวันในอดีต (เทียบตามเวลาไทย)
 - ถ้าส่ง `materialId` BE เติม `materialName` และ `unit` จากข้อมูลวัสดุ
 - วัสดุที่มีในระบบต้องขอจำนวนมากกว่า `available` (รวมจำนวนของวัสดุเดียวกันทุกรายการ) ถ้าไม่เกินตอบ 400 `VALIDATION_ERROR` ที่ `quantity` / `additionalItems[i].quantity` (BR-15)
 - Response 201: `PurchaseRequest` (`status: "PENDING"`)
 
 ### `PATCH /purchase-requests/{id}/status`
-`{ "status": "DONE" }` → 200 `PurchaseRequest` (`completedAt`, `completedBy` มีค่า) · เป็น `DONE` อยู่แล้วตอบ 409
+ส่ง `{ "status": "IN_PROGRESS" }` ก่อน แล้วจึงส่ง `{ "status": "DONE" }` → 200 `PurchaseRequest`
+- `IN_PROGRESS`: บันทึก `startedAt`, `startedBy` · ไม่แจ้งเตือนผู้เบิก
+- `DONE`: บันทึก `completedAt`, `completedBy` แล้วแจ้งผู้เบิก (`PURCHASE_REQUEST_DONE`) · **ไม่บันทึกรับเข้าให้** เจ้าหน้าที่ต้องรับเข้าก่อน
+- ถ้าคำขอมี `requisitionType` และมีวัสดุในระบบ `DONE` จะสร้างใบเบิก `PENDING` ในชื่อผู้เบิกใน transaction เดียวกัน แล้วแจ้ง `REQUISITION_AUTO_CREATED` (ผู้เบิก) และ `NEW_REQUISITION` (เจ้าหน้าที่) · ถ้ายอดที่เบิกได้ไม่พอตอบ 409 `INSUFFICIENT_AVAILABLE` และสถานะยังเป็น `IN_PROGRESS`
+- ข้ามขั้น กดซ้ำ หรือคำขอถูกยกเลิกแล้ว ตอบ 409 `INVALID_STATUS_TRANSITION`
 
 ### `POST /purchase-requests/{id}/cancel`
 ไม่มี body · REQUESTER เจ้าของคำขอ (ของคนอื่นตอบ 404) · ต้องเป็น `PENDING` → 200 `PurchaseRequest` (`status: "CANCELLED"`, `cancelledAt` มีค่า) · สถานะอื่นตอบ 409 `INVALID_STATUS_TRANSITION` · ไม่แจ้งเตือนใคร (BR-16)
@@ -208,7 +236,7 @@ BE:
 {
   "items": [
     { "id": 31, "type": "NEW_REQUISITION",
-      "message": "ใบเบิกใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน",
+      "message": "ใบเบิกวัสดุใหม่ REQ-202612-0002 จาก อ.สมชาย ใจดี: ปากกาไวท์บอร์ด สีน้ำเงิน 2 ด้าม, แปรงลบกระดานไวท์บอร์ด 1 อัน",
       "refType": "REQUISITION", "refId": 7, "isRead": false, "createdAt": "2026-12-06T09:30:00+07:00" }
   ],
   "unreadCount": 1
@@ -218,13 +246,16 @@ BE:
 
 | type | message |
 |---|---|
-| `NEW_REQUISITION` | `ใบเบิกใหม่ {number} จาก {ชื่อผู้เบิก}: {ชื่อวัสดุ} {จำนวน} {หน่วย}, ...` (ตาม FR-12) |
-| `REQUISITION_CANCELLED` | `{ชื่อผู้เบิก} ยกเลิกใบเบิก {number}` |
+| `NEW_REQUISITION` | `ใบเบิกวัสดุใหม่ {number} จาก {ชื่อผู้เบิก}: {ชื่อวัสดุ} {จำนวน} {หน่วย}, ...` (ตาม FR-12) |
+| `REQUISITION_CANCELLED` | `{ชื่อผู้เบิก} ยกเลิกใบเบิกวัสดุ {number}` |
 | `REQUISITION_ACKNOWLEDGED` | `เจ้าหน้าที่พัสดุรับทราบใบเบิก {number} แล้ว กำลังจัดเตรียมวัสดุ` |
-| `REQUISITION_PREPARED` | `ใบเบิก {number} จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้` |
-| `NEW_PURCHASE_REQUEST` | `คำขอจัดซื้อใหม่จาก {ชื่อผู้เบิก}: {ชื่อวัสดุ} {จำนวน} {หน่วย}` |
-| `PURCHASE_REQUEST_DONE` | `คำขอจัดซื้อ {ชื่อวัสดุ} {จำนวน} {หน่วย} ดำเนินการเสร็จสิ้นแล้ว` |
-| `REQUISITION_AUTO_CREATED` | `ระบบสร้างใบเบิก {เลขใบเบิก} ให้แล้วจากคำขอจัดซื้อ PR-{NNNN} รอเจ้าหน้าที่รับทราบ` |
+| `REQUISITION_PREPARED` | มารับเอง: `ใบเบิกวัสดุ {number} จัดเตรียมเสร็จสิ้น สามารถมารับวัสดุได้`<br>ให้จัดส่ง: `ใบเบิกวัสดุ {number} จัดเตรียมเสร็จสิ้น รอผู้จัดส่งวัสดุนำไปส่ง` |
+| `NEW_PURCHASE_REQUEST` | `คำขอจัดซื้อเพิ่มใหม่จาก {ชื่อผู้เบิก}: {ชื่อวัสดุ} {จำนวน} {หน่วย}` ถ้ามีหลายวัสดุต่อท้ายว่า `และอีก N รายการ` |
+| `PURCHASE_REQUEST_DONE` | `คำขอจัดซื้อเพิ่ม {ชื่อวัสดุ} {จำนวน} {หน่วย} ดำเนินการเสร็จสิ้นแล้ว` (มี `และอีก N รายการ` แบบเดียวกัน) |
+| `REQUISITION_AUTO_CREATED` | `ระบบสร้างใบเบิกวัสดุ {number} ให้แล้วจากคำขอจัดซื้อเพิ่ม PR-{NNNN} รอเจ้าหน้าที่พัสดุรับทราบ` |
+| `NEW_DELIVERY_JOB` | `งานจัดส่งใหม่ {number}: ส่งที่ {สถานที่จัดส่ง} วันที่ {25 ธ.ค. 2569}` |
+| `DELIVERY_STARTED` | `{ชื่อผู้จัดส่ง} เริ่มจัดส่งวัสดุตามใบเบิก {number} แล้ว` |
+| `DELIVERED` | วางไว้: `ใบเบิกวัสดุ {number} จัดส่งแล้ว (วางไว้ ณ จุดที่ระบุ ดูรูปหลักฐานได้ในใบเบิก)`<br>ส่งถึงมือ: `ใบเบิกวัสดุ {number} จัดส่งถึงมือแล้ว` |
 
 ### `GET /reports/monthly?year=2026&month=11`
 ```json
@@ -244,14 +275,13 @@ BE:
 ```
 - `summary` มี **วัสดุทุกรายการ** เรียงตามชื่อ · `issuedAt` = `acknowledgedAt` ของใบเบิก
 - `summary[].requested` รวมจำนวนที่ขอเบิกตามวันที่ส่งใบเบิกในเดือนที่เลือกตามเวลาไทย โดยนับทั้งใบที่รอดำเนินการและใบที่จ่ายแล้ว ยกเว้นใบที่ยกเลิก
-- `requisitions` = ใบที่ `ACKNOWLEDGED` / `PREPARED` ซึ่ง `acknowledgedAt` อยู่ในเดือนนั้น · `[]` = FE แสดง "ไม่พบรายการเบิกในเดือนที่เลือก"
-- `purchaseRequestCount` นับจำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนที่เลือกตามเวลาไทย โดยรวมทุกสถานะ
+- `requisitions` = ใบที่จ่ายแล้ว (`ACKNOWLEDGED` ขึ้นไป รวมสถานะจัดส่ง) ซึ่ง `acknowledgedAt` อยู่ในเดือนนั้น · `[]` = FE แสดง "ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก"
+- `purchaseRequestCount` นับคำขอจัดซื้อเพิ่มที่ `DONE` โดย `completedAt` อยู่ในเดือนที่เลือกตามเวลาไทย
 - ถ้า `month` ไม่อยู่ในช่วง 1–12 หรือไม่ได้ส่ง `year` ตอบ 400
 
 ## 4. TypeScript types สำหรับ FE
 ไม่ต้องพิมพ์ type เอง ให้ generate จาก yaml:
 ```bash
-npx openapi-typescript ../docs/openapi.yaml -o src/api/schema.d.ts
+cd web && npm run gen:api      # สร้าง src/api/schema.d.ts
 ```
-แล้วใช้ร่วมกับ `openapi-fetch` (หรือเขียน wrapper `fetch` เอง) ทุกครั้งที่ yaml เปลี่ยนให้รันคำสั่งนี้ใหม่
-BE ใช้ไฟล์ที่ generate นี้เป็น type ของ response ได้เหมือนกัน
+ทุกครั้งที่ yaml เปลี่ยนให้รันคำสั่งนี้ใหม่ และห้ามแก้ `schema.d.ts` ด้วยมือ (`src/api/types.ts` ตั้งชื่อย่อของ type และ `src/api/client.ts` เป็น wrapper ของ `fetch`)

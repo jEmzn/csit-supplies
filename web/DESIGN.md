@@ -26,7 +26,7 @@ Naresuan University's indigo + orange pairing was confirmed from the site, not a
 1. **Clarity over decoration.** This is a working tool for teachers and a store officer. Numbers (balance, available,
    quantities) and statuses must be readable at a glance.
 2. **Show both numbers, always.** Every material shows *ยอดคงเหลือ* (balance) next to *ยอดที่เบิกได้* (available) — the team decision of 6/12/69.
-3. **Thai first, no leaking enums.** Every enum is mapped to a Thai label in one file (`src/lib/labels.ts`). Dates are Buddhist-era (`6 ธ.ค. 2569`).
+3. **Thai first, no leaking enums.** Every enum is mapped to a Thai label in one file (`src/constants/status-labels.ts`). Dates are Buddhist-era (`6 ธ.ค. 2569`).
 4. **Mobile is a first-class target** (360 px and up). Tables become stacked cards; the cart becomes a bottom sheet; touch targets are at least 44 px.
 5. **Never trap the user.** Destructive or state-changing actions go through an in-app confirm modal (never `alert`/`confirm`); errors are shown next to the thing that is wrong, in Thai, using the server's message.
 6. **Accessible by default.** WCAG 2.1 AA contrast, visible focus, labelled controls, keyboard-operable dialogs, `aria-live` for toasts.
@@ -71,10 +71,10 @@ Badges are pills with a 1 px border and **always carry Thai text** (colour is ne
 
 | Status | Label | Background | Text | Border | Text contrast |
 |---|---|---|---|---|---|
-| Requisition `PENDING` / purchase `PENDING` | รอรับทราบ / รอดำเนินการ | yellow `#fef3c7` | `#6b4200` | `#f2cf6b` | 7.8:1 |
-| Requisition `ACKNOWLEDGED` | รับทราบแล้ว (กำลังจัดเตรียม) | blue `#dbeafe` | `#17337c` | `#93b8f5` | 9.6:1 |
-| Requisition `PREPARED` / purchase `DONE` | จัดเตรียมเสร็จสิ้น (มารับของได้) / ดำเนินการเสร็จสิ้น | green `#dcfce7` | `#14532d` | `#86d6a0` | 8.3:1 |
-| Requisition `CANCELLED` | ยกเลิกแล้ว | grey `#e5e7eb` | `#374151` | `#c3c7cf` | 8.3:1 |
+| Requisition `PENDING` / purchase `PENDING` | ยังไม่ได้จัดเตรียม / รอดำเนินการ | yellow `#fef3c7` | `#6b4200` | `#f2cf6b` | 7.8:1 |
+| Requisition `ACKNOWLEDGED`, `ASSIGNED`, `OUT_FOR_DELIVERY` / purchase `IN_PROGRESS` | กำลังจัดเตรียม, ผู้จัดส่งรับงานแล้ว, กำลังจัดส่ง / กำลังดำเนินการ | blue `#dbeafe` | `#17337c` | `#93b8f5` | 9.6:1 |
+| Requisition `PREPARED`, `DELIVERED` / purchase `DONE` | จัดเตรียมเสร็จสิ้น (delivery: + "(รอจัดส่ง)"), จัดส่งแล้ว / เสร็จสิ้น | green `#dcfce7` | `#14532d` | `#86d6a0` | 8.3:1 |
+| Requisition / purchase `CANCELLED` | ยกเลิก | grey `#e5e7eb` | `#374151` | `#c3c7cf` | 8.3:1 |
 
 Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `bd`).
 
@@ -102,8 +102,9 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 * **Mobile (< 768 px)**: header shows wordmark, bell, hamburger. The hamburger opens a full-width panel with the menu, the user's name/role and a logout button. Menu closes on navigation.
 * Scrollbars are visually hidden throughout the app. The page and overflowing areas can still scroll.
 * **Role menus** (FR-03):
-  * Requester: เบิกวัสดุ · ใบเบิกของฉัน · แจ้งจัดซื้อเพิ่ม · คำขอจัดซื้อของฉัน
-  * Officer: ใบเบิกวัสดุ (with orange count of pending requisitions) · คำขอจัดซื้อเพิ่ม · ยอดคงเหลือ / รับเข้า · รายงานรายเดือน
+  * Requester: เบิกวัสดุ · รายการ
+  * Officer: รายงานวัสดุรายเดือน · ใบเบิกวัสดุ · คำขอจัดซื้อเพิ่ม (both with a pending count) · คลังวัสดุ · จัดการลายเซ็น
+  * Courier: งานจัดส่ง · ประวัติงานจัดส่ง
 * **Route guard**: signed-out → `/login`; wrong role → that role's home page.
 * **Skip link** "ข้ามไปยังเนื้อหา" is the first focusable element.
 
@@ -117,32 +118,34 @@ Date and month fields open themed pickers and do not accept typed dates. Select 
 | **Button** | Min height 44 px (`sm`: 36 px), radius `md`, semibold. Variants: `primary` (indigo/white), `accent` (orange/`primary-900`, for the main CTA of a page), `secondary` (white, indigo border), `danger` (red, destructive), `ghost`. Disabled = muted colours + `cursor-not-allowed`; `loading` shows a spinner and sets `aria-busy`. |
 | **Inputs** (`TextField`, `SelectField`, `TextAreaField`) | Visible label above the control (never placeholder-only), `*` for required (aria-hidden), min height 44 px, border `line` → `danger-600` when invalid, hint text, inline error `role="alert"` linked by `aria-describedby`; `data-testid="error-<id>"`. |
 | **Card / CardSection / PageHeader / DetailList** | White surface, `line` border, `shadow-card`, radius `lg`. `PageHeader` = h1 + optional subtitle + action buttons that wrap on mobile. |
-| **Material card** (S-02) | 128 px image area (placeholder SVG when `imageUrl` is null or fails), name (bold), `code · model · category`. Two stat tiles side by side: **ยอดคงเหลือ** (neutral grey tile) and **ยอดที่เบิกได้** (green tile; red when 0). Below: quantity input + orange "เพิ่ม". Out of stock (`available = 0`): red "หมด" pill over the image, disabled "เพิ่ม", outlined orange link "แจ้งจัดซื้อเพิ่ม". Inline error "เบิกได้สูงสุด N หน่วย". |
-| **Cart** | ≥ lg: sticky right column. < lg: fixed bottom sheet with a 56 px summary bar ("ตะกร้า (n รายการ)" + ดูตะกร้า/ซ่อน) that expands to a scrollable list (max 70 vh). Lines: name, code, available, quantity input, "ลบ". |
+| **Material card** (S-02) | 128 px image area (placeholder SVG when `imageUrl` is null or fails), name (bold), `code · model · category`. Two stat tiles side by side: **ยอดคงเหลือ** (neutral grey tile) and **ยอดที่เบิกได้** (green tile; red when 0). Below: a "+" button that becomes − / quantity / + once the item is in the cart. Out of stock (`available = 0`): red "หมด" pill and a "แจ้งจัดซื้อเพิ่ม" button instead of "+". Inline error "ยอดที่เบิกได้ N หน่วย". |
+| **Cart** | ≥ lg: sticky right column. < lg: fixed bottom sheet with a 56 px summary bar ("ตะกร้าใบเบิกวัสดุ (n รายการ)") that expands to a scrollable list (max 70 vh). Lines: name, code, available, quantity input, "ลบ". |
 | **StatusBadge** (C-02) | See §3.3. `data-testid="status-badge"` + `data-status`. |
-| **Pill** | Small neutral/info/warn/danger/success chip ("มีในระบบ", "หมด", "จ่ายน้อยกว่าที่ขอ"). |
+| **Pill** | Small neutral/info/warn/danger/success chip ("มีในระบบ", "หมด"). |
 | **Notification bell** (C-01) | White bell icon button (44 px). Unread count in an orange circle (max "99+"). Opens a dropdown: 384 px wide on ≥ sm, full width under the header on phones, max height 70 vh. Item = small type label, message (bold if unread), relative time, orange dot when unread, tinted background when unread. Outside click / Esc closes. Polls every 30 s and on route change. |
 | **Tables** (`.rtable`) | ≥ 768 px: normal table with `primary-50` header, `line` row dividers, numeric columns right-aligned. < 768 px: each row becomes a bordered card; each cell shows its `data-label` caption on the left and the value on the right. Row backgrounds can be tinted (red for zero balance / conflicts, orange for "paying less"). |
 | **Tabs** | Horizontally scrollable strip, active tab has a 3 px orange underline; `role="tablist"`. |
 | **Modal / ConfirmModal** | Bottom sheet on phones, centred dialog (max 512 px) on ≥ sm. `role="dialog" aria-modal`, labelled by its title, focus moves in, Tab is trapped, Esc/backdrop closes (disabled while a request is running), focus returns to the trigger. Confirm modal: secondary "กลับ" + primary (or danger) confirm button. |
 | **Toast** | Fixed bottom, `aria-live="polite"`; success (green) / error (red, `role="alert"`) / info (blue); auto-dismiss after 5 s, dismissible. On phones it floats above the cart bar. |
 | **Empty / error / loading states** | Dashed-border `primary-50` panel with a Thai title and optional hint/action; error panel (red) with "ลองใหม่"; spinner with text "กำลังโหลด...". 404 shows "ไม่พบข้อมูล". |
-| **Timeline** (S-04, S-07) | Vertical list with dots: green = done, hollow = waiting ("รอดำเนินการ"), grey = cancelled; each step shows the Thai date-time and the person. |
+| **Timeline** (S-04, S-07) | Horizontal steps: green = done, hollow = waiting ("รอดำเนินการ"), grey = cancelled; each step shows the Thai date-time and the person. |
 
 ## 8. Page-by-page notes
 
 | Screen | Route | Layout notes |
 |---|---|---|
-| **S-01 Login** | `/login` | Indigo band with wordmark; centred white card (max 448 px): email, password, full-width primary button, server error below the form. Under it a dashed "บัญชีสำหรับทดสอบ" box with 3 chips that fill the form (demo convenience). |
-| **S-02 Create requisition** | `/requisitions/new` | Card 1 "ประเภทการเบิก": two radio cards; room dropdown (+ "สถานที่อื่น (สำหรับกิจกรรม)" which reveals a text field) or official-task field. Card 2 "เลือกวัสดุ": search + category + sort (3-column on desktop, stacked on phones), then a 1/2/3-column grid of material cards with pagination. Cart on the right (desktop) / bottom sheet (phone). The "ตรวจทานใบเบิก" button validates type/location/cart. |
-| **S-03 Review & submit** | `/requisitions/new/review` | Details card (type, location, optional purpose textarea), items table, buttons "แก้ไข" (secondary) and "ยืนยันส่งใบเบิก" (orange). On 409: red alert + rows tinted red with "เบิกได้ล่าสุด N" and an editable quantity / "ลบรายการ"; submit stays disabled until fixed. On 400: bullet list of server messages. |
-| **S-04 My requisitions** | `/requisitions/mine`, `/requisitions/{id}` | List: table (number link, date, location, item count, badge); empty state with CTA. Detail: info card + items table (requested vs issued, "รอรับทราบ" until acknowledged) + timeline column; danger "ยกเลิกใบเบิก" only when PENDING with confirm modal. |
-| **S-05 Purchase request form** | `/purchase-requests/new` | Two radio cards (มีในระบบ / ไม่มีในระบบ). Existing: autocomplete (combobox + listbox) → chosen material chip with "เปลี่ยนวัสดุ"; New: name, spec, unit. Common: quantity, needed date (`min` = today), reason. Submit opens a summary confirm modal. `?materialId=` pre-selects. |
-| **S-06 My purchase requests** | `/purchase-requests/mine` | Table: material (+ มีในระบบ/ไม่มีในระบบ pill), quantity, date requested, date needed, status badge (DONE shows completion date). |
-| **S-07 Officer requisitions** | `/officer/requisitions`, `/officer/requisitions/{id}` | List: status tabs (รอรับทราบ default) + 4 filters (month, requester, location, number) + table with requester column. Detail: orange primary action in the header depending on status ("รับทราบใบเบิก" / "จัดเตรียมเสร็จสิ้น" / none); items table with current balance, requested, **issued input (default = requested; row tinted orange + pill when lower)**; confirm modals include a summary list. |
-| **S-08 Officer purchase requests** | `/officer/purchase-requests`, `/…/{id}` | Tabs รอดำเนินการ / ทั้งหมด; detail as definition list; header actions "บันทึกรับเข้า" (only for in-system materials, goes to S-10 with the material pre-selected) and orange "ดำเนินการเสร็จสิ้น" (PENDING only). |
-| **S-09 Monthly report** | `/officer/reports/monthly` | Month picker card (◀ เดือนก่อน · เดือน · ปี (พ.ศ.) · เดือนถัดไป ▶; selects first on phones). Summary table (carried over / received / issued / closing). Requisition list below, or the empty state "ไม่พบรายการเบิกในเดือนที่เลือก" (summary still shown). |
-| **S-10 Stock** | `/officer/stock` | Tabs ยอดคงเหลือ / ประวัติรับเข้า. Balance table with search + category; rows with balance 0 are red-tinted; per-row "รับเข้า" opens the receive modal (material, quantity ≥ 1, date ≤ today, note). History tab: material filter + table. |
+| **S-01 Login** | `/login` | Indigo band with wordmark; centred white card (max 448 px): email, password, full-width primary button, server error below the form. Under it a dashed "บัญชีผู้ใช้งานสำหรับทดสอบ" box with 5 chips that fill the form (demo convenience). |
+| **S-02 Create requisition** | `/requisitions/new` | Search, category filter and sort, then a grid of material cards with pagination; out-of-stock materials come last. Cart on the right (desktop) / bottom sheet (phone). Type and location are chosen on the review page. |
+| **S-03 Review & submit** | `/requisitions/new/review` | Type, usage location, วิธีรับวัสดุ (มารับเอง / ให้จัดส่ง with place, date, slot, handover method, note), items table, buttons "กลับไปเลือกวัสดุ" and "ยืนยันส่งใบเบิกวัสดุ". Rows that are short show "จำนวนไม่เพียงพอ · เบิกได้ N หน่วย" or "รายการวัสดุหมด"; submit stays disabled until fixed. On 400: list of server messages. |
+| **S-04 My requisitions** | `/requisitions/status`, `/requisitions/{id}` | List: table (number link, date, location, item count, badge); empty state with CTA. Detail: info card + items table (requested vs issued, "รอรับทราบ" until acknowledged) + timeline + "การจัดส่ง" card for deliveries; danger "ยกเลิกใบเบิกวัสดุ" only when PENDING with confirm modal. |
+| **S-05 Purchase request form** | dialog on `/requisitions/new` | Two options (มีในระบบ / ไม่มีในระบบ), up to 50 materials in one request. Common: type and location, needed date (from today), reason. Submit opens a summary to confirm. Opening it from an out-of-stock card pre-selects the material. |
+| **S-06 My purchase requests** | `/requisitions/status?tab=purchases`, `/purchase-requests/{id}` | Table: material (+ มีในระบบ/ไม่มีในระบบ pill), quantity, date requested, date needed, status badge (DONE shows completion date). |
+| **S-07 Officer requisitions** | `/officer/requisitions`, `/officer/requisitions/{id}` | List: status tabs (ยังไม่ได้จัดเตรียม default) + 4 filters (month, requester, location, number) + table with requester column. Detail: orange primary action in the header depending on status ("รับทราบใบเบิก" / "จัดเตรียมเสร็จสิ้น" / none); items table with current balance, requested and issued (issued = requested, not editable); location editor; PDF preview and export from PREPARED on; confirm modals include a summary list. |
+| **S-08 Officer purchase requests** | `/officer/purchase-requests`, `/…/{id}` | Tabs per status + 4 filters. Detail actions: "เริ่มดำเนินการ" (PENDING), then "บันทึกรับเข้า" (in-system materials, opens S-10) and "ดำเนินการเสร็จสิ้น" (disabled, with the shortages listed, until stock covers the request). |
+| **S-09 Monthly report** | `/officer/reports/monthly` | Month picker card (◀ เดือนก่อน · เดือน · ปี (พ.ศ.) · เดือนถัดไป ▶; selects first on phones). Summary table (carried over / received / issued / closing). Requisition list below, or the empty state "ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก" (summary still shown). |
+| **S-10 Stock** | `/officer/stock` | Tabs คลังวัสดุ / ประวัติการรับเข้าวัสดุ. Balance table with search + category; per-row menu: เพิ่มยอดรับเข้า, แก้ไขวัสดุ, ลบวัสดุ; "เพิ่มวัสดุเข้าคลัง". Receive modal: material, quantity ≥ 1, date ≤ today. |
+| **Signatures** | `/officer/requisition-signatures` | Approver name + signature, and the officer's own signature (PNG/JPEG ≤ 2 MB), used on the requisition PDF. |
+| **UC-10 Courier jobs** | `/courier/deliveries`, `/…/{id}`, `/…/history` | Tabs คิวงาน / งานของฉัน, grouped by เลยกำหนด / ถึงกำหนดวันนี้ / ล่วงหน้า. Detail: รับงาน, คืนงาน, เริ่มจัดส่ง (disabled before the wanted date), then the "บันทึกการส่งมอบ" form (photo field only for วางไว้ ณ จุดที่ระบุ). |
 
 ## 9. Accessibility rules
 
@@ -152,14 +155,14 @@ Date and month fields open themed pickers and do not accept typed dates. Select 
 * Icon-only buttons (bell, hamburger, close, remove) have `aria-label`s; the bell announces the unread count.
 * Dialogs: `role="dialog"`, `aria-modal`, `aria-labelledby`, focus trap, Esc to close, focus restore.
 * Tabs use `role="tablist"/"tab"` + `aria-selected`; tables keep real `<table>` semantics (header row is visually hidden on phones, not removed).
-* Don't rely on colour alone: statuses have text, conflicts have text ("เบิกได้ล่าสุด N"), "หมด" is a word.
+* Don't rely on colour alone: statuses have text, conflicts have text ("เบิกได้ N หน่วย"), "หมด" is a word.
 * Touch targets ≥ 44 px (small buttons 36 px are used only in dense tables).
 * `lang="th"`, skip link, `prefers-reduced-motion` respected, text resizes without breaking layout (rem units).
 * No `window.alert/confirm/prompt`.
 
 ## 10. Content / microcopy rules
 
-* Polite, short Thai; button labels are verbs ("ยืนยันส่งใบเบิก", "บันทึกรับเข้า").
+* Polite, short Thai; button labels are verbs ("ยืนยันส่งใบเบิกวัสดุ", "บันทึกรับเข้า").
 * Show the server's `error.message` as-is (it is already Thai); fall back to "เกิดข้อผิดพลาด กรุณาลองใหม่".
 * Dates: `6 ธ.ค. 2569`; date-time: `6 ธ.ค. 2569 09:30 น.`; relative: `5 นาทีที่แล้ว`. Months in the report picker use full names with the year in พ.ศ.
 * Units always follow numbers (`28 ด้าม`).

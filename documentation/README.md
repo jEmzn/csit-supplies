@@ -1,24 +1,23 @@
 # เอกสารระบบ CSIT Supplies Management System (Demo)
 
 ระบบจัดการวัสดุ ภาควิชาวิทยาการคอมพิวเตอร์และเทคโนโลยีสารสนเทศ (CSIT) — ระบบ demo สำหรับเก็บ feedback
-ผู้ใช้มี 2 บทบาท คือ **ผู้เบิก** (`REQUESTER`) และ **เจ้าหน้าที่พัสดุ** (`OFFICER`)
-ครอบคลุม flow F1–F6: ส่งใบเบิก, แจ้งจัดซื้อ, รายงานรายเดือน, รับทราบ/จัดเตรียม, ยกเลิก, รับเข้าวัสดุ
+ผู้ใช้มี 3 บทบาท คือ **ผู้เบิก** (`REQUESTER`), **เจ้าหน้าที่พัสดุ** (`OFFICER`) และ **ผู้จัดส่งวัสดุ** (`COURIER`)
+ครอบคลุม flow F1–F6 (ส่งใบเบิก, แจ้งจัดซื้อ, รายงานรายเดือน, รับทราบ/จัดเตรียม, ยกเลิก, คลังวัสดุ) ใบเบิก PDF พร้อมลายเซ็น และงานจัดส่งวัสดุ (UC-10)
 
 ## สารบัญเอกสาร
 
 | ไฟล์ | เนื้อหา | ผู้อ่านหลัก |
 |---|---|---|
 | [01-architecture.md](01-architecture.md) | สถาปัตยกรรมภาพรวม, request lifecycle, auth flow, เหตุผลการเลือกเทคโนโลยี, port/env, โครงสร้างโฟลเดอร์ | ทุกคน |
-| [02-backend.md](02-backend.md) | ทุก module ของ NestJS, การคำนวณ balance/available, state machine ใบเบิก, concurrency, รายงานรายเดือน, error format, seed, ตาราง BR-1..BR-14 → โค้ด | นักพัฒนา BE |
+| [02-backend.md](02-backend.md) | ทุก module ของ NestJS, การคำนวณ balance/available, state machine ใบเบิก, งานจัดส่ง, concurrency, รายงานรายเดือน, error format, seed, ตาราง BR-1..BR-16 และ BR-D1..BR-D9 → โค้ด | นักพัฒนา BE |
 | [03-frontend.md](03-frontend.md) | route map, providers, API client, ตะกร้า, role guard, notification polling, labels/วันที่ พ.ศ., component library | นักพัฒนา FE |
 | [04-testing.md](04-testing.md) | กลยุทธ์ทดสอบ (unit → BE e2e → FE component → system e2e), วิธีรัน, coverage, Playwright trace/video/report, mapping กับ Integration Checklist | QA / นักพัฒนา |
-| [05-user-guide.md](05-user-guide.md) | คู่มือผู้ใช้ทีละขั้นของ F1–F6 ตามสคริปต์ demo | ผู้ใช้ demo |
-| [06-worklog.md](06-worklog.md) | บันทึกการทำงานทั้งหมด: การแบ่ง agent, ลำดับเหตุการณ์, ปัญหาที่เจอและการแก้, การตัดสินใจ, ผลเทส | ทุกคน |
+| [05-user-guide.md](05-user-guide.md) | คู่มือผู้ใช้ทีละขั้นของทั้ง 3 บทบาท | ผู้ใช้ demo |
 
-เอกสารต้นแบบ (plan/spec) อยู่ที่ [`../docs/`](../docs/) และ **ห้ามแก้** ได้แก่
+spec ของระบบอยู่ที่ [`../docs/`](../docs/) (ถ้าไม่ตรงกันให้ยึด `openapi.yaml`) ได้แก่
 [README](../docs/README.md), [01-domain](../docs/01-domain.md), [02-user-flows-and-screens](../docs/02-user-flows-and-screens.md),
 [03-api-contract](../docs/03-api-contract.md), [openapi.yaml](../docs/openapi.yaml), [04-data-model](../docs/04-data-model.md),
-[05-work-split-and-integration](../docs/05-work-split-and-integration.md)
+[05-work-split-and-integration](../docs/05-work-split-and-integration.md) และงานจัดส่ง [process.md](../docs/feat-delivery/p3/process.md)
 README เฉพาะโปรเจกต์: [server/README.md](../server/README.md), [web/README.md](../web/README.md), [web/DESIGN.md](../web/DESIGN.md)
 
 ## Quick start
@@ -38,8 +37,12 @@ cd ../web && npm install
 cd ../e2e && npm install && npx playwright install chromium
 ```
 
-ไฟล์ env: `server/.env` (คัดลอกจาก `server/.env.example`) และ `web/.env.local` (คัดลอกจาก `web/.env.example`)
-ในรีโปมีไฟล์ทั้งสองอยู่แล้ว ค่าเริ่มต้นใช้งานได้ทันทีบนเครื่อง local
+ไฟล์ env **ไม่อยู่ใน git** ต้องคัดลอกเองครั้งแรก ค่าเริ่มต้นใช้งานได้ทันทีบนเครื่อง local
+
+```bash
+cp server/.env.example server/.env
+cp web/.env.example web/.env.local
+```
 
 ### 2) สร้าง/รีเซ็ตฐานข้อมูล demo
 
@@ -73,20 +76,22 @@ cd web && npm run dev                 # http://localhost:5173
 | `requester1@demo.local` | อ.สมชาย ใจดี | ผู้เบิก (`REQUESTER`) | `/requisitions/new` |
 | `requester2@demo.local` | อ.สมหญิง รักเรียน | ผู้เบิก (`REQUESTER`) | `/requisitions/new` |
 | `officer@demo.local` | คุณมานี มีของ | เจ้าหน้าที่พัสดุ (`OFFICER`) | `/officer/requisitions` |
+| `courier1@demo.local` | คุณสมศักดิ์ ส่งไว | ผู้จัดส่งวัสดุ (`COURIER`) | `/courier/deliveries` |
+| `courier2@demo.local` | คุณวันดี ถึงที่ | ผู้จัดส่งวัสดุ (`COURIER`) | `/courier/deliveries` |
 
-เคล็ดลับ: ใช้ 2 หน้าต่าง/2 browser profile (หรือ incognito) เพื่อ login เป็นผู้เบิกและเจ้าหน้าที่พร้อมกัน
+เคล็ดลับ: ใช้คนละ browser profile (หรือ incognito) เพื่อ login หลายบทบาทพร้อมกัน
 เพราะ token เก็บใน `localStorage` ซึ่งใช้ร่วมกันทั้ง browser profile
 
 ## วิธีรันชุดทดสอบทั้งหมด
 
-| ชุดทดสอบ | คำสั่ง | ผลที่ยืนยันแล้ว |
+| ชุดทดสอบ | คำสั่ง | ผลล่าสุด |
 |---|---|---|
-| Server unit | `cd server && npm test` | 99/99 |
-| Server e2e (HTTP จริง + SQLite `prisma/test.db`) | `cd server && npm run test:e2e` | 133/133 (coverage ~97.8% lines) |
+| Server unit | `cd server && npm test` | 154/154 (26 ธ.ค. 2569) |
+| Server e2e (HTTP จริง + SQLite `prisma/test.db`) | `cd server && npm run test:e2e` | 173/173 (22 ธ.ค. 2569) |
 | Server coverage | `cd server && npm run test:cov` | — |
-| Web component/unit (Vitest) | `cd web && npm test` | 191/191 |
-| Web coverage | `cd web && npm run test:coverage` | ~94% lines |
-| System e2e (Playwright: web + server จริง) | `cd e2e && npm test` | 23/23 |
+| Web component/unit (Vitest) | `cd web && npm test` | 242/242 (22 ธ.ค. 2569) |
+| Web coverage | `cd web && npm run test:coverage` | — |
+| System e2e (Playwright: web + server จริง) | `cd e2e && npm test` | มี 26 เทส (ยังไม่มีผลที่บันทึกไว้หลังเพิ่มงานจัดส่ง) |
 | System e2e แบบเห็นเบราว์เซอร์ | `cd e2e && npm run test:headed` | (SLOWMO=400) |
 | ดู HTML report ของ Playwright | `cd e2e && npm run report` | — |
 

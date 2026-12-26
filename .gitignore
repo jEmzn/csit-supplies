@@ -25,3 +25,6 @@ e2e/playwright-report/
 
 # local handoff notes
 docs/diagrams/HANDOFF.md
+
+# local only: team planning documents (never commit)
+/team-plan/
