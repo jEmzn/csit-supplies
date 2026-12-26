@@ -6,6 +6,7 @@ import { PURCHASE_TEXT } from "@/constants/purchase";
 import type { Requisition } from "@/api/types";
 import { formatThaiDateTime } from "@/lib/date";
 import { requisitionStatusLabel, requisitionTypeLabel } from "@/lib/labels";
+import { FUND_SOURCE_LABEL } from "@/constants/status-labels";
 import { HorizontalStatusTimeline, type StatusTimelineStep } from "@/components/patterns/HorizontalStatusTimeline";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 
@@ -27,6 +28,7 @@ export function RequisitionStatusCard({ requisition: r, officerActions, location
             { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at" },
             { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(r.type), testId: "req-type" },
             ...(r.type === "ROOM_ACTIVITY" ? [{ label: locationLabel, value: locationEditor ?? r.location, testId: "req-location" }] : []),
+            ...(r.fundSource ? [{ label: REQUISITIONS_TEXT.fundSource, value: FUND_SOURCE_LABEL[r.fundSource], testId: "req-fund-source" }] : []),
             ...(r.purchaseRequestId ? [{
               label: REQUISITIONS_TEXT.fromPurchaseRequest,
               value: (

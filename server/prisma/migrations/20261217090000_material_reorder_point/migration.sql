@@ -1,0 +1,1 @@
+ALTER TABLE "Material" ADD COLUMN "reorderPoint" INTEGER NOT NULL DEFAULT 5;

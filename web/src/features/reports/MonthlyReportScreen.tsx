@@ -4,8 +4,9 @@ import { COMMON_TEXT } from "@/constants/common";
 import { REPORTS_TEXT } from "@/constants/reports";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Maximize2, Minimize2, Table2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Download, ChevronLeft, ChevronRight, ClipboardList, Maximize2, Minimize2, Table2 } from "lucide-react";
 import { api } from "@/api/endpoints";
+import { useAuth } from "@/providers/AuthProvider";
 import { currentBangkokYearMonth, formatThaiMonthYear, shiftMonth, THAI_MONTHS_FULL, toBuddhistYear } from "@/lib/date";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
@@ -16,7 +17,8 @@ import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { cn } from "@/lib/cn";
 import { MonthlyReportOverview, MonthlyReportStats } from "./MonthlyReportOverview";
-import { MonthlyReportView, type ReportMode } from "./MonthlyReportView";
+import { MonthlyReportView, monthlyReportCsv, type ReportMode } from "./MonthlyReportView";
+import { downloadCsv } from "@/lib/csv";
 
 const REPORT_MODES = [
   { value: "summary", label: REPORTS_TEXT.summary, icon: Table2 },
@@ -27,6 +29,7 @@ const REPORT_MODES = [
 export function MonthlyReportScreen() {
   const [{ year, month }, setYm] = useState(() => currentBangkokYearMonth());
   const [mode, setMode] = useState<ReportMode>("summary");
+  const canOpenRequisition = useAuth().user?.role === "OFFICER";
   const [expanded, setExpanded] = useState<"chart" | "table" | null>(null);
   const nowYear = currentBangkokYearMonth().year;
   const startYear = Math.min(nowYear - 3, year);
@@ -132,6 +135,18 @@ export function MonthlyReportScreen() {
               </TabsList>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
                 {tableExpanded && periodPicker}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-primary"
+                  disabled={!q.data}
+                  title={REPORTS_TEXT.downloadHint}
+                  data-testid="report-download"
+                  onClick={() => q.data && downloadCsv(`monthly-report-${toBuddhistYear(year)}-${String(month).padStart(2, "0")}-${mode}.csv`, monthlyReportCsv(q.data, mode))}
+                >
+                  <Download aria-hidden />
+                  {REPORTS_TEXT.download}
+                </Button>
                 <ReportSizeButton
                   expanded={tableExpanded}
                   label={tableExpanded ? REPORTS_TEXT.collapseReport : REPORTS_TEXT.expandReport}
@@ -145,7 +160,7 @@ export function MonthlyReportScreen() {
               <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
                 {mode === value && (
                   <TableViewport label={label} key={`${year}-${month}`} className="flex min-h-0 flex-col md:[&_td]:py-2 md:[&_th]:py-2">
-                    {fallback ?? (q.data && <MonthlyReportView report={q.data} mode={value} />)}
+                    {fallback ?? (q.data && <MonthlyReportView report={q.data} mode={value} canOpenRequisition={canOpenRequisition} />)}
                   </TableViewport>
                 )}
               </TabsContent>

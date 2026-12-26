@@ -1,6 +1,7 @@
 import type { Material, Notification, PurchaseRequest, Requisition, User } from "@/api/types";
 
 export const requester: User = { id: 1, name: "อ.สมชาย ใจดี", email: "requester1@demo.local", role: "REQUESTER", position: "อาจารย์" };
+export const head: User = { id: 4, name: "ผศ.ดร.วิชัย นำทีม", email: "head@demo.local", role: "HEAD", position: "หัวหน้าภาควิชา" };
 export const officer: User = { id: 3, name: "คุณมานี มีของ", email: "officer@demo.local", role: "OFFICER", position: "เจ้าหน้าที่พัสดุ" };
 
 export function material(over: Partial<Material> = {}): Material {
@@ -15,6 +16,9 @@ export function material(over: Partial<Material> = {}): Material {
     unit: "ด้าม",
     balance: 30,
     available: 28,
+    reorderPoint: 5,
+    lowStock: false,
+    unitPrice: 25,
     ...over,
   };
 }
@@ -31,6 +35,7 @@ export function requisition(over: Partial<Requisition> = {}): Requisition {
     location: "SC2-201",
     purpose: "ใช้ในวิชา Software Engineering",
     status: "PENDING",
+    fundSource: null,
     requestedAt: "2026-12-06T09:30:00+07:00",
     acknowledgedAt: null,
     acknowledgedBy: null,

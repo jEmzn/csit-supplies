@@ -166,7 +166,10 @@ describe('GET /reports/monthly (F3, 04 §4.4) (e2e)', () => {
     await ctx.as('requester1').post(`/requisitions/${cancelled.body.id}/cancel`).expect(200);
     await ctx
       .as('officer')
-      .post('/requisitions/6/acknowledge', { items: [{ materialId: 1, issuedQty: 2 }] })
+      .post('/requisitions/6/acknowledge', {
+        fundSource: 'STATE_BUDGET',
+        items: [{ materialId: 1, issuedQty: 2 }],
+      })
       .expect(200);
     await ctx.as('officer').post('/stock-receipts', { materialId: 3, quantity: 50 }).expect(201);
     const cancelledPurchase = await ctx

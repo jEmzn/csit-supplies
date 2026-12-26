@@ -13,11 +13,18 @@ datasource db {
 enum Role {
   REQUESTER
   OFFICER
+  HEAD // หัวหน้าภาควิชา: ดูภาพรวมและรายงาน (อ่านอย่างเดียว)
 }
 
 enum RequisitionType {
   ROOM_ACTIVITY
   OFFICIAL
+}
+
+/// แหล่งเงินที่ใช้จ่ายค่าวัสดุของใบเบิก (เจ้าหน้าที่พัสดุเลือกตอนรับทราบ)
+enum FundSource {
+  STATE_BUDGET // งบประมาณแผ่นดิน (รัฐบาล → มหาวิทยาลัย → คณะ)
+  REVENUE // เงินรายได้ (คณะจัดสรรให้ภาควิชา)
 }
 
 enum RequisitionStatus {
@@ -50,13 +57,13 @@ enum NotificationRefType {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role
-  position     String?
-  createdAt    DateTime @default(now())
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  email                String   @unique
+  passwordHash         String
+  role                 Role
+  position             String?
+  createdAt            DateTime @default(now())
   requisitionSignature Bytes?
 
   requisitions             Requisition[]     @relation("RequisitionRequester")
@@ -68,6 +75,7 @@ model User {
   stockReceipts            StockReceipt[]
   openingStocks            OpeningStock[]
   notifications            Notification[]
+  budgets                  Budget[]
 }
 
 model Category {
@@ -84,15 +92,19 @@ model Room {
 }
 
 model Material {
-  id         Int      @id @default(autoincrement())
-  code       String   @unique
-  name       String
-  categoryId Int
-  category   Category @relation(fields: [categoryId], references: [id])
-  imageUrl   String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
-  model      String?
-  unit       String
-  archivedAt DateTime?
+  id           Int       @id @default(autoincrement())
+  code         String    @unique
+  name         String
+  categoryId   Int
+  category     Category  @relation(fields: [categoryId], references: [id])
+  imageUrl     String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
+  model        String?
+  unit         String
+  /// จุดสั่งซื้อขั้นต่ำ: ยอดคงเหลือ <= ค่านี้ ถือว่า "ใกล้หมด" (0 = ไม่แจ้งเตือนจนกว่าจะหมด)
+  reorderPoint Int       @default(5)
+  /// ราคาต่อหน่วย (บาท) ราคาปัจจุบัน ใช้คิดมูลค่าการเบิก
+  unitPrice    Float     @default(0)
+  archivedAt   DateTime?
 
   image                MaterialImage?
   openingStock         OpeningStock?
@@ -145,6 +157,7 @@ model Requisition {
   officialTask     String?
   purpose          String?
   status           RequisitionStatus @default(PENDING)
+  fundSource       FundSource? // null = ยังไม่รับทราบ หรือใบเบิกเก่าที่ไม่ได้ระบุ
   requestedAt      DateTime          @default(now())
   acknowledgedAt   DateTime? // = date of actual issue (used by the monthly report)
   acknowledgedById Int?
@@ -155,7 +168,7 @@ model Requisition {
   cancelledAt      DateTime?
 
   items              RequisitionItem[]
-  purchaseRequest    PurchaseRequest?  @relation("PurchaseRequestRequisition")
+  purchaseRequest    PurchaseRequest?               @relation("PurchaseRequestRequisition")
   documentSignatures RequisitionDocumentSignatures?
 
   @@index([requesterId])
@@ -250,4 +263,17 @@ model Notification {
   createdAt DateTime            @default(now())
 
   @@index([userId, isRead])
+}
+
+/// งบประมาณค่าวัสดุของภาควิชาต่อปีงบประมาณ (1 ต.ค. – 30 ก.ย.) หัวหน้าภาควิชาเป็นผู้ตั้ง
+model Budget {
+  /// ปีงบประมาณ ค.ศ. ที่สิ้นสุด เช่น 2027 = ปีงบ พ.ศ. 2570 (1 ต.ค. 2569 – 30 ก.ย. 2570)
+  fiscalYear  Int
+  fundSource  FundSource
+  amount      Float
+  updatedAt   DateTime   @updatedAt
+  updatedById Int
+  updatedBy   User       @relation(fields: [updatedById], references: [id])
+
+  @@id([fiscalYear, fundSource])
 }

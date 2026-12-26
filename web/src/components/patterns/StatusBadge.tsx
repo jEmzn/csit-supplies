@@ -51,7 +51,7 @@ export function StatusBadge(props: Props) {
   );
 }
 
-export function Pill({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: "neutral" | "danger" | "info" | "warn" | "success"; className?: string }) {
+export function Pill({ children, tone = "neutral", className, ...rest }: { children: React.ReactNode; tone?: "neutral" | "danger" | "info" | "warn" | "success"; className?: string; "data-testid"?: string }) {
   const map = {
     neutral: "bg-primary-50 text-primary-800 border-primary-200",
     danger: "bg-danger-50 text-danger-700 border-danger-600/40",
@@ -60,7 +60,7 @@ export function Pill({ children, tone = "neutral", className }: { children: Reac
     success: "bg-st-done-bg text-st-done-fg border-st-done-bd",
   } as const;
   return (
-    <Badge variant="outline" className={cn("whitespace-normal px-2.5 text-sm", map[tone], className)}>
+    <Badge variant="outline" className={cn("whitespace-normal px-2.5 text-sm", map[tone], className)} {...rest}>
       {children}
     </Badge>
   );

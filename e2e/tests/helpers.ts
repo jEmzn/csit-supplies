@@ -5,6 +5,7 @@ export const USERS = {
   requester1: 'requester1@demo.local',
   requester2: 'requester2@demo.local',
   officer: 'officer@demo.local',
+  head: 'head@demo.local',
 } as const;
 
 export const MATERIAL_ID: Record<string, number> = {
@@ -16,7 +17,11 @@ export async function login(page: Page, email: string) {
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(PASSWORD);
   await page.getByTestId('login-submit').click();
-  const home = email.startsWith('officer') ? /\/officer\/requisitions/ : /\/requisitions\/new/;
+  const home = email.startsWith('officer')
+    ? /\/officer\/requisitions/
+    : email.startsWith('head')
+      ? /\/head\/dashboard/
+      : /\/requisitions\/new/;
   await expect(page).toHaveURL(home);
 }
 

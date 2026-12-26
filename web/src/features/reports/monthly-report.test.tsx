@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { pickOption } from "@/test/controls";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MonthlyReportView, NO_REQUISITIONS_MESSAGE } from "./MonthlyReportView";
+import { MonthlyReportView, monthlyReportCsv, NO_REQUISITIONS_MESSAGE } from "./MonthlyReportView";
 import { MonthlyReportScreen } from "./MonthlyReportScreen";
 import { mockFetch, renderWithProviders } from "@/test/utils";
 import { officer } from "@/test/fixtures";
@@ -56,6 +56,15 @@ describe("MonthlyReportView (S-09)", () => {
     expect(screen.queryByTestId("report-empty")).toBeNull();
     await userEvent.click(within(row).getByText("SC2-305"));
     expect(router.push).toHaveBeenCalledWith("/officer/requisitions/4");
+  });
+
+  it("is read-only for the department head: no link to the officer's requisition page", async () => {
+    render(<MonthlyReportView report={november} mode="requisitions" canOpenRequisition={false} />);
+    const row = screen.getByTestId("report-requisition-row");
+    expect(row).toHaveTextContent("REQ-");
+    expect(screen.queryByTestId("report-requisition-link")).toBeNull();
+    await userEvent.click(within(row).getByText("SC2-305"));
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("shows an empty state in the requisitions view", () => {
@@ -176,5 +185,17 @@ describe("MonthlyReportScreen", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "ย่อกราฟ" }));
     expect(screen.getByTestId("report-requisition-row")).toBeVisible();
+  });
+});
+
+describe("monthlyReportCsv", () => {
+  it("exports the summary and the requisition list with the table's columns", () => {
+    const summaryRows = monthlyReportCsv(november, "summary");
+    expect(summaryRows[0]).toEqual(["สรุปยอดวัสดุ พฤศจิกายน 2569"]);
+    expect(summaryRows[1][3]).toBe("ยอดคงเหลือต้นงวด");
+    expect(summaryRows).toContainEqual(["ST-001", "ปากกาไวท์บอร์ด สีน้ำเงิน", "ด้าม", 36, 0, 6, 30]);
+    const requisitionRows = monthlyReportCsv(november, "requisitions");
+    expect(requisitionRows[2][1]).toBe("REQ-202611-0002");
+    expect(requisitionRows[2][4]).toBe("ปากกาไวท์บอร์ด สีน้ำเงิน 6 ด้าม");
   });
 });

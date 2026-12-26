@@ -20,6 +20,7 @@ export const LAYOUT_TEXT = {
   collapseSidebar: "ย่อแถบด้านข้าง",
   expandSidebar: "ขยายแถบด้านข้าง",
   officerWorkspace: "เมนูสำหรับเจ้าหน้าที่พัสดุ",
+  headWorkspace: "เมนูหัวหน้าภาควิชา",
   systemName: "ระบบจัดการวัสดุ",
   departmentName: "ภาควิชาวิทยาการคอมพิวเตอร์และเทคโนโลยีสารสนเทศ",
 } as const;

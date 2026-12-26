@@ -12,7 +12,31 @@ export const NO_REQUISITIONS_MESSAGE = REPORTS_TEXT.noMonthlyRequisitions;
 
 export type ReportMode = "summary" | "requisitions";
 
-export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mode: ReportMode }) {
+/** Rows for the CSV download of the current report view (same columns as the table). */
+export function monthlyReportCsv(report: MonthlyReport, mode: ReportMode): (string | number)[][] {
+  const period = formatThaiMonthYear(report.year, report.month);
+  if (mode === "summary") {
+    return [
+      [REPORTS_TEXT.monthlySummary(period)],
+      [COMMON_TEXT.code, COMMON_TEXT.materialName, COMMON_TEXT.unit, REPORTS_TEXT.openingBalance, REPORTS_TEXT.received, REPORTS_TEXT.issued, REPORTS_TEXT.closingBalance],
+      ...report.summary.map((r) => [r.materialCode, r.materialName, r.unit, r.carriedOver, r.received, r.issued, r.closing]),
+    ];
+  }
+  return [
+    [REPORTS_TEXT.monthlyRequisitions(period)],
+    [REPORTS_TEXT.issuedOn, COMMON_TEXT.requisitionNumber, COMMON_TEXT.requester, COMMON_TEXT.location, REPORTS_TEXT.issuedItems],
+    ...report.requisitions.map((r) => [
+      formatThaiDate(r.issuedAt),
+      r.number,
+      r.requester.name,
+      r.location,
+      r.items.map((it) => `${it.materialName} ${it.issuedQty} ${it.unit}`).join("; "),
+    ]),
+  ];
+}
+
+/** `canOpenRequisition` = false for the department head: the report is read-only, with no link to the officer's requisition page. */
+export function MonthlyReportView({ report, mode, canOpenRequisition = true }: { report: MonthlyReport; mode: ReportMode; canOpenRequisition?: boolean }) {
   const router = useRouter();
   const period = formatThaiMonthYear(report.year, report.month);
 
@@ -81,14 +105,16 @@ export function MonthlyReportView({ report, mode }: { report: MonthlyReport; mod
             key={r.requisitionId}
             data-testid="report-requisition-row"
             data-number={r.number}
-            onClick={() => router.push(`/officer/requisitions/${r.requisitionId}`)}
-            className="cursor-pointer hover:bg-primary-50 focus-within:bg-primary-50"
+            onClick={canOpenRequisition ? () => router.push(`/officer/requisitions/${r.requisitionId}`) : undefined}
+            className={canOpenRequisition ? "cursor-pointer hover:bg-primary-50 focus-within:bg-primary-50" : undefined}
           >
             <td data-label={REPORTS_TEXT.issuedOn}>{formatThaiDate(r.issuedAt)}</td>
             <td data-label={COMMON_TEXT.requisitionNumber}>
-              <Link href={`/officer/requisitions/${r.requisitionId}`} onClick={(event) => event.stopPropagation()} className="font-semibold text-primary-700 underline-offset-2 hover:underline" data-testid="report-requisition-link">
-                {r.number}
-              </Link>
+              {canOpenRequisition ? (
+                <Link href={`/officer/requisitions/${r.requisitionId}`} onClick={(event) => event.stopPropagation()} className="font-semibold text-primary-700 underline-offset-2 hover:underline" data-testid="report-requisition-link">
+                  {r.number}
+                </Link>
+              ) : <span className="font-semibold">{r.number}</span>}
             </td>
             <td data-label={COMMON_TEXT.requester}>{r.requester.name}</td>
             <td data-label={COMMON_TEXT.location}>{r.location || COMMON_TEXT.unavailable}</td>

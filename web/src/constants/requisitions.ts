@@ -50,6 +50,8 @@ export const REQUISITIONS_TEXT = {
   issuedQtyLabel: (materialName: string) => `จำนวนที่จ่ายจริง ${materialName}`,
   partialIssue: "จ่ายจริงน้อยกว่าจำนวนที่ขอเบิก",
   acknowledgeConfirmationTitle: "ยืนยันการรับทราบใบเบิก",
+  fundSource: "แหล่งเงิน",
+  chooseFundSource: "กรุณาเลือกแหล่งเงิน",
   acknowledgeConfirmationBody: (requisitionNumber: string) => `รับทราบใบเบิก ${requisitionNumber} และบันทึกจำนวนที่จ่ายจริง? ยอดคงเหลือจะถูกตัดทันที`,
   confirmAcknowledgment: "ยืนยัน",
   partialIssueNotice: "มีรายการที่จ่ายจริงน้อยกว่าจำนวนที่ขอเบิก ส่วนต่างจะกลับมาอยู่ในยอดที่เบิกได้",

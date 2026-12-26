@@ -28,6 +28,7 @@ tags:
   - name: StockReceipts
   - name: Notifications
   - name: Reports
+  - name: Dashboard
 
 paths:
   /auth/login:
@@ -911,7 +912,7 @@ paths:
       tags: [Reports]
       summary: ยอดคงเหลือรายเดือนและรายการเบิก (F3)
       description: |
-        Role: OFFICER
+        Role: OFFICER, HEAD
         สูตรคำนวณดู 01-domain.md ข้อ 3.4 summary มีวัสดุทุกรายการ (รวมรายการที่ไม่มีความเคลื่อนไหว) เรียงตามชื่อ
         requisitions = ใบเบิกที่ถูกรับทราบ (จ่ายจริง) ในเดือนนั้น เรียงตาม issuedAt ถ้าไม่มีส่ง [] (FE แสดง "ไม่พบรายการเบิกในเดือนที่เลือก")
       parameters:
@@ -933,6 +934,158 @@ paths:
                 $ref: '#/components/schemas/MonthlyReport'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/yearly:
+    get:
+      tags: [Reports]
+      summary: สรุปทั้งปีงบประมาณ (1 ต.ค. – 30 ก.ย.) พร้อมมูลค่าและงบประมาณ
+      description: |
+        Role: OFFICER, HEAD
+        มูลค่า = จำนวนที่จ่าย × ราคาต่อหน่วยปัจจุบันของวัสดุ (ระบบไม่เก็บราคาย้อนหลัง)
+      parameters:
+        - name: fiscalYear
+          in: query
+          required: true
+          description: 'ปีงบ ค.ศ. ที่สิ้นสุด เช่น 2027 = ปีงบ พ.ศ. 2570'
+          schema: { type: integer, example: 2027 }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YearlyReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/breakdown:
+    get:
+      tags: [Reports]
+      summary: การจ่ายวัสดุแยกตามผู้เบิกและสถานที่ (ทั้งปีงบ หรือเฉพาะเดือน)
+      description: |
+        Role: OFFICER, HEAD
+        นับใบเบิกที่รับทราบแล้วตามวันที่รับทราบ เรียงจากมูลค่ามากไปน้อย
+      parameters:
+        - name: fiscalYear
+          in: query
+          required: true
+          schema: { type: integer, example: 2027 }
+        - name: month
+          in: query
+          required: false
+          description: 1–12 เดือนในปีงบนั้น (ต.ค.–ธ.ค. เป็นของปี ค.ศ. ก่อนหน้า) ไม่ส่ง = ทั้งปีงบ
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportBreakdown'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/breakdown/requesters/{requesterId}:
+    get:
+      tags: [Reports]
+      summary: รายละเอียดการเบิกของผู้เบิก 1 คน (รายวัสดุ และรายใบเบิก)
+      description: |
+        Role: OFFICER, HEAD
+        ช่วงเวลาเดียวกับ /reports/breakdown มูลค่า = จำนวนที่จ่าย × ราคาต่อหน่วยปัจจุบัน
+      parameters:
+        - name: requesterId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: fiscalYear
+          in: query
+          required: true
+          schema: { type: integer, example: 2027 }
+        - name: month
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequesterBreakdown'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /dashboard/budget/{fiscalYear}:
+    put:
+      tags: [Dashboard]
+      summary: ตั้งหรือแก้งบประมาณค่าวัสดุของปีงบ
+      description: 'Role: HEAD'
+      parameters:
+        - name: fiscalYear
+          in: path
+          required: true
+          schema: { type: integer, example: 2027 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stateBudget, revenue]
+              properties:
+                stateBudget: { type: number, minimum: 0, nullable: true, description: 'งบประมาณแผ่นดิน (บาท ทศนิยมไม่เกิน 2 ตำแหน่ง) null = ยังไม่ทราบ' }
+                revenue: { type: number, minimum: 0, nullable: true, description: 'เงินรายได้ (บาท) null = ยังไม่ทราบ' }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: ภาพรวมสำหรับหัวหน้าภาควิชา (หน้าแรกของบัญชีหัวหน้า)
+      description: |
+        Role: HEAD (หัวหน้าภาควิชา)
+        ข้อมูล ณ เวลาที่เรียก (เดือนนับตามเวลาไทย)
+        - counts: ใบเบิกรอรับทราบ, ใบเบิกกำลังจัดเตรียม, คำขอจัดซื้อที่ยังไม่เสร็จ (PENDING + IN_PROGRESS), วัสดุใกล้หมด, วัสดุหมด
+        - lowStock: วัสดุ (ที่ยังไม่ถูกลบ) ที่ balance <= reorderPoint เรียงจากยอดคงเหลือน้อยไปมาก
+        - pendingRequisitions: ใบเบิกรอรับทราบที่เก่าที่สุด ไม่เกิน 5 ใบ
+        - monthlyTrend: 6 เดือนล่าสุด (รวมเดือนนี้) จำนวนใบเบิกที่จ่ายและจำนวนชิ้นที่จ่าย นับตามวันที่รับทราบ
+        - topMaterialsThisMonth: วัสดุที่จ่ายมากที่สุดในเดือนนี้ ไม่เกิน 5 รายการ
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1021,10 +1174,15 @@ components:
     # ---------- Enums ----------
     Role:
       type: string
-      enum: [REQUESTER, OFFICER]
+      enum: [REQUESTER, OFFICER, HEAD]
+      description: 'HEAD = หัวหน้าภาควิชา ดูภาพรวม (/dashboard) และรายงานรายเดือนได้ (อ่านอย่างเดียว)'
     RequisitionType:
       type: string
       enum: [ROOM_ACTIVITY, OFFICIAL]
+    FundSource:
+      type: string
+      enum: [STATE_BUDGET, REVENUE]
+      description: แหล่งเงิน — STATE_BUDGET งบประมาณแผ่นดิน, REVENUE เงินรายได้ (เจ้าหน้าที่พัสดุเลือกตอนรับทราบใบเบิก)
     RequisitionStatus:
       type: string
       enum: [PENDING, ACKNOWLEDGED, PREPARED, CANCELLED]
@@ -1183,6 +1341,8 @@ components:
         model: { type: string, nullable: true, maxLength: 180 }
         imageUrl: { type: string, format: uri, nullable: true, maxLength: 1000 }
         openingQuantity: { type: integer, minimum: 0, maximum: 2147483647 }
+        reorderPoint: { type: integer, minimum: 0, maximum: 1000000, description: 'จุดสั่งซื้อขั้นต่ำ ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 5)' }
+        unitPrice: { type: number, minimum: 0, maximum: 10000000, description: 'ราคาต่อหน่วย (บาท) ทศนิยมไม่เกิน 2 ตำแหน่ง ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 0)' }
     CreateMaterialRequest:
       $ref: '#/components/schemas/UpdateMaterialRequest'
     MaterialUploadRequest:
@@ -1193,7 +1353,7 @@ components:
             image: { type: string, format: binary, description: รูป PNG หรือ JPEG หรือ WebP ขนาดไม่เกิน 5 MB }
     Material:
       type: object
-      required: [id, code, name, categoryId, categoryName, unit, balance, available]
+      required: [id, code, name, categoryId, categoryName, unit, balance, available, reorderPoint, lowStock, unitPrice]
       properties:
         id: { type: integer }
         code: { type: string, description: รหัสวัสดุ }
@@ -1206,6 +1366,9 @@ components:
         openingQuantity: { type: integer, minimum: 0, description: ยอดตั้งต้นก่อนนับรับเข้าและจ่ายวัสดุ }
         balance: { type: integer, description: 'ยอดคงเหลือ (ของในคลังจริง)' }
         available: { type: integer, description: 'ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING' }
+        reorderPoint: { type: integer, minimum: 0, description: 'จุดสั่งซื้อขั้นต่ำ ยอดคงเหลือไม่เกินค่านี้ถือว่าใกล้หมด' }
+        lowStock: { type: boolean, description: 'true เมื่อ balance <= reorderPoint (วัสดุที่หมดแล้วเป็น true เสมอ)' }
+        unitPrice: { type: number, minimum: 0, description: ราคาต่อหน่วยปัจจุบัน (บาท) }
       example:
         id: 1
         code: ST-001
@@ -1217,6 +1380,9 @@ components:
         unit: ด้าม
         balance: 30
         available: 28
+        reorderPoint: 5
+        lowStock: false
+        unitPrice: 25
     MaterialPage:
       type: object
       required: [items, total, page, pageSize]
@@ -1295,8 +1461,9 @@ components:
         otherLocation: { type: string, nullable: true, maxLength: 200 }
     AcknowledgeRequisitionRequest:
       type: object
-      required: [items]
+      required: [fundSource, items]
       properties:
+        fundSource: { $ref: '#/components/schemas/FundSource' }
         items:
           type: array
           minItems: 1
@@ -1350,6 +1517,10 @@ components:
         status:
           $ref: '#/components/schemas/RequisitionStatus'
         requestedAt: { type: string, format: date-time }
+        fundSource:
+          allOf: [{ $ref: '#/components/schemas/FundSource' }]
+          nullable: true
+          description: null = ยังไม่รับทราบ หรือใบเบิกเก่าที่ไม่ได้ระบุ
         acknowledgedAt: { type: string, format: date-time, nullable: true, description: 'วันเวลาที่รับทราบ = วันที่จ่ายจริง' }
         acknowledgedBy:
           allOf:
@@ -1729,6 +1900,269 @@ components:
         unreadByRefType: { REQUISITION: 1, PURCHASE_REQUEST: 1 }
 
     # ---------- Reports ----------
+    DashboardSummary:
+      type: object
+      required: [generatedAt, budget, leaders, counts, lowStock, pendingRequisitions, monthlyTrend, topMaterialsThisMonth]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        leaders:
+          type: object
+          description: ใคร / หมวดวัสดุไหน / ห้องหรือสถานที่ไหน เบิกมากที่สุดในปีงบปัจจุบัน (ตามมูลค่า)
+          required: [totalIssuedValue, requester, category, location]
+          properties:
+            totalIssuedValue: { type: number }
+            requester: { allOf: [{ $ref: '#/components/schemas/Leader' }], nullable: true }
+            category: { allOf: [{ $ref: '#/components/schemas/Leader' }], nullable: true }
+            location: { allOf: [{ $ref: '#/components/schemas/Leader' }], nullable: true }
+        budget:
+          type: object
+          description: มูลค่าการจ่ายวัสดุของปีงบประมาณปัจจุบันเทียบงบ (มูลค่า = จำนวนที่จ่าย × ราคาต่อหน่วยปัจจุบัน)
+          required: [fiscalYear, amount, spent, remaining, funds, unspecifiedSpent, months]
+          properties:
+            fiscalYear: { type: integer, description: 'ปีงบ ค.ศ. ที่สิ้นสุด เช่น 2027 = ปีงบ พ.ศ. 2570' }
+            amount: { type: number, nullable: true, description: งบรวมของสองแหล่งเงิน (null = ยังไม่ตั้งทั้งคู่) }
+            spent: { type: number }
+            remaining: { type: number, nullable: true }
+            funds:
+              type: array
+              description: งบประมาณแผ่นดิน และเงินรายได้ ตามลำดับ
+              items: { $ref: '#/components/schemas/FundTotal' }
+            unspecifiedSpent: { type: number, description: มูลค่าใบเบิกที่ไม่ได้ระบุแหล่งเงิน }
+            months:
+              type: array
+              description: 12 เดือน ต.ค. → ก.ย.
+              items:
+                type: object
+                required: [year, month, issuedValue]
+                properties:
+                  year: { type: integer }
+                  month: { type: integer }
+                  issuedValue: { type: number }
+        counts:
+          type: object
+          required: [pendingRequisitions, preparingRequisitions, openPurchaseRequests, lowStockMaterials, outOfStockMaterials]
+          properties:
+            pendingRequisitions: { type: integer, description: ใบเบิกรอรับทราบ }
+            preparingRequisitions: { type: integer, description: ใบเบิกรับทราบแล้ว กำลังจัดเตรียม }
+            openPurchaseRequests: { type: integer, description: คำขอจัดซื้อที่ยังไม่ดำเนินการเสร็จ }
+            lowStockMaterials: { type: integer, description: วัสดุใกล้หมด (รวมวัสดุที่หมดแล้ว) }
+            outOfStockMaterials: { type: integer, description: วัสดุที่ยอดคงเหลือเป็น 0 }
+        lowStock:
+          type: array
+          items:
+            type: object
+            required: [id, code, name, unit, balance, available, reorderPoint]
+            properties:
+              id: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              unit: { type: string }
+              balance: { type: integer }
+              available: { type: integer }
+              reorderPoint: { type: integer }
+        pendingRequisitions:
+          type: array
+          items:
+            type: object
+            required: [id, number, requesterName, location, itemCount, requestedAt]
+            properties:
+              id: { type: integer }
+              number: { type: string }
+              requesterName: { type: string }
+              location: { type: string }
+              itemCount: { type: integer }
+              requestedAt: { type: string, format: date-time }
+        monthlyTrend:
+          type: array
+          items:
+            type: object
+            required: [year, month, requisitionCount, issuedQuantity]
+            properties:
+              year: { type: integer, description: ปี ค.ศ. }
+              month: { type: integer, minimum: 1, maximum: 12 }
+              requisitionCount: { type: integer }
+              issuedQuantity: { type: integer }
+        topMaterialsThisMonth:
+          type: array
+          items:
+            type: object
+            required: [materialId, code, name, unit, issuedQuantity]
+            properties:
+              materialId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              unit: { type: string }
+              issuedQuantity: { type: integer }
+    YearlyReport:
+      type: object
+      required: [fiscalYear, budget, totalIssuedValue, remainingBudget, funds, unspecifiedFundValue, months, summary]
+      properties:
+        fiscalYear: { type: integer, description: 'ปีงบ ค.ศ. ที่สิ้นสุด' }
+        budget: { type: number, nullable: true, description: งบรวมของสองแหล่งเงิน }
+        totalIssuedValue: { type: number }
+        remainingBudget: { type: number, nullable: true }
+        funds:
+          type: array
+          items: { $ref: '#/components/schemas/FundTotal' }
+        unspecifiedFundValue: { type: number }
+        months:
+          type: array
+          items:
+            type: object
+            required: [year, month, requisitionCount, issuedQuantity, issuedValue]
+            properties:
+              year: { type: integer }
+              month: { type: integer }
+              requisitionCount: { type: integer }
+              issuedQuantity: { type: integer }
+              issuedValue: { type: number }
+        summary:
+          type: array
+          description: ยอดยกมา (ณ 1 ต.ค.), รับเข้า, จ่าย, คงเหลือ (ณ 30 ก.ย.) และมูลค่าที่จ่ายของวัสดุแต่ละรายการ เรียงตามชื่อ
+          items:
+            type: object
+            required: [materialId, materialCode, materialName, unit, carriedOver, received, issued, closing, unitPrice, issuedValue]
+            properties:
+              materialId: { type: integer }
+              materialCode: { type: string }
+              materialName: { type: string }
+              unit: { type: string }
+              carriedOver: { type: integer }
+              received: { type: integer }
+              issued: { type: integer }
+              closing: { type: integer }
+              unitPrice: { type: number }
+              issuedValue: { type: number }
+    RequesterBreakdown:
+      type: object
+      required: [fiscalYear, month, requesterId, requesterName, requisitionCount, issuedQuantity, issuedValue, stateBudgetValue, revenueValue, materials, requisitions]
+      properties:
+        fiscalYear: { type: integer }
+        month: { type: integer, nullable: true }
+        requesterId: { type: integer }
+        requesterName: { type: string }
+        requisitionCount: { type: integer }
+        issuedQuantity: { type: integer }
+        issuedValue: { type: number }
+        stateBudgetValue: { type: number }
+        revenueValue: { type: number }
+        materials:
+          type: array
+          description: สรุปรายวัสดุ เรียงมูลค่ามากไปน้อย
+          items:
+            type: object
+            required: [materialId, code, name, unit, unitPrice, issuedQuantity, issuedValue]
+            properties:
+              materialId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              unit: { type: string }
+              unitPrice: { type: number }
+              issuedQuantity: { type: integer }
+              issuedValue: { type: number }
+        requisitions:
+          type: array
+          description: ใบเบิกวัสดุที่จ่ายแล้วในช่วงที่เลือก เรียงตามวันที่จ่าย
+          items:
+            type: object
+            required: [id, number, issuedAt, location, fundSource, issuedValue, items]
+            properties:
+              id: { type: integer }
+              number: { type: string }
+              issuedAt: { type: string, format: date-time }
+              location: { type: string }
+              fundSource: { allOf: [{ $ref: '#/components/schemas/FundSource' }], nullable: true }
+              issuedValue: { type: number }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [code, name, unit, unitPrice, issuedQuantity, issuedValue]
+                  properties:
+                    code: { type: string }
+                    name: { type: string }
+                    unit: { type: string }
+                    unitPrice: { type: number }
+                    issuedQuantity: { type: integer }
+                    issuedValue: { type: number }
+    ReportBreakdown:
+      type: object
+      required: [fiscalYear, month, byRequester, byLocation, byCategory, byFund]
+      properties:
+        fiscalYear: { type: integer }
+        month: { type: integer, nullable: true }
+        byRequester:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BreakdownValues'
+              - type: object
+                required: [requesterId, requesterName]
+                properties:
+                  requesterId: { type: integer }
+                  requesterName: { type: string }
+        byLocation:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BreakdownValues'
+              - type: object
+                required: [location, type]
+                properties:
+                  location: { type: string, description: ชื่อห้องหรือสถานที่อื่น หรือ "งานราชการ" }
+                  type: { $ref: '#/components/schemas/RequisitionType' }
+        byCategory:
+          type: array
+          description: แยกตามหมวดหมู่วัสดุ (requisitionCount = จำนวนใบเบิกที่มีวัสดุในหมวดนี้)
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BreakdownValues'
+              - type: object
+                required: [categoryId, categoryName]
+                properties:
+                  categoryId: { type: integer }
+                  categoryName: { type: string }
+        byFund:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BreakdownValues'
+              - type: object
+                required: [fundSource]
+                properties:
+                  fundSource: { allOf: [{ $ref: '#/components/schemas/FundSource' }], nullable: true, description: null = ไม่ได้ระบุ }
+    Budget:
+      type: object
+      required: [fiscalYear, stateBudget, revenue]
+      properties:
+        fiscalYear: { type: integer }
+        stateBudget: { type: number, nullable: true }
+        revenue: { type: number, nullable: true }
+    FundTotal:
+      type: object
+      required: [fundSource, budget, spent, remaining]
+      properties:
+        fundSource: { $ref: '#/components/schemas/FundSource' }
+        budget: { type: number, nullable: true, description: null = ยังไม่ได้ตั้งงบของแหล่งเงินนี้ }
+        spent: { type: number }
+        remaining: { type: number, nullable: true }
+    Leader:
+      type: object
+      required: [name, issuedValue, issuedQuantity, requisitionCount]
+      properties:
+        name: { type: string }
+        issuedValue: { type: number }
+        issuedQuantity: { type: integer }
+        requisitionCount: { type: integer }
+    BreakdownValues:
+      type: object
+      required: [requisitionCount, issuedQuantity, issuedValue, stateBudgetValue, revenueValue]
+      properties:
+        requisitionCount: { type: integer }
+        issuedQuantity: { type: integer }
+        issuedValue: { type: number }
+        stateBudgetValue: { type: number, description: ส่วนที่จ่ายจากงบประมาณแผ่นดิน }
+        revenueValue: { type: number, description: ส่วนที่จ่ายจากเงินรายได้ (ส่วนที่เหลือ = ไม่ได้ระบุแหล่งเงิน) }
     MonthlyReport:
       type: object
       required: [year, month, purchaseRequestCount, summary, requisitions]

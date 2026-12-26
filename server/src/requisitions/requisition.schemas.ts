@@ -45,7 +45,12 @@ export const createRequisitionSchema = z
   });
 export type CreateRequisitionInput = z.output<typeof createRequisitionSchema>;
 
+export const FUND_SOURCES = ['STATE_BUDGET', 'REVENUE'] as const;
+
 export const acknowledgeSchema = z.object({
+  fundSource: z.enum(FUND_SOURCES, {
+    error: 'กรุณาเลือกแหล่งเงิน (งบประมาณแผ่นดิน หรือเงินรายได้)',
+  }),
   items: z
     .array(
       z.object({

@@ -3,7 +3,8 @@
 import { LAYOUT_TEXT } from "@/constants/layout";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumn, ClipboardList, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Signature, type LucideIcon } from "lucide-react";
+import { CalendarRange, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Signature, Users, type LucideIcon } from "lucide-react";
+import type { Role } from "@/api/types";
 import { cn } from "@/lib/cn";
 import { MENU_BY_ROLE, isMenuActive, type OfficerMenuCounts } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
@@ -11,6 +12,10 @@ import { Badge } from "@/components/ui/shadcn/badge";
 import { Separator } from "@/components/ui/shadcn/separator";
 
 const officerIcons: Partial<Record<string, LucideIcon>> = {
+  "nav-head-dashboard": LayoutDashboard,
+  "nav-head-report": ChartNoAxesColumn,
+  "nav-head-breakdown": Users,
+  "nav-head-yearly": CalendarRange,
   "nav-officer-requisitions": ClipboardList,
   "nav-officer-purchases": ShoppingCart,
   "nav-officer-stock": Package,
@@ -18,7 +23,8 @@ const officerIcons: Partial<Record<string, LucideIcon>> = {
   "nav-officer-signatures": Signature,
 };
 
-export function OfficerSidebar({ counts, collapsed, onToggle }: {
+export function OfficerSidebar({ role, counts, collapsed, onToggle }: {
+  role: Role;
   counts: OfficerMenuCounts;
   collapsed: boolean;
   onToggle: () => void;
@@ -37,7 +43,7 @@ export function OfficerSidebar({ counts, collapsed, onToggle }: {
         data-testid="main-nav"
       >
         <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-between gap-2 px-1")}>
-          <p className={collapsed ? "sr-only" : "pl-2 text-sm font-semibold text-muted"}>{LAYOUT_TEXT.officerWorkspace}</p>
+          <p className={collapsed ? "sr-only" : "pl-2 text-sm font-semibold text-muted"}>{role === "HEAD" ? LAYOUT_TEXT.headWorkspace : LAYOUT_TEXT.officerWorkspace}</p>
           <Button
             variant="ghost"
             size="icon"
@@ -53,7 +59,7 @@ export function OfficerSidebar({ counts, collapsed, onToggle }: {
         </div>
         <Separator className="mb-3 mt-2" />
         <ul id="officer-menu-items" className="grid gap-1">
-          {MENU_BY_ROLE.OFFICER.map((item) => {
+          {MENU_BY_ROLE[role].map((item) => {
             const active = isMenuActive(item, pathname);
             const Icon = officerIcons[item.testId];
             const count = item.badgeKey ? counts[item.badgeKey] ?? 0 : 0;

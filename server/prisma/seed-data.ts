@@ -34,6 +34,39 @@ export const SEED_USERS = [
     role: 'OFFICER',
     position: 'เจ้าหน้าที่พัสดุ',
   },
+  {
+    id: 4,
+    name: 'ผศ.ดร.วิชัย นำทีม',
+    email: 'head@demo.local',
+    role: 'HEAD',
+    position: 'หัวหน้าภาควิชา',
+  },
+] as const;
+
+/** ราคาต่อหน่วย (บาท) ของวัสดุตัวอย่าง */
+export const SEED_UNIT_PRICES: Record<string, number> = {
+  'ST-001': 25,
+  'ST-002': 25,
+  'PP-001': 120,
+  'ST-004': 45,
+  'ST-005': 6,
+  'ST-006': 85,
+  'PP-002': 240,
+  'PP-003': 35,
+  'PP-004': 3,
+  'IT-001': 18,
+  'IT-002': 18,
+  'IT-003': 189,
+  'IT-004': 350,
+  'CL-001': 55,
+  'CL-002': 65,
+};
+
+/** งบประมาณค่าวัสดุตัวอย่าง: ปีงบ พ.ศ. 2570 (ค.ศ. 2027) */
+/** งบประมาณค่าวัสดุปีงบ 2570 (ตัวเลขตัวอย่าง ยังไม่ใช่งบจริง) รวม 30,000 บาท */
+export const SEED_BUDGETS = [
+  { fiscalYear: 2027, fundSource: 'STATE_BUDGET', amount: 20000 },
+  { fiscalYear: 2027, fundSource: 'REVENUE', amount: 10000 },
 ] as const;
 
 const CATEGORIES = [
@@ -72,6 +105,7 @@ export const SEED_MATERIALS: [number, string, string, number, string | null, str
 ];
 
 const OFFICER_ID = 3;
+const HEAD_ID = 4;
 const OPENING_RECORDED_AT = bangkokDate(2026, 9, 1, 8, 0);
 
 /** [y, m, d, h, min] in Bangkok time */
@@ -88,6 +122,7 @@ interface SeedRequisition {
   officialTask?: string;
   requestedAt: T;
   status: 'PENDING' | 'PREPARED';
+  fundSource?: 'STATE_BUDGET' | 'REVENUE';
   items: { materialId: number; requestedQty: number; issuedQty: number | null }[];
   acknowledgedAt?: T;
   preparedAt?: T;
@@ -102,6 +137,7 @@ const REQUISITIONS: SeedRequisition[] = [
     roomId: 1,
     requestedAt: [2026, 10, 5, 9, 0],
     status: 'PREPARED',
+    fundSource: 'STATE_BUDGET',
     items: [
       { materialId: 1, requestedQty: 4, issuedQty: 4 },
       { materialId: 3, requestedQty: 12, issuedQty: 12 },
@@ -116,6 +152,7 @@ const REQUISITIONS: SeedRequisition[] = [
     type: 'OFFICIAL',
     requestedAt: [2026, 10, 20, 14, 0],
     status: 'PREPARED',
+    fundSource: 'REVENUE',
     items: [{ materialId: 4, requestedQty: 2, issuedQty: 2 }],
     acknowledgedAt: [2026, 10, 21, 9, 30],
     preparedAt: [2026, 10, 21, 11, 0],
@@ -127,6 +164,7 @@ const REQUISITIONS: SeedRequisition[] = [
     type: 'OFFICIAL',
     requestedAt: [2026, 11, 3, 8, 45],
     status: 'PREPARED',
+    fundSource: 'STATE_BUDGET',
     items: [{ materialId: 12, requestedQty: 2, issuedQty: 2 }],
     acknowledgedAt: [2026, 11, 4, 11, 0],
     preparedAt: [2026, 11, 4, 15, 0],
@@ -139,6 +177,7 @@ const REQUISITIONS: SeedRequisition[] = [
     roomId: 3,
     requestedAt: [2026, 11, 13, 10, 0],
     status: 'PREPARED',
+    fundSource: 'REVENUE',
     items: [
       { materialId: 1, requestedQty: 6, issuedQty: 6 },
       { materialId: 3, requestedQty: 18, issuedQty: 18 },
@@ -154,6 +193,7 @@ const REQUISITIONS: SeedRequisition[] = [
     otherLocation: 'ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์)',
     requestedAt: [2026, 11, 20, 9, 0],
     status: 'PREPARED',
+    fundSource: 'REVENUE',
     items: [{ materialId: 14, requestedQty: 5, issuedQty: 5 }],
     acknowledgedAt: [2026, 11, 21, 10, 0],
     preparedAt: [2026, 11, 21, 13, 0],
@@ -171,6 +211,7 @@ const REQUISITIONS: SeedRequisition[] = [
 ];
 
 const TABLES = [
+  'Budget',
   'Notification',
   'PurchaseRequestItem',
   'PurchaseRequest',
@@ -214,9 +255,13 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
         categoryId,
         model,
         unit,
+        unitPrice: SEED_UNIT_PRICES[code] ?? 0,
         imageUrl: `/static/materials/${code}.jpg`,
       })),
     });
+    for (const b of SEED_BUDGETS) {
+      await tx.budget.create({ data: { ...b, updatedById: HEAD_ID } });
+    }
     await tx.openingStock.createMany({
       data: SEED_MATERIALS.map(([id, , , , , , qty]) => ({
         id,
@@ -252,6 +297,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
         officialTask: r.officialTask ?? null,
         purpose: null,
         status: r.status,
+        fundSource: r.fundSource ?? null,
         requestedAt: at(r.requestedAt),
         acknowledgedAt: r.acknowledgedAt ? at(r.acknowledgedAt) : null,
         acknowledgedById: r.acknowledgedAt ? OFFICER_ID : null,

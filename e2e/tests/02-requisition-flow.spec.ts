@@ -83,6 +83,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(page).toHaveURL(/\/officer\/requisitions\/\d+$/);
     await expect(page.getByTestId('issued-qty').first()).toHaveText('3');
     await page.getByTestId('acknowledge').click();
+    await page.getByTestId('ack-fund-STATE_BUDGET').check();
     await confirmModal(page);
     await expect(page.getByTestId('timeline-ack')).toHaveAttribute('aria-current', 'step');
 
@@ -199,10 +200,14 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(t2page.getByTestId('acknowledge')).toBeVisible();
 
     await t1.page.getByTestId('acknowledge').click();
+
+    await t1.page.getByTestId('ack-fund-STATE_BUDGET').check();
     await confirmModal(t1.page);
     await expect(t1.page.getByTestId('timeline-ack')).toHaveAttribute('aria-current', 'step');
 
     await t2page.getByTestId('acknowledge').click();
+
+    await t2page.getByTestId('ack-fund-STATE_BUDGET').check();
     await t2page.getByTestId('confirm-modal-confirm').click();
     await expect(t2page.getByTestId('timeline-ack')).toHaveAttribute('aria-current', 'step');
     await expect(t2page.getByTestId('acknowledge')).toHaveCount(0);

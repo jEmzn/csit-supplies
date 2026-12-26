@@ -8,6 +8,7 @@ import { navState } from "@/test/navigation-mock";
 import { formatThaiDate, todayBangkok } from "@/lib/date";
 
 const pen = material({ id: 1, balance: 30, available: 28 });
+const battery = material({ id: 13, code: "IT-004", name: "ถ่าน AA", unit: "แพ็ก", balance: 4, available: 4, reorderPoint: 5, lowStock: true });
 const paper = material({ id: 3, code: "PP-001", name: "กระดาษ A4 80 แกรม", unit: "รีม", categoryId: 2, categoryName: "กระดาษ", openingQuantity: 18, balance: 0, available: 0 });
 const list = { items: [pen, paper], total: 2, page: 1, pageSize: 100 };
 
@@ -22,6 +23,18 @@ async function openPaperActions() {
 }
 
 describe("StockScreen (S-10)", () => {
+  it("flags low-stock rows with the material's reorder point", async () => {
+    mockFetch({ ...base(), "GET /materials": { body: { items: [pen, battery, { ...paper, lowStock: true }], total: 3, page: 1, pageSize: 100 } } });
+    renderWithProviders(<StockScreen />, { user: officer });
+    const rows = await screen.findAllByTestId("stock-row");
+    expect(rows[0]).toHaveAttribute("data-low", "false");
+    expect(within(rows[0]).queryByTestId("stock-low-badge")).toBeNull();
+    expect(rows[1]).toHaveAttribute("data-low", "true");
+    expect(rows[1].className).toContain("bg-warning-50");
+    expect(within(rows[1]).getByTestId("stock-low-badge")).toHaveTextContent("ใกล้หมด (จุดสั่งซื้อ 5 แพ็ก)");
+    expect(within(rows[2]).getByTestId("stock-low-badge")).toHaveTextContent("หมดแล้ว");
+  });
+
   it("shows balance, available and reserved (= balance - available); zero balance rows are flagged", async () => {
     mockFetch(base());
     renderWithProviders(<StockScreen />, { user: officer });
@@ -121,7 +134,7 @@ describe("StockScreen (S-10)", () => {
     await userEvent.type(create.getByRole("textbox", { name: "หน่วยนับ" }), "รีม");
     await userEvent.click(create.getByRole("button", { name: "บันทึกวัสดุ" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ code: "PP-NEW", name: "กระดาษใหม่", categoryId: 2, unit: "รีม", openingQuantity: 0 });
+    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ code: "PP-NEW", name: "กระดาษใหม่", categoryId: 2, unit: "รีม", openingQuantity: 0, reorderPoint: 5 });
 
     await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "แก้ไขวัสดุ" }));
     const edit = within(await screen.findByRole("dialog", { name: "แก้ไขวัสดุ" }));
@@ -132,9 +145,13 @@ describe("StockScreen (S-10)", () => {
     expect(opening).toHaveValue(18);
     await userEvent.clear(opening);
     await userEvent.type(opening, "12");
+    const reorder = edit.getByRole("spinbutton", { name: "จุดสั่งซื้อขั้นต่ำ" });
+    expect(reorder).toHaveValue(5);
+    await userEvent.clear(reorder);
+    await userEvent.type(reorder, "10");
     await userEvent.click(edit.getByRole("button", { name: "บันทึกวัสดุ" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ name: `${paper.name} ใหม่`, openingQuantity: 12 });
+    expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ name: `${paper.name} ใหม่`, openingQuantity: 12, reorderPoint: 10 });
 
     await userEvent.click((await openPaperActions()).getByRole("menuitem", { name: "ลบวัสดุ" }));
     const remove = within(await screen.findByRole("dialog", { name: "ลบวัสดุ" }));

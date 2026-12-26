@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { User } from "@/api/types";
-import { MENU_BY_ROLE, homePathFor, isMenuActive, type OfficerMenuCounts } from "@/lib/nav";
+import { MENU_BY_ROLE, hasSidebar, homePathFor, isMenuActive, type OfficerMenuCounts } from "@/lib/nav";
 import { cn } from "@/lib/cn";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { AccountMenu } from "./AccountMenu";
@@ -17,9 +17,9 @@ export function AppHeader({ user, logout, counts }: { user: User; logout: () => 
   // menu is open only for the path it was opened on, so navigating closes it
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const menuOpen = openedOn === pathname;
-  const isOfficer = user.role === "OFFICER";
+  const isOfficer = hasSidebar(user.role);
   const officerNavLinks = () =>
-    MENU_BY_ROLE.OFFICER.map((item) => {
+    MENU_BY_ROLE[user.role].map((item) => {
       const active = isMenuActive(item, pathname);
       const badge = item.badgeKey ? counts[item.badgeKey] ?? 0 : 0;
       return (

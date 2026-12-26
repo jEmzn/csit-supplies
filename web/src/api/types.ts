@@ -3,6 +3,7 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 export type Role = S["Role"];
+export type FundSource = S["FundSource"];
 export type User = S["User"];
 export type UserRef = S["UserRef"];
 export type Category = S["Category"];
@@ -34,6 +35,11 @@ export type Notification = S["Notification"];
 export type NotificationType = S["NotificationType"];
 export type NotificationList = S["NotificationList"];
 export type MonthlyReport = S["MonthlyReport"];
+export type DashboardSummary = S["DashboardSummary"];
+export type YearlyReport = S["YearlyReport"];
+export type ReportBreakdown = S["ReportBreakdown"];
+export type RequesterBreakdown = S["RequesterBreakdown"];
+export type Budget = S["Budget"];
 export type LoginResponse = S["LoginResponse"];
 export type ErrorCode = S["ErrorCode"];
 

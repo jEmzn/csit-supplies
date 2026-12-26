@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StockService } from '../stock/stock.service';
 import type { StockFigures } from '../stock/stock.calc';
 import { countFrequency, MaterialSort, sortMaterials } from './material-sort';
+import { isLowStock } from './low-stock';
 
 export interface MaterialDto {
   id: number;
@@ -22,6 +23,9 @@ export interface MaterialDto {
   openingQuantity: number;
   balance: number;
   available: number;
+  reorderPoint: number;
+  lowStock: boolean;
+  unitPrice: number;
 }
 
 export interface MaterialQuery {
@@ -41,6 +45,8 @@ interface MaterialInput {
   model: string | null;
   imageUrl?: string | null;
   openingQuantity?: number;
+  reorderPoint?: number;
+  unitPrice?: number;
 }
 
 const include = {
@@ -53,7 +59,19 @@ function materialDto(
   stock: StockFigures,
   baseUrl: string,
 ): MaterialDto {
-  const { id, code, name, categoryId, category, image, imageUrl, model, unit } = material;
+  const {
+    id,
+    code,
+    name,
+    categoryId,
+    category,
+    image,
+    imageUrl,
+    model,
+    unit,
+    reorderPoint,
+    unitPrice,
+  } = material;
   const path = image
     ? `/${API_PREFIX}/materials/${id}/image?v=${image.updatedAt.getTime()}`
     : imageUrl;
@@ -69,6 +87,9 @@ function materialDto(
     openingQuantity: stock.opening,
     balance: stock.balance,
     available: stock.available,
+    reorderPoint,
+    lowStock: isLowStock(stock.balance, reorderPoint),
+    unitPrice,
   };
 }
 

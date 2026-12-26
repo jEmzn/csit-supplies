@@ -39,6 +39,8 @@ export function toRequisitionDto(r: RequisitionWithRelations) {
     location: displayLocation(r),
     purpose: r.purpose,
     status: r.status,
+    /** แหล่งเงิน: เจ้าหน้าที่เลือกตอนรับทราบ (null = ยังไม่รับทราบ หรือไม่ได้ระบุ) */
+    fundSource: r.fundSource,
     requestedAt: toBangkokIso(r.requestedAt),
     acknowledgedAt: toBangkokIsoOrNull(r.acknowledgedAt),
     acknowledgedBy: r.acknowledgedBy,

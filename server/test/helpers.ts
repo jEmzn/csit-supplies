@@ -20,6 +20,7 @@ export const ACCOUNTS = {
     name: 'อ.สมหญิง รักเรียน',
   },
   officer: { email: 'officer@demo.local', password: 'demo1234', id: 3, name: 'คุณมานี มีของ' },
+  head: { email: 'head@demo.local', password: 'demo1234', id: 4, name: 'ผศ.ดร.วิชัย นำทีม' },
 } as const;
 export type AccountKey = keyof typeof ACCOUNTS;
 
@@ -58,6 +59,7 @@ export interface TestContext {
     get: (url: string) => request.Test;
     post: (url: string, body?: object) => request.Test;
     patch: (url: string, body?: object) => request.Test;
+    put: (url: string, body?: object) => request.Test;
   };
   stockOf: (materialId: number) => Promise<{ balance: number; available: number }>;
   reseed: () => Promise<void>;
@@ -94,6 +96,10 @@ export async function createTestContext(): Promise<TestContext> {
       },
       patch: (url: string, body?: object) => {
         const r = request(server).patch(`${API}${url}`).set(auth);
+        return body === undefined ? r : r.send(body);
+      },
+      put: (url: string, body?: object) => {
+        const r = request(server).put(`${API}${url}`).set(auth);
         return body === undefined ? r : r.send(body);
       },
     };

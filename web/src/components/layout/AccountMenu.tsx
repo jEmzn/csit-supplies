@@ -43,7 +43,7 @@ export function AccountMenu({ user, logout, showMobileAccount }: { user: User; l
         </DropdownMenuContent>
       </DropdownMenu>
       {showMobileAccount && (
-        <div className={cn("md:hidden", user.role === "OFFICER" && "mt-2 border-t border-line pt-2")} data-testid="mobile-user-info">
+        <div className={cn("md:hidden", user.role !== "REQUESTER" && "mt-2 border-t border-line pt-2")} data-testid="mobile-user-info">
           <div className="flex min-w-0 items-center gap-3 px-3 py-2">
             <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-primary-800" aria-hidden>
               <UserRound className="size-4" />

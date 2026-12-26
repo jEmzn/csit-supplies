@@ -1,10 +1,12 @@
 import { COMMON_TEXT } from "@/constants/common";
+import { DASHBOARD_TEXT } from "@/constants/dashboard";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import type { Notification, Role } from "@/api/types";
 
 export const HOME_BY_ROLE: Record<Role, string> = {
   REQUESTER: "/requisitions/new",
   OFFICER: "/officer/requisitions",
+  HEAD: "/head/dashboard",
 };
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
@@ -44,12 +46,25 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
     { href: "/officer/stock", label: COMMON_TEXT.stock, testId: "nav-officer-stock" },
     { href: REQUISITION_SIGNATURES_PATH, label: REQUISITIONS_TEXT.signatureSettings, testId: "nav-officer-signatures" },
   ],
+  HEAD: [
+    { href: "/head/dashboard", label: DASHBOARD_TEXT.menu, testId: "nav-head-dashboard" },
+    { href: "/head/breakdown", label: DASHBOARD_TEXT.breakdownMenu, testId: "nav-head-breakdown" },
+    { href: "/head/reports/monthly", label: COMMON_TEXT.monthlyReport, testId: "nav-head-report" },
+    { href: "/head/reports/yearly", label: DASHBOARD_TEXT.yearlyMenu, testId: "nav-head-yearly" },
+  ],
 };
+
+/** Roles that work in the sidebar layout (เจ้าหน้าที่พัสดุ และหัวหน้าภาควิชา). */
+export const hasSidebar = (role: Role) => role !== "REQUESTER";
+
+/** Path prefix that belongs to each role (REQUESTER owns everything outside the other areas). */
+const AREA_BY_ROLE: Partial<Record<Role, string>> = { OFFICER: "/officer", HEAD: "/head" };
 
 /** Whether `pathname` is reachable by `role` (route guard). Public pages: /login. */
 export function isPathAllowed(role: Role, pathname: string): boolean {
-  const isOfficerArea = pathname === "/officer" || pathname.startsWith("/officer/");
-  return role === "OFFICER" ? isOfficerArea : !isOfficerArea;
+  const inArea = (area: string) => pathname === area || pathname.startsWith(`${area}/`);
+  const own = AREA_BY_ROLE[role];
+  return own ? inArea(own) : !Object.values(AREA_BY_ROLE).some(inArea);
 }
 
 export function isMenuActive(item: MenuItem, pathname: string): boolean {

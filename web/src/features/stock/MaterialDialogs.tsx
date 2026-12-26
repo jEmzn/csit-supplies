@@ -64,6 +64,8 @@ export function MaterialFormDialog({ material, categories, onClose }: {
         categoryId: Number(categoryId),
         unit: value("unit"),
         model: value("model") || null,
+        reorderPoint: Number(value("reorderPoint")),
+        unitPrice: Number(value("unitPrice")),
         ...((!material || openingQuantity !== originalOpening) && { openingQuantity }),
       },
       file: image?.file,
@@ -90,6 +92,8 @@ export function MaterialFormDialog({ material, categories, onClose }: {
         <TextField label={COMMON_TEXT.unit} name="unit" defaultValue={material?.unit} maxLength={50} required error={errors.unit} />
         <TextField label={STOCK_TEXT.materialModel} name="model" defaultValue={material?.model ?? ""} maxLength={180} error={errors.model} />
         <TextField label={STOCK_TEXT.openingQuantity} name="openingQuantity" type="number" min={0} max={2_147_483_647} step={1} defaultValue={originalOpening} required hint={material ? STOCK_TEXT.openingQuantityHint : undefined} error={errors.openingQuantity} />
+        <TextField label={STOCK_TEXT.reorderPoint} name="reorderPoint" type="number" min={0} max={1_000_000} step={1} defaultValue={material?.reorderPoint ?? 5} required hint={STOCK_TEXT.reorderPointHint} error={errors.reorderPoint} />
+        <TextField label={STOCK_TEXT.unitPrice} name="unitPrice" type="number" min={0} max={10_000_000} step={0.01} defaultValue={material?.unitPrice ?? 0} required hint={STOCK_TEXT.unitPriceHint} error={errors.unitPrice} />
         <div className="grid gap-2 sm:col-span-2">
           <TextField label={STOCK_TEXT.materialImage} type="file" accept="image/png,image/jpeg,image/webp" onChange={selectImage} hint={STOCK_TEXT.materialImageHint} error={imageError ?? errors.image} />
           {preview && (

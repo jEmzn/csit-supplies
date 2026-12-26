@@ -29,4 +29,6 @@ export const REPORTS_TEXT = {
   scrollChartRight: "เลื่อนกราฟไปทางขวา",
   expandReport: "ขยายตาราง",
   collapseReport: "ย่อตาราง",
+  download: "ดาวน์โหลด CSV",
+  downloadHint: "ดาวน์โหลดตารางที่แสดงอยู่ เปิดได้ด้วย Excel หรือ Google Sheets",
 } as const;

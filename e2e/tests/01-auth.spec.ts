@@ -17,6 +17,23 @@ test.describe('Auth, menu and route guard (UC-01, UC-05)', () => {
     await expect(page.getByTestId('nav-new-requisition')).toHaveCount(0);
   });
 
+  test('department head logs in to the read-only dashboard and cannot open officer pages', async ({ page }) => {
+    await login(page, USERS.head);
+    await expect(page.getByTestId('dashboard')).toBeVisible();
+    await expect(page.getByTestId('nav-head-dashboard')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('nav-head-report')).toBeVisible();
+    await expect(page.getByTestId('nav-officer-stock')).toHaveCount(0);
+    await page.goto('/officer/stock');
+    await expect(page).toHaveURL(/\/head\/dashboard/);
+    await page.getByTestId('nav-head-report').click();
+    await expect(page).toHaveURL(/\/head\/reports\/monthly/);
+    await expect(page.getByTestId('summary-row').first()).toBeVisible();
+    await page.getByTestId('nav-head-yearly').click();
+    await expect(page.getByTestId('yearly-month-row')).toHaveCount(12);
+    await page.getByTestId('nav-head-breakdown').click();
+    await expect(page.getByTestId('breakdown-requesters-row').first()).toBeVisible();
+  });
+
   test('requester2 can log in too', async ({ page }) => {
     await login(page, USERS.requester2);
     await expect(page.getByTestId('user-name')).toContainText('สมหญิง');

@@ -34,6 +34,7 @@ class Swim:
             x += w
         self.width = x
         self.height = phases[-1][2]
+        self.dy = 0  # added to every node y and edge point y (room for a block drawn above)
         self._frame()
 
     def _v(self, cid, style, value, x, y, w, h):
@@ -62,6 +63,7 @@ class Swim:
     def node(self, cid, kind, value, cx, cy, w=None, h=None):
         dw, dh = SIZES[kind]
         w, h = w or dw, h or dh
+        cy += self.dy
         self._v(cid, STY[kind], value, cx - w / 2, cy - h / 2, w, h)
 
     def edge(self, cid, s, t, label="", ex=None, ey=None, nx=None, ny=None, pts=()):
@@ -72,9 +74,26 @@ class Swim:
             st += f"entryX={nx};entryY={ny};entryDx=0;entryDy=0;"
         p = ""
         if pts:
-            p = '<Array as="points">' + "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in pts) + "</Array>"
+            p = '<Array as="points">' + "".join(f'<mxPoint x="{x}" y="{y + self.dy}"/>' for x, y in pts) + "</Array>"
         self.cells.append(f'<mxCell id="{cid}" value="{escape(label, {'"': '&quot;'})}" style="{st}" edge="1" parent="1" '
                           f'source="{s}" target="{t}"><mxGeometry relative="1" as="geometry">{p}</mxGeometry></mxCell>')
+
+    def login(self, actor, xa, xs, xsr, home_id, home_text, home_w=300, home_h=70):
+        """Start + sign-in block at the top of phase 1; ends at node `home_id` (system lane, y=390).
+
+        Call before setting self.dy; the caller shifts the rest of the diagram down."""
+        self.node("start", "term", "เริ่มต้น", xa, 125)
+        self.node("lg_m", "merge", "", xa, 190)
+        self.node("lg_input", "proc", f"เข้าสู่ระบบด้วยอีเมล<br>และรหัสผ่านของบัญชี<br>{actor}", xa, 270, 210, 70)
+        self.node("lg_check", "dec", "อีเมลและรหัสผ่าน<br>ถูกต้องหรือไม่", xs, 270, 210, 100)
+        self.node("lg_err", "io", "แสดงข้อความ<br>\"อีเมลหรือรหัสผ่าน<br>ไม่ถูกต้อง\"", xsr, 270, 170, 76)
+        self.node(home_id, "io", home_text, xs, 390, home_w, home_h)
+        self.edge("lg_e1", "start", "lg_m")
+        self.edge("lg_e2", "lg_m", "lg_input")
+        self.edge("lg_e3", "lg_input", "lg_check", "", 1, 0.5, 0, 0.5)
+        self.edge("lg_e4", "lg_check", "lg_err", "ไม่", 1, 0.5, 0, 0.5)
+        self.edge("lg_e5", "lg_err", "lg_m", "", 0.5, 0, 1, 0.5, pts=[(xsr, 190)])
+        self.edge("lg_e6", "lg_check", home_id, "ใช่", 0.5, 1, 0.5, 0)
 
     def write(self, path, diagram_id):
         xml = (f'<mxfile host="drawio" agent="claude-code"><diagram id="{diagram_id}" name="{escape(self.title)}">'

@@ -37,6 +37,9 @@ const MaterialImageUpload = FileInterceptor('image', {
 });
 const parseMultipartInteger = (value: unknown) =>
   typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+const parseMultipartNumber = (value: unknown) =>
+  typeof value === 'string' && /^\d+(\.\d+)?$/.test(value) ? Number(value) : value;
+const PRICE_MSG = 'ราคาต่อหน่วยต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป ทศนิยมไม่เกิน 2 ตำแหน่ง';
 
 const materialQuerySchema = z.object({
   q: queryText(),
@@ -63,6 +66,24 @@ const materialSchema = z.object({
   openingQuantity: z.preprocess(
     parseMultipartInteger,
     z.number().int().min(0).max(2_147_483_647).optional(),
+  ),
+  reorderPoint: z.preprocess(
+    parseMultipartInteger,
+    z
+      .number({ error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
+      .int({ error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
+      .min(0, { error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
+      .max(1_000_000, { error: 'จุดสั่งซื้อขั้นต่ำต้องไม่เกิน 1,000,000' })
+      .optional(),
+  ),
+  unitPrice: z.preprocess(
+    parseMultipartNumber,
+    z
+      .number({ error: PRICE_MSG })
+      .min(0, { error: PRICE_MSG })
+      .max(10_000_000, { error: 'ราคาต่อหน่วยต้องไม่เกิน 10,000,000 บาท' })
+      .refine((v) => Math.round(v * 100) === v * 100, { error: PRICE_MSG })
+      .optional(),
   ),
 });
 

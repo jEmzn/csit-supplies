@@ -1477,7 +1477,7 @@ export interface paths {
         };
         /**
          * ยอดคงเหลือรายเดือนและรายการเบิก (F3)
-         * @description Role: OFFICER
+         * @description Role: OFFICER, HEAD
          *     สูตรคำนวณดู 01-domain.md ข้อ 3.4 summary มีวัสดุทุกรายการ (รวมรายการที่ไม่มีความเคลื่อนไหว) เรียงตามชื่อ
          *     requisitions = ใบเบิกที่ถูกรับทราบ (จ่ายจริง) ในเดือนนั้น เรียงตาม issuedAt ถ้าไม่มีส่ง [] (FE แสดง "ไม่พบรายการเบิกในเดือนที่เลือก")
          */
@@ -1516,14 +1516,264 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/yearly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * สรุปทั้งปีงบประมาณ (1 ต.ค. – 30 ก.ย.) พร้อมมูลค่าและงบประมาณ
+         * @description Role: OFFICER, HEAD
+         *     มูลค่า = จำนวนที่จ่าย × ราคาต่อหน่วยปัจจุบันของวัสดุ (ระบบไม่เก็บราคาย้อนหลัง)
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description ปีงบ ค.ศ. ที่สิ้นสุด เช่น 2027 = ปีงบ พ.ศ. 2570 */
+                    fiscalYear: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["YearlyReport"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * การจ่ายวัสดุแยกตามผู้เบิกและสถานที่ (ทั้งปีงบ หรือเฉพาะเดือน)
+         * @description Role: OFFICER, HEAD
+         *     นับใบเบิกที่รับทราบแล้วตามวันที่รับทราบ เรียงจากมูลค่ามากไปน้อย
+         */
+        get: {
+            parameters: {
+                query: {
+                    fiscalYear: number;
+                    /** @description 1–12 เดือนในปีงบนั้น (ต.ค.–ธ.ค. เป็นของปี ค.ศ. ก่อนหน้า) ไม่ส่ง = ทั้งปีงบ */
+                    month?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportBreakdown"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/breakdown/requesters/{requesterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รายละเอียดการเบิกของผู้เบิก 1 คน (รายวัสดุ และรายใบเบิก)
+         * @description Role: OFFICER, HEAD
+         *     ช่วงเวลาเดียวกับ /reports/breakdown มูลค่า = จำนวนที่จ่าย × ราคาต่อหน่วยปัจจุบัน
+         */
+        get: {
+            parameters: {
+                query: {
+                    fiscalYear: number;
+                    month?: number;
+                };
+                header?: never;
+                path: {
+                    requesterId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RequesterBreakdown"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/budget/{fiscalYear}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ตั้งหรือแก้งบประมาณค่าวัสดุของปีงบ
+         * @description Role: HEAD
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    fiscalYear: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description งบประมาณแผ่นดิน (บาท ทศนิยมไม่เกิน 2 ตำแหน่ง) null = ยังไม่ทราบ */
+                        stateBudget: number | null;
+                        /** @description เงินรายได้ (บาท) null = ยังไม่ทราบ */
+                        revenue: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Budget"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ภาพรวมสำหรับหัวหน้าภาควิชา (หน้าแรกของบัญชีหัวหน้า)
+         * @description Role: HEAD (หัวหน้าภาควิชา)
+         *     ข้อมูล ณ เวลาที่เรียก (เดือนนับตามเวลาไทย)
+         *     - counts: ใบเบิกรอรับทราบ, ใบเบิกกำลังจัดเตรียม, คำขอจัดซื้อที่ยังไม่เสร็จ (PENDING + IN_PROGRESS), วัสดุใกล้หมด, วัสดุหมด
+         *     - lowStock: วัสดุ (ที่ยังไม่ถูกลบ) ที่ balance <= reorderPoint เรียงจากยอดคงเหลือน้อยไปมาก
+         *     - pendingRequisitions: ใบเบิกรอรับทราบที่เก่าที่สุด ไม่เกิน 5 ใบ
+         *     - monthlyTrend: 6 เดือนล่าสุด (รวมเดือนนี้) จำนวนใบเบิกที่จ่ายและจำนวนชิ้นที่จ่าย นับตามวันที่รับทราบ
+         *     - topMaterialsThisMonth: วัสดุที่จ่ายมากที่สุดในเดือนนี้ ไม่เกิน 5 รายการ
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardSummary"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @enum {string} */
-        Role: "REQUESTER" | "OFFICER";
+        /**
+         * @description HEAD = หัวหน้าภาควิชา ดูภาพรวม (/dashboard) และรายงานรายเดือนได้ (อ่านอย่างเดียว)
+         * @enum {string}
+         */
+        Role: "REQUESTER" | "OFFICER" | "HEAD";
         /** @enum {string} */
         RequisitionType: "ROOM_ACTIVITY" | "OFFICIAL";
+        /**
+         * @description แหล่งเงิน — STATE_BUDGET งบประมาณแผ่นดิน, REVENUE เงินรายได้ (เจ้าหน้าที่พัสดุเลือกตอนรับทราบใบเบิก)
+         * @enum {string}
+         */
+        FundSource: "STATE_BUDGET" | "REVENUE";
         /** @enum {string} */
         RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "CANCELLED";
         /** @enum {string} */
@@ -1641,6 +1891,10 @@ export interface components {
             /** Format: uri */
             imageUrl?: string | null;
             openingQuantity?: number;
+            /** @description จุดสั่งซื้อขั้นต่ำ ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 5) */
+            reorderPoint?: number;
+            /** @description ราคาต่อหน่วย (บาท) ทศนิยมไม่เกิน 2 ตำแหน่ง ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 0) */
+            unitPrice?: number;
         };
         CreateMaterialRequest: components["schemas"]["UpdateMaterialRequest"];
         MaterialUploadRequest: components["schemas"]["UpdateMaterialRequest"] & {
@@ -1661,7 +1915,10 @@ export interface components {
          *       "model": "Pilot WBMK-M",
          *       "unit": "ด้าม",
          *       "balance": 30,
-         *       "available": 28
+         *       "available": 28,
+         *       "reorderPoint": 5,
+         *       "lowStock": false,
+         *       "unitPrice": 25
          *     }
          */
         Material: {
@@ -1683,6 +1940,12 @@ export interface components {
             balance: number;
             /** @description ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING */
             available: number;
+            /** @description จุดสั่งซื้อขั้นต่ำ ยอดคงเหลือไม่เกินค่านี้ถือว่าใกล้หมด */
+            reorderPoint: number;
+            /** @description true เมื่อ balance <= reorderPoint (วัสดุที่หมดแล้วเป็น true เสมอ) */
+            lowStock: boolean;
+            /** @description ราคาต่อหน่วยปัจจุบัน (บาท) */
+            unitPrice: number;
         };
         /**
          * @example {
@@ -1746,6 +2009,7 @@ export interface components {
             otherLocation?: string | null;
         };
         AcknowledgeRequisitionRequest: {
+            fundSource: components["schemas"]["FundSource"];
             /** @description ต้องมีครบทุก materialId ในใบเบิก ไม่ขาดไม่เกิน */
             items: {
                 materialId: number;
@@ -1836,6 +2100,8 @@ export interface components {
             status: components["schemas"]["RequisitionStatus"];
             /** Format: date-time */
             requestedAt: string;
+            /** @description null = ยังไม่รับทราบ หรือใบเบิกเก่าที่ไม่ได้ระบุ */
+            fundSource?: components["schemas"]["FundSource"] | null;
             /**
              * Format: date-time
              * @description วันเวลาที่รับทราบ = วันที่จ่ายจริง
@@ -2146,6 +2412,198 @@ export interface components {
                 REQUISITION: number;
                 PURCHASE_REQUEST: number;
             };
+        };
+        DashboardSummary: {
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description ใคร / หมวดวัสดุไหน / ห้องหรือสถานที่ไหน เบิกมากที่สุดในปีงบปัจจุบัน (ตามมูลค่า) */
+            leaders: {
+                totalIssuedValue: number;
+                requester: components["schemas"]["Leader"] | null;
+                category: components["schemas"]["Leader"] | null;
+                location: components["schemas"]["Leader"] | null;
+            };
+            /** @description มูลค่าการจ่ายวัสดุของปีงบประมาณปัจจุบันเทียบงบ (มูลค่า = จำนวนที่จ่าย × ราคาต่อหน่วยปัจจุบัน) */
+            budget: {
+                /** @description ปีงบ ค.ศ. ที่สิ้นสุด เช่น 2027 = ปีงบ พ.ศ. 2570 */
+                fiscalYear: number;
+                /** @description งบรวมของสองแหล่งเงิน (null = ยังไม่ตั้งทั้งคู่) */
+                amount: number | null;
+                spent: number;
+                remaining: number | null;
+                /** @description งบประมาณแผ่นดิน และเงินรายได้ ตามลำดับ */
+                funds: components["schemas"]["FundTotal"][];
+                /** @description มูลค่าใบเบิกที่ไม่ได้ระบุแหล่งเงิน */
+                unspecifiedSpent: number;
+                /** @description 12 เดือน ต.ค. → ก.ย. */
+                months: {
+                    year: number;
+                    month: number;
+                    issuedValue: number;
+                }[];
+            };
+            counts: {
+                /** @description ใบเบิกรอรับทราบ */
+                pendingRequisitions: number;
+                /** @description ใบเบิกรับทราบแล้ว กำลังจัดเตรียม */
+                preparingRequisitions: number;
+                /** @description คำขอจัดซื้อที่ยังไม่ดำเนินการเสร็จ */
+                openPurchaseRequests: number;
+                /** @description วัสดุใกล้หมด (รวมวัสดุที่หมดแล้ว) */
+                lowStockMaterials: number;
+                /** @description วัสดุที่ยอดคงเหลือเป็น 0 */
+                outOfStockMaterials: number;
+            };
+            lowStock: {
+                id: number;
+                code: string;
+                name: string;
+                unit: string;
+                balance: number;
+                available: number;
+                reorderPoint: number;
+            }[];
+            pendingRequisitions: {
+                id: number;
+                number: string;
+                requesterName: string;
+                location: string;
+                itemCount: number;
+                /** Format: date-time */
+                requestedAt: string;
+            }[];
+            monthlyTrend: {
+                /** @description ปี ค.ศ. */
+                year: number;
+                month: number;
+                requisitionCount: number;
+                issuedQuantity: number;
+            }[];
+            topMaterialsThisMonth: {
+                materialId: number;
+                code: string;
+                name: string;
+                unit: string;
+                issuedQuantity: number;
+            }[];
+        };
+        YearlyReport: {
+            /** @description ปีงบ ค.ศ. ที่สิ้นสุด */
+            fiscalYear: number;
+            /** @description งบรวมของสองแหล่งเงิน */
+            budget: number | null;
+            totalIssuedValue: number;
+            remainingBudget: number | null;
+            funds: components["schemas"]["FundTotal"][];
+            unspecifiedFundValue: number;
+            months: {
+                year: number;
+                month: number;
+                requisitionCount: number;
+                issuedQuantity: number;
+                issuedValue: number;
+            }[];
+            /** @description ยอดยกมา (ณ 1 ต.ค.), รับเข้า, จ่าย, คงเหลือ (ณ 30 ก.ย.) และมูลค่าที่จ่ายของวัสดุแต่ละรายการ เรียงตามชื่อ */
+            summary: {
+                materialId: number;
+                materialCode: string;
+                materialName: string;
+                unit: string;
+                carriedOver: number;
+                received: number;
+                issued: number;
+                closing: number;
+                unitPrice: number;
+                issuedValue: number;
+            }[];
+        };
+        RequesterBreakdown: {
+            fiscalYear: number;
+            month: number | null;
+            requesterId: number;
+            requesterName: string;
+            requisitionCount: number;
+            issuedQuantity: number;
+            issuedValue: number;
+            stateBudgetValue: number;
+            revenueValue: number;
+            /** @description สรุปรายวัสดุ เรียงมูลค่ามากไปน้อย */
+            materials: {
+                materialId: number;
+                code: string;
+                name: string;
+                unit: string;
+                unitPrice: number;
+                issuedQuantity: number;
+                issuedValue: number;
+            }[];
+            /** @description ใบเบิกวัสดุที่จ่ายแล้วในช่วงที่เลือก เรียงตามวันที่จ่าย */
+            requisitions: {
+                id: number;
+                number: string;
+                /** Format: date-time */
+                issuedAt: string;
+                location: string;
+                fundSource: components["schemas"]["FundSource"] | null;
+                issuedValue: number;
+                items: {
+                    code: string;
+                    name: string;
+                    unit: string;
+                    unitPrice: number;
+                    issuedQuantity: number;
+                    issuedValue: number;
+                }[];
+            }[];
+        };
+        ReportBreakdown: {
+            fiscalYear: number;
+            month: number | null;
+            byRequester: (components["schemas"]["BreakdownValues"] & {
+                requesterId: number;
+                requesterName: string;
+            })[];
+            byLocation: (components["schemas"]["BreakdownValues"] & {
+                /** @description ชื่อห้องหรือสถานที่อื่น หรือ "งานราชการ" */
+                location: string;
+                type: components["schemas"]["RequisitionType"];
+            })[];
+            /** @description แยกตามหมวดหมู่วัสดุ (requisitionCount = จำนวนใบเบิกที่มีวัสดุในหมวดนี้) */
+            byCategory: (components["schemas"]["BreakdownValues"] & {
+                categoryId: number;
+                categoryName: string;
+            })[];
+            byFund: (components["schemas"]["BreakdownValues"] & {
+                /** @description null = ไม่ได้ระบุ */
+                fundSource: components["schemas"]["FundSource"] | null;
+            })[];
+        };
+        Budget: {
+            fiscalYear: number;
+            stateBudget: number | null;
+            revenue: number | null;
+        };
+        FundTotal: {
+            fundSource: components["schemas"]["FundSource"];
+            /** @description null = ยังไม่ได้ตั้งงบของแหล่งเงินนี้ */
+            budget: number | null;
+            spent: number;
+            remaining: number | null;
+        };
+        Leader: {
+            name: string;
+            issuedValue: number;
+            issuedQuantity: number;
+            requisitionCount: number;
+        };
+        BreakdownValues: {
+            requisitionCount: number;
+            issuedQuantity: number;
+            issuedValue: number;
+            /** @description ส่วนที่จ่ายจากงบประมาณแผ่นดิน */
+            stateBudgetValue: number;
+            /** @description ส่วนที่จ่ายจากเงินรายได้ (ส่วนที่เหลือ = ไม่ได้ระบุแหล่งเงิน) */
+            revenueValue: number;
         };
         /**
          * @example {

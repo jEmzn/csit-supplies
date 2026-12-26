@@ -326,6 +326,7 @@ export class RequisitionsService {
       await this.transition(tx, id, 'acknowledge', {
         acknowledgedAt: new Date(),
         acknowledgedById: user.id,
+        fundSource: input.fundSource,
       });
       for (const item of input.items) {
         await tx.requisitionItem.update({

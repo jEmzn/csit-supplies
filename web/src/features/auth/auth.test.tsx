@@ -11,7 +11,7 @@ import { RequesterStatusScreen } from "@/features/status/RequesterStatusScreen";
 import { ToastProvider } from "@/providers/ToastProvider";
 import { getToken, setToken } from "@/api/client";
 import { makeClient, mockFetch, renderWithProviders } from "@/test/utils";
-import { officer, requester } from "@/test/fixtures";
+import { head, officer, requester } from "@/test/fixtures";
 import { navState, router } from "@/test/navigation-mock";
 
 function renderWithRealAuth(ui: React.ReactElement) {
@@ -132,6 +132,18 @@ describe("AuthProvider + AuthGate (route guard)", () => {
       </AuthGate>,
     );
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/officer/requisitions"));
+  });
+
+  it("department head typing an officer URL is redirected to /head/dashboard", async () => {
+    setToken("jwt");
+    mockFetch({ "GET /auth/me": { body: head } });
+    navState.pathname = "/officer/stock";
+    renderWithRealAuth(
+      <AuthGate>
+        <p>officer-only</p>
+      </AuthGate>,
+    );
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/head/dashboard"));
   });
 
   it("allowed route renders children", async () => {
