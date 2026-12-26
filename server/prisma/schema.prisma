@@ -84,15 +84,16 @@ model Room {
 }
 
 model Material {
-  id         Int      @id @default(autoincrement())
-  code       String   @unique
-  name       String
-  categoryId Int
-  category   Category @relation(fields: [categoryId], references: [id])
-  imageUrl   String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
-  model      String?
-  unit       String
-  archivedAt DateTime?
+  id              Int      @id @default(autoincrement())
+  code            String   @unique
+  name            String
+  categoryId      Int
+  category        Category @relation(fields: [categoryId], references: [id])
+  imageUrl        String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
+  model           String?
+  unit            String
+  archivedAt      DateTime?
+  unitPriceSatang Int?
 
   image                MaterialImage?
   openingStock         OpeningStock?

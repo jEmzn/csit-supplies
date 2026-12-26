@@ -20,7 +20,7 @@ export function AppHeader({ user, logout, counts }: {
 
   return (
     <div className="fixed inset-x-0 top-0 z-40">
-      <header className="h-(--app-header-height) bg-primary-800 text-white">
+      <header className="h-(--app-header-height) bg-brand-bar text-brand-bar-foreground">
         <div className={cn(
           "flex h-full items-center justify-between gap-3 px-(--app-page-gutter)",
           isRequester && "xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",

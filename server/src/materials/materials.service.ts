@@ -19,6 +19,7 @@ export interface MaterialDto {
   imageUrl: string | null;
   model: string | null;
   unit: string;
+  unitPrice: number | null;
   openingQuantity: number;
   balance: number;
   available: number;
@@ -41,6 +42,7 @@ interface MaterialInput {
   model: string | null;
   imageUrl?: string | null;
   openingQuantity?: number;
+  unitPrice?: number | null;
 }
 
 const include = {
@@ -66,6 +68,7 @@ function materialDto(
     imageUrl: absoluteUrl(baseUrl, path),
     model,
     unit,
+    unitPrice: material.unitPriceSatang === null ? null : material.unitPriceSatang / 100,
     openingQuantity: stock.opening,
     balance: stock.balance,
     available: stock.available,
@@ -143,12 +146,13 @@ export class MaterialsService {
   }
 
   async create(input: MaterialInput, officerId: number, baseUrl: string, image?: Buffer) {
-    const { openingQuantity = 0, ...data } = input;
+    const { openingQuantity = 0, unitPrice, ...data } = input;
     const content = await normalizeImage(image);
     const created = await this.prisma.material
       .create({
         data: {
           ...data,
+          unitPriceSatang: unitPrice == null ? null : Math.round(unitPrice * 100),
           openingStock:
             openingQuantity > 0
               ? {
@@ -174,7 +178,7 @@ export class MaterialsService {
     baseUrl: string,
     image?: Buffer,
   ) {
-    const { openingQuantity, ...data } = input;
+    const { openingQuantity, unitPrice, ...data } = input;
     const content = await normalizeImage(image);
     return this.stock.runExclusive(() =>
       this.prisma
@@ -209,6 +213,9 @@ export class MaterialsService {
             where: { id, archivedAt: null },
             data: {
               ...data,
+              ...(unitPrice !== undefined && {
+                unitPriceSatang: unitPrice === null ? null : Math.round(unitPrice * 100),
+              }),
               openingStock,
               image: content ? { upsert: { create: { content }, update: { content } } } : undefined,
             },

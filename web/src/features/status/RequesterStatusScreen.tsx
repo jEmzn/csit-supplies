@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 import { EMPTY_HISTORY_FILTERS, hasHistoryFilters, type HistoryFilters } from "./requester-history";
 
-const VIEW_TRIGGER = "min-h-10 min-w-0 flex-1 rounded-md border-0 px-1.5 py-1.5 text-center text-sm leading-tight text-balance whitespace-normal data-[state=active]:bg-primary-800 data-[state=active]:text-white";
+const VIEW_TRIGGER = "min-h-10 min-w-0 flex-1 rounded-md border-0 px-1.5 py-1.5 text-center text-sm leading-tight text-balance whitespace-normal data-[state=active]:bg-primary-action data-[state=active]:text-primary-action-foreground";
 
 function HistoryFilterFields({ filters, statuses, statusLabel, update }: {
   filters: HistoryFilters;

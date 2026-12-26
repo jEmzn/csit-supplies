@@ -86,6 +86,7 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
         required
         type="number"
         inputMode="numeric"
+        className="no-number-spinner"
         min={1}
         step={1}
         value={quantity}

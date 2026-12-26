@@ -55,6 +55,21 @@ const materialSchema = z.object({
   categoryId: z.preprocess(parseMultipartInteger, positiveInt()),
   unit: z.string().trim().min(1).max(50),
   model: optionalText(180),
+  unitPrice: z.preprocess(
+    (value) =>
+      value === ''
+        ? null
+        : typeof value === 'string' && /^\d+(\.\d{1,2})?$/.test(value)
+          ? Number(value)
+          : value,
+    z
+      .number()
+      .min(0)
+      .max(21_474_836.47)
+      .refine((value) => /^\d+(\.\d{1,2})?$/.test(String(value)), 'กรุณากรอกราคาทศนิยมไม่เกิน 2 ตำแหน่ง')
+      .nullable()
+      .optional(),
+  ),
   imageUrl: z
     .url({ protocol: /^https?$/, error: 'กรุณากรอก URL รูปภาพที่ขึ้นต้นด้วย http:// หรือ https://' })
     .max(1000)

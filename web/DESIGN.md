@@ -36,7 +36,9 @@ Naresuan University's indigo + orange pairing was confirmed from the site, not a
 
 Defined in `src/styles/tokens.css` under `@theme` and imported by `src/app/globals.css` (Tailwind v4 generates `bg-primary-800`, `text-muted`, …).
 
-### 3.1 Brand
+The orange theme uses `#ff8b4a` for the header, `#ff793e` for primary actions, and `#fbf9f7` for the workspace. The header and filled actions use dark text. The overrides live in the `data-theme="orange"` rule in `src/styles/tokens.css`. Set `ACTIVE_THEME` to `"purple"` in `src/app/layout.tsx` to restore the CSIT palette and its browser theme color.
+
+### 3.1 Original CSIT brand palette
 
 | Token | Hex | Usage | Contrast notes |
 |---|---|---|---|
@@ -52,7 +54,7 @@ Defined in `src/styles/tokens.css` under `@theme` and imported by `src/app/globa
 | `accent-700` | `#b4540a` | Orange *text/border* on white (e.g. "แจ้งจัดซื้อเพิ่ม" link) | on white: **4.98:1** |
 | `accent-100` / `-300` | `#ffe9d6` / `#fdb97f` | Unread-notification tint, "pay less than requested" row tint | decorative |
 
-### 3.2 Neutrals and semantic
+### 3.2 Original neutrals and shared semantic colours
 
 | Token | Hex | Usage | Contrast |
 |---|---|---|---|
