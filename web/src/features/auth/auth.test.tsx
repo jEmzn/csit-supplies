@@ -76,6 +76,15 @@ describe("LoginScreen (S-01)", () => {
     expect(screen.getByTestId("login-password")).toHaveValue("demo1234");
   });
 
+  it("offers the courier demo accounts", async () => {
+    mockFetch({});
+    renderWithRealAuth(<LoginScreen />);
+    expect(await screen.findByTestId("demo-account-courier2")).toHaveTextContent("ผู้จัดส่งวัสดุ (คุณวันดี)");
+    await userEvent.click(screen.getByTestId("demo-account-courier1"));
+    expect(screen.getByTestId("login-email")).toHaveValue("courier1@demo.local");
+    expect(screen.getByTestId("login-password")).toHaveValue("demo1234");
+  });
+
   it("an already signed-in user is redirected away from /login (token validated with /auth/me)", async () => {
     setToken("jwt-ok");
     mockFetch({ "GET /auth/me": { body: officer } });

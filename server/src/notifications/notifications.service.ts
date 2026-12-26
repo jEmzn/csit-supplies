@@ -46,6 +46,13 @@ export class NotificationsService {
     await db.notification.createMany({ data: officers.map((o) => ({ ...data, userId: o.id })) });
   }
 
+  /** "Notify every courier" (new delivery job in the queue). */
+  async notifyCouriers(db: Db, data: NewNotification): Promise<void> {
+    const couriers = await db.user.findMany({ where: { role: 'COURIER' }, select: { id: true } });
+    if (couriers.length === 0) return;
+    await db.notification.createMany({ data: couriers.map((c) => ({ ...data, userId: c.id })) });
+  }
+
   async notifyUser(db: Db, userId: number, data: NewNotification): Promise<void> {
     await db.notification.create({ data: { ...data, userId } });
   }

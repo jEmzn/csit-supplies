@@ -1,5 +1,8 @@
 import { COMMON_TEXT } from "./common";
 import type {
+  DeliverySlot,
+  FulfillmentMethod,
+  HandoverMethod,
   NotificationType,
   PurchaseRequestStatus,
   RequisitionStatus,
@@ -11,6 +14,7 @@ import type {
 export const ROLE_LABEL: Record<Role, string> = {
   REQUESTER: COMMON_TEXT.requester,
   OFFICER: "เจ้าหน้าที่พัสดุ",
+  COURIER: "ผู้จัดส่งวัสดุ",
 };
 
 export const REQUISITION_TYPE_LABEL: Record<RequisitionType, string> = {
@@ -22,8 +26,31 @@ export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
   PENDING: "ยังไม่ได้จัดเตรียม",
   ACKNOWLEDGED: "กำลังจัดเตรียม",
   PREPARED: "จัดเตรียมเสร็จสิ้น",
+  ASSIGNED: "ผู้จัดส่งรับงานแล้ว",
+  OUT_FOR_DELIVERY: "กำลังจัดส่ง",
+  DELIVERED: "จัดส่งแล้ว",
   CANCELLED: COMMON_TEXT.cancel,
 };
+
+/** PREPARED of a DELIVERY requisition = waiting in the delivery queue. */
+export const PREPARED_FOR_DELIVERY_LABEL = "จัดเตรียมเสร็จสิ้น (รอจัดส่ง)";
+
+export const FULFILLMENT_METHOD_LABEL: Record<FulfillmentMethod, string> = {
+  PICKUP: "มารับเอง",
+  DELIVERY: "ให้จัดส่ง",
+};
+
+export const DELIVERY_SLOT_LABEL: Record<DeliverySlot, string> = {
+  MORNING: "ช่วงเช้า",
+  AFTERNOON: "ช่วงบ่าย",
+  ANY: "ไม่ระบุช่วงเวลา",
+};
+
+export const HANDOVER_METHOD_LABEL: Record<HandoverMethod, string> = {
+  HAND_OVER: "ส่งถึงมือ",
+  DROP_OFF: "วางไว้ ณ จุดที่ระบุ",
+};
+
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
   PENDING: "รอดำเนินการ",
@@ -40,4 +67,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   NEW_PURCHASE_REQUEST: "คำขอจัดซื้อเพิ่มใหม่",
   PURCHASE_REQUEST_DONE: "คำขอจัดซื้อเพิ่มเสร็จสิ้น",
   REQUISITION_AUTO_CREATED: "ระบบสร้างใบเบิกวัสดุให้",
+  NEW_DELIVERY_JOB: "งานจัดส่งใหม่",
+  DELIVERY_STARTED: "เริ่มจัดส่งแล้ว",
+  DELIVERED: "จัดส่งแล้ว",
 };

@@ -1,4 +1,4 @@
-import type { RequisitionType } from '@prisma/client';
+import type { DeliverySlot, HandoverMethod, RequisitionType } from '@prisma/client';
 import { AppException, FieldError } from '../common/errors/app.exception';
 
 export interface LocationInput {
@@ -31,12 +31,76 @@ export function resolveLocation(input: LocationInput): ResolvedLocation {
   return { roomId: null, otherLocation: null, officialTask: null };
 }
 
+export interface DeliveryInput {
+  roomId?: number | null;
+  otherLocation: string | null;
+  date: string;
+  slot: DeliverySlot;
+  handoverMethod: HandoverMethod;
+  note: string | null;
+}
+
+/** Requisition columns written for the chosen fulfillment method. */
+export interface ResolvedDelivery {
+  fulfillmentMethod: 'PICKUP' | 'DELIVERY';
+  deliveryRoomId: number | null;
+  deliveryOtherLocation: string | null;
+  deliveryDate: string | null;
+  deliverySlot: DeliverySlot | null;
+  handoverMethod: HandoverMethod | null;
+  deliveryNote: string | null;
+}
+
+export const PICKUP_DELIVERY: ResolvedDelivery = {
+  fulfillmentMethod: 'PICKUP',
+  deliveryRoomId: null,
+  deliveryOtherLocation: null,
+  deliveryDate: null,
+  deliverySlot: null,
+  handoverMethod: null,
+  deliveryNote: null,
+};
+
+/**
+ * UC-03 delivery extension:
+ * - PICKUP: every delivery column is null (delivery details sent anyway are ignored)
+ * - DELIVERY: needs a delivery place = roomId OR otherLocation (roomId wins when both are sent)
+ */
+export function resolveDelivery(
+  method: 'PICKUP' | 'DELIVERY',
+  input: DeliveryInput | null | undefined,
+): ResolvedDelivery {
+  if (method === 'PICKUP') return PICKUP_DELIVERY;
+  if (!input) throw AppException.field('delivery', 'กรุณาระบุข้อมูลการจัดส่ง');
+  const hasRoom = input.roomId !== undefined && input.roomId !== null;
+  if (!hasRoom && !input.otherLocation) {
+    throw AppException.field('delivery.otherLocation', 'กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง');
+  }
+  return {
+    fulfillmentMethod: 'DELIVERY',
+    deliveryRoomId: hasRoom ? input.roomId! : null,
+    deliveryOtherLocation: hasRoom ? null : input.otherLocation,
+    deliveryDate: input.date,
+    deliverySlot: input.slot,
+    handoverMethod: input.handoverMethod,
+    deliveryNote: input.note,
+  };
+}
+
 /** `location` display text: room name ?? otherLocation; empty for OFFICIAL (no location). */
 export function displayLocation(r: {
   room?: { name: string } | null;
   otherLocation: string | null;
 }): string {
   return r.room?.name ?? r.otherLocation ?? '';
+}
+
+/** Delivery place display text: room name ?? typed place. */
+export function displayDeliveryLocation(r: {
+  deliveryRoom?: { name: string } | null;
+  deliveryOtherLocation: string | null;
+}): string {
+  return r.deliveryRoom?.name ?? r.deliveryOtherLocation ?? '';
 }
 
 export interface RequisitionItemForAck {

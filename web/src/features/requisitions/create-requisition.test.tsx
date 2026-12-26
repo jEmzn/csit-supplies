@@ -240,7 +240,7 @@ describe("NewRequisitionScreen (S-02)", () => {
   });
 });
 
-function seedDraft(draft: DraftState) {
+function seedDraft(draft: Omit<DraftState, "fulfillment"> & Partial<Pick<DraftState, "fulfillment">>) {
   sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
 }
 const line = (m: typeof pen, qty: number) => ({ materialId: m.id, code: m.code, name: m.name, model: m.model ?? null, unit: m.unit, qty, available: m.available });
@@ -338,10 +338,46 @@ describe("ReviewScreen (S-03)", () => {
     expect(form.get("signature")).toBe(file);
     expect(JSON.parse(String(form.get("requisition")))).toEqual({
       type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null,
+      fulfillmentMethod: "PICKUP", delivery: null,
       items: [{ materialId: 1, requestedQty: 2 }, { materialId: 4, requestedQty: 1 }],
     });
     expect(screen.getByTestId("toast")).toHaveTextContent("ส่งใบเบิกวัสดุ REQ-202612-0003 เรียบร้อย");
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toContain('"lines":[]');
+  });
+
+  it("UC-03: choosing delivery defaults the place to the usage room, validates and submits the delivery details", async () => {
+    seedDraft({ header: { type: "ROOM_ACTIVITY", room: 3, otherLocation: "" }, lines: [line(pen, 1)] });
+    const { calls } = mockFetch({
+      ...baseRoutes(),
+      "POST /requisitions": { status: 201, body: requisition({ id: 9, number: "REQ-202612-0004" }) },
+    });
+    renderWithProviders(<ReviewScreen />, { user: requester });
+    expect(screen.getByTestId("review-fulfillment")).toHaveTextContent("มารับเอง");
+    expect(screen.queryByTestId("delivery-fields")).not.toBeInTheDocument();
+    await signReview();
+
+    await userEvent.click(screen.getByTestId("fulfillment-DELIVERY"));
+    await waitFor(() => expect(screen.getByTestId("delivery-room-select")).toHaveTextContent("SC2-305"));
+    expect(screen.getByTestId("review-fulfillment")).toHaveTextContent("ให้จัดส่ง");
+
+    // date is required: the first submit only shows the field error
+    await userEvent.click(screen.getByTestId("review-submit"));
+    expect(await screen.findByText("กรุณาระบุวันที่ต้องการรับของ", { selector: "[data-slot=field-error], p, span, div" })).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    await pickDate("delivery-date", todayBangkok());
+    await userEvent.click(screen.getByTestId("delivery-slot-AFTERNOON"));
+    await userEvent.click(screen.getByTestId("delivery-handover-DROP_OFF"));
+    await userEvent.type(screen.getByTestId("delivery-note"), "วางหน้าห้องได้");
+    expect(screen.getByTestId("review-delivery-date")).toHaveTextContent("ช่วงบ่าย");
+    expect(screen.getByTestId("review-delivery-handover")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
+    await userEvent.click(screen.getByTestId("review-submit"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/9"));
+    const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
+    expect(JSON.parse(String((post.body as FormData).get("requisition")))).toMatchObject({
+      fulfillmentMethod: "DELIVERY",
+      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", handoverMethod: "DROP_OFF", note: "วางหน้าห้องได้" },
+    });
   });
 
   it("409 INSUFFICIENT_AVAILABLE: stays on the page and highlights the rows with the latest available", async () => {
@@ -476,7 +512,7 @@ describe("ReviewScreen (S-03)", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/7"));
     const form = calls.find((call) => call.method === "POST")?.body as FormData;
     expect(JSON.parse(String(form.get("requisition")))).toEqual({
-      type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลานกิจกรรม", items: [{ materialId: pen.id, requestedQty: 2 }],
+      type: "ROOM_ACTIVITY", roomId: null, otherLocation: "ลานกิจกรรม", fulfillmentMethod: "PICKUP", delivery: null, items: [{ materialId: pen.id, requestedQty: 2 }],
     });
   });
 });

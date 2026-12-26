@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { DEMO_PASSWORD, seedDatabase, SEED_USERS } from './seed-data';
 

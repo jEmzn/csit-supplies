@@ -34,6 +34,20 @@ export const SEED_USERS = [
     role: 'OFFICER',
     position: 'เจ้าหน้าที่พัสดุ',
   },
+  {
+    id: 4,
+    name: 'คุณสมศักดิ์ ส่งไว',
+    email: 'courier1@demo.local',
+    role: 'COURIER',
+    position: 'ผู้จัดส่งวัสดุ',
+  },
+  {
+    id: 5,
+    name: 'คุณวันดี ถึงที่',
+    email: 'courier2@demo.local',
+    role: 'COURIER',
+    position: 'ผู้จัดส่งวัสดุ',
+  },
 ] as const;
 
 const CATEGORIES = [
@@ -172,6 +186,7 @@ const REQUISITIONS: SeedRequisition[] = [
 
 const TABLES = [
   'Notification',
+  'DeliveryPhoto',
   'PurchaseRequestItem',
   'PurchaseRequest',
   'RequisitionDocumentSignatures',

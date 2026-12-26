@@ -15,6 +15,10 @@ import { useDraft } from "@/providers/DraftProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { buildCreateRequisitionBody, cartTotalQty, OTHER_LOCATION, validateRequisitionDraft } from "@/lib/cart";
 import { requisitionTypeLabel } from "@/lib/labels";
+import { formatThaiDate } from "@/lib/date";
+import { buildFulfillment, validateFulfillment } from "@/lib/fulfillment";
+import { DELIVERIES_TEXT } from "@/constants/deliveries";
+import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card } from "@/components/ui/shadcn/card";
 import { TableViewport } from "@/components/patterns/TableViewport";
@@ -23,6 +27,7 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
 import { RequisitionTypeFields, useRequisitionRooms } from "./RequisitionTypeFields";
 import { ReviewMaterialRow } from "./ReviewMaterialRow";
+import { FulfillmentFields } from "./FulfillmentFields";
 import { RequesterSignatureField } from "./RequesterSignatureField";
 
 const REVIEW_MATERIALS_KEY = ["materials", "review"] as const;
@@ -43,10 +48,14 @@ export function ReviewScreen() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const draft = useDraft();
-  const { header, lines } = draft;
-  const rooms = useRequisitionRooms(header.type === "ROOM_ACTIVITY" && typeof header.room === "number" && lines.length > 0);
-  const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : rooms.data?.find((room) => room.id === header.room)?.name;
+  const { header, lines, fulfillment } = draft;
+  const isDelivery = fulfillment.method === "DELIVERY";
+  const rooms = useRequisitionRooms(lines.length > 0 && ((header.type === "ROOM_ACTIVITY" && typeof header.room === "number") || (isDelivery && typeof fulfillment.room === "number")));
+  const roomName = (id: unknown) => rooms.data?.find((room) => room.id === id)?.name;
+  const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : roomName(header.room);
+  const deliveryLocation = fulfillment.room === OTHER_LOCATION ? fulfillment.otherLocation.trim() : roomName(fulfillment.room);
   const headerFields = useRef<HTMLFieldSetElement>(null);
+  const fulfillmentFields = useRef<HTMLFieldSetElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [signature, setSignature] = useState<File | null>(null);
 
@@ -71,10 +80,11 @@ export function ReviewScreen() {
   });
 
   const { items: itemsError, ...headerErrors } = validateRequisitionDraft(header, lines);
+  const fulfillmentErrors = validateFulfillment(fulfillment);
   const hasShortage = reviewLines.some(({ line, available }) => line.qty > available);
 
   const submit = useMutation({
-    mutationFn: (file: File) => api.createRequisition(buildCreateRequisitionBody(header, lines), file),
+    mutationFn: (file: File) => api.createRequisition({ ...buildCreateRequisitionBody(header, lines), ...buildFulfillment(fulfillment) }, file),
     onSuccess: (req) => {
       draft.clear();
       toast.success(REQUISITIONS_TEXT.submissionSuccess(req.number));
@@ -111,6 +121,10 @@ export function ReviewScreen() {
     setSubmitAttempted(true);
     if (Object.keys(headerErrors).length > 0) {
       headerFields.current?.focus();
+      return;
+    }
+    if (Object.keys(fulfillmentErrors).length > 0) {
+      fulfillmentFields.current?.focus();
       return;
     }
     submit.mutate(signature);
@@ -199,6 +213,12 @@ export function ReviewScreen() {
             </fieldset>
           </CardSection>
 
+          <CardSection title={DELIVERIES_TEXT.fulfillmentTitle} className="min-w-0 p-3 sm:p-3 [&_[data-slot=card-header]]:mb-2">
+            <fieldset ref={fulfillmentFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0">
+              <FulfillmentFields value={fulfillment} header={header} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
+            </fieldset>
+          </CardSection>
+
           <CardSection title={REQUISITIONS_TEXT.requesterSignature} className="min-w-0 p-3 sm:p-3 [&_[data-slot=card-header]]:mb-2">
             <RequesterSignatureField disabled={submit.isPending} onChange={setSignature} />
           </CardSection>
@@ -223,6 +243,28 @@ export function ReviewScreen() {
                       value: location || <MissingReviewValue message={header.room === OTHER_LOCATION ? REQUISITIONS_TEXT.locationRequired : REQUISITIONS_TEXT.roomRequired} />,
                       testId: "review-location",
                     }]
+                  : []),
+                { label: DELIVERIES_TEXT.fulfillmentMethod, value: FULFILLMENT_METHOD_LABEL[fulfillment.method], testId: "review-fulfillment" },
+                ...(isDelivery
+                  ? [
+                      {
+                        label: DELIVERIES_TEXT.deliveryPlace,
+                        value: deliveryLocation || <MissingReviewValue message={DELIVERIES_TEXT.deliveryPlaceRequired} />,
+                        testId: "review-delivery-location",
+                      },
+                      {
+                        label: DELIVERIES_TEXT.deliveryDate,
+                        value: fulfillment.date
+                          ? `${formatThaiDate(fulfillment.date)} (${DELIVERY_SLOT_LABEL[fulfillment.slot]})`
+                          : <MissingReviewValue message={DELIVERIES_TEXT.deliveryDateRequired} />,
+                        testId: "review-delivery-date",
+                      },
+                      {
+                        label: DELIVERIES_TEXT.handoverMethod,
+                        value: HANDOVER_METHOD_LABEL[fulfillment.handoverMethod],
+                        testId: "review-delivery-handover",
+                      },
+                    ]
                   : []),
                 { label: REQUISITIONS_TEXT.itemCount, value: lines.length, testId: "review-item-count" },
                 { label: REQUISITIONS_TEXT.totalQuantity, value: REQUISITIONS_TEXT.totalUnits(cartTotalQty(lines)), testId: "review-total-quantity" },

@@ -90,6 +90,7 @@ export class RequisitionsController {
   }
 
   @Get(':id')
+  @Roles('REQUESTER', 'OFFICER')
   detail(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
     return this.requisitions.getForUser(user, id);
   }
@@ -98,7 +99,8 @@ export class RequisitionsController {
   @Roles('OFFICER')
   updateLocation(
     @Param('id', ParseIdPipe) id: number,
-    @Body(new ZodValidationPipe(updateRequisitionLocationSchema)) body: UpdateRequisitionLocationInput,
+    @Body(new ZodValidationPipe(updateRequisitionLocationSchema))
+    body: UpdateRequisitionLocationInput,
   ) {
     return this.requisitions.updateLocation(id, body);
   }

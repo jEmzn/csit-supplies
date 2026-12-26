@@ -27,25 +27,26 @@ export function AccountMenu({ user, logout, counts }: {
   const [confirm, setConfirm] = useState(false);
   const role = roleLabel(user.role);
   const accountId = useId();
-  const isRequester = user.role === "REQUESTER";
+  // requester and courier share the header tabs, account links and drawer icons
+  const hasHeaderTabs = user.role !== "OFFICER";
   const items = MENU_BY_ROLE[user.role];
   const drawerOpen = openedOn === pathname;
 
   useEffect(() => {
     if (!drawerOpen || typeof window.matchMedia !== "function") return;
-    const desktop = window.matchMedia(isRequester ? "(min-width: 80rem)" : "(min-width: 48rem)");
+    const desktop = window.matchMedia(hasHeaderTabs ? "(min-width: 80rem)" : "(min-width: 48rem)");
     function closeOnDesktop() {
       if (desktop.matches) setOpenedOn(null);
     }
     desktop.addEventListener("change", closeOnDesktop);
     return () => desktop.removeEventListener("change", closeOnDesktop);
-  }, [drawerOpen, isRequester]);
+  }, [drawerOpen, hasHeaderTabs]);
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" aria-label={LAYOUT_TEXT.accountMenu} aria-describedby={`${accountId}-name ${accountId}-role`} data-testid="user-menu-toggle" className={cn("hidden px-3 text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground", isRequester ? "xl:inline-flex" : "md:inline-flex")}>
+          <Button variant="ghost" aria-label={LAYOUT_TEXT.accountMenu} aria-describedby={`${accountId}-name ${accountId}-role`} data-testid="user-menu-toggle" className={cn("hidden px-3 text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground", hasHeaderTabs ? "xl:inline-flex" : "md:inline-flex")}>
             <span className="min-w-0 text-right">
               <span id={`${accountId}-name`} className="block max-w-24 truncate text-sm leading-tight sm:max-w-48" data-testid="user-name">{user.name}</span>
               <span id={`${accountId}-role`} className="block whitespace-nowrap text-xs font-normal leading-tight text-brand-bar-muted">{role}</span>
@@ -61,7 +62,7 @@ export function AccountMenu({ user, logout, counts }: {
             <div className="text-xs text-muted">{role}</div>
           </DropdownMenuLabel>
           <Separator className="my-1" />
-          {isRequester && (
+          {hasHeaderTabs && (
             <>
               {items.map((item) => {
                 const Icon = requesterMenuIcons[item.testId];
@@ -88,7 +89,7 @@ export function AccountMenu({ user, logout, counts }: {
           <Button
             variant="ghost"
             size="icon"
-            className={cn("text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground [&_svg]:size-6", isRequester ? "xl:hidden" : "md:hidden")}
+            className={cn("text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground [&_svg]:size-6", hasHeaderTabs ? "xl:hidden" : "md:hidden")}
             aria-label={LAYOUT_TEXT.openMenu}
             data-testid="menu-toggle"
           >
@@ -122,7 +123,7 @@ export function AccountMenu({ user, logout, counts }: {
             </div>
             <nav aria-label={LAYOUT_TEXT.mainMenu} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3" data-testid="mobile-nav">
               {items.map((item) => {
-                const Icon = isRequester ? requesterMenuIcons[item.testId] : undefined;
+                const Icon = hasHeaderTabs ? requesterMenuIcons[item.testId] : undefined;
                 const badge = item.badgeKey ? counts[item.badgeKey] ?? 0 : 0;
                 return (
                   <DialogClose key={item.href} asChild>

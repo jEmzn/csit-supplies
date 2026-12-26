@@ -16,14 +16,15 @@ export function AppHeader({ user, logout, counts }: {
   logout: () => void;
   counts: OfficerMenuCounts;
 }) {
-  const isRequester = user.role === "REQUESTER";
+  // requester and courier share the header tabs; the officer has a sidebar
+  const hasHeaderTabs = user.role !== "OFFICER";
 
   return (
     <div className="fixed inset-x-0 top-0 z-40">
       <header className="h-(--app-header-height) bg-brand-bar text-brand-bar-foreground">
         <div className={cn(
           "flex h-full items-center justify-between gap-3 px-(--app-page-gutter)",
-          isRequester && "xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
+          hasHeaderTabs && "xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
         )}>
           <Link href={homePathFor(user.role)} className="min-w-0 justify-self-start rounded-md" aria-label={LAYOUT_TEXT.home}>
             <Wordmark
@@ -40,7 +41,7 @@ export function AppHeader({ user, logout, counts }: {
               }
             />
           </Link>
-          {isRequester && <RequesterNavigation />}
+          {user.role !== "OFFICER" && <RequesterNavigation role={user.role} />}
           <div className="flex items-center justify-self-end max-sm:gap-0 sm:gap-3">
             <NotificationBell />
             <AccountMenu user={user} logout={logout} counts={counts} />

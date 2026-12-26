@@ -37,6 +37,15 @@ export type NotificationList = S["NotificationList"];
 export type MonthlyReport = S["MonthlyReport"];
 export type LoginResponse = S["LoginResponse"];
 export type ErrorCode = S["ErrorCode"];
+export type FulfillmentMethod = S["FulfillmentMethod"];
+export type DeliverySlot = S["DeliverySlot"];
+export type HandoverMethod = S["HandoverMethod"];
+export type DeliveryDue = S["DeliveryDue"];
+export type DeliveryRequest = S["DeliveryRequest"];
+export type DeliveryInfo = S["DeliveryInfo"];
+export type DeliveryPhotoRef = S["DeliveryPhotoRef"];
+export type DeliveryJob = S["DeliveryJob"];
+export type DeliveryJobPage = S["DeliveryJobPage"];
 
 export type InsufficientItem = {
   materialId: number;

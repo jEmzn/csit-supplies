@@ -43,6 +43,7 @@ export class PurchaseRequestsController {
   }
 
   @Get(':id')
+  @Roles('REQUESTER', 'OFFICER')
   detail(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
     return this.purchaseRequests.getForUser(user, id);
   }

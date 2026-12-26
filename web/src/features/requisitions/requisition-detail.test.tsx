@@ -5,7 +5,7 @@ import { MyRequisitionDetailScreen } from "./MyRequisitionDetailScreen";
 import { OfficerRequisitionDetailScreen } from "./OfficerRequisitionDetailScreen";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { mockFetch, renderWithProviders } from "@/test/utils";
-import { material, officer, requester, requisition } from "@/test/fixtures";
+import { deliveryRequisition, material, officer, requester, requisition } from "@/test/fixtures";
 import { navState } from "@/test/navigation-mock";
 import type { RequisitionStatus } from "@/api/types";
 import { AppShell } from "@/components/layout/AppShell";
@@ -365,5 +365,89 @@ describe("officer detail (S-07): button visibility per status", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/requisitions/7/prepare" && c.method === "POST")).toBe(true));
     await waitFor(() => expect(screen.getByTestId("timeline-prepared")).toHaveAttribute("aria-current", "step"));
     expect(screen.queryByTestId("prepare")).toBeNull();
+  });
+});
+
+describe("officer detail: delivery requisition (UC-06 → UC-10)", () => {
+  it("labels PREPARED as waiting for delivery and shows the delivery details", async () => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/7": { body: deliveryRequisition() },
+      "GET /materials": { body: materials },
+    });
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    const timeline = await screen.findByTestId("timeline");
+    expect(timeline).toHaveTextContent("จัดเตรียมเสร็จสิ้น (รอจัดส่ง)");
+    expect(timeline).toHaveTextContent("ผู้จัดส่งรับงานแล้ว");
+    expect(timeline).toHaveTextContent("จัดส่งแล้ว");
+    expect(screen.getByTestId("req-fulfillment")).toHaveTextContent("ให้จัดส่ง");
+    const details = screen.getByTestId("delivery-details");
+    expect(details).toHaveTextContent("ห้องพักอาจารย์ SC2-310");
+    expect(details).toHaveTextContent("ช่วงเช้า");
+    expect(details).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
+    expect(details).toHaveTextContent("วางที่โต๊ะหน้าห้องได้");
+  });
+
+  it("keeps the PDF available after a courier has taken the job", async () => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/7": { body: deliveryRequisition({ status: "ASSIGNED" }, { courier: { id: 4, name: "คุณสมศักดิ์ ส่งไว" }, assignedAt: "2026-12-07T08:00:00+07:00" }) },
+      "GET /materials": { body: materials },
+    });
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await screen.findByTestId("timeline");
+    expect(screen.getByTestId("export-requisition-pdf")).toBeInTheDocument();
+    expect(screen.getByTestId("delivery-courier")).toHaveTextContent("คุณสมศักดิ์ ส่งไว");
+  });
+});
+
+describe("officer detail: prepare confirmation", () => {
+  it.each([
+    ["PICKUP", "แจ้งผู้เบิกให้มารับของ"],
+    ["DELIVERY", "ส่งงานเข้าคิวให้ผู้จัดส่งวัสดุ"],
+  ] as const)("%s asks: %s", async (fulfillmentMethod, question) => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/7": { body: fulfillmentMethod === "DELIVERY" ? deliveryRequisition({ status: "ACKNOWLEDGED" }) : withStatus("ACKNOWLEDGED") },
+      "GET /materials": { body: materials },
+    });
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await userEvent.click(await screen.findByTestId("prepare"));
+    expect(screen.getByRole("dialog")).toHaveTextContent(question);
+  });
+});
+
+describe("requester detail: delivery tracking and evidence (UC-03)", () => {
+  it("shows the courier, the handover method, the courier note and the evidence photo", async () => {
+    navState.params = { id: "7" };
+    URL.createObjectURL ??= () => "blob:photo";
+    URL.revokeObjectURL ??= () => undefined;
+    const delivered = deliveryRequisition({ status: "DELIVERED" }, {
+      courier: { id: 4, name: "คุณสมศักดิ์ ส่งไว" },
+      assignedAt: "2026-12-07T08:00:00+07:00",
+      outForDeliveryAt: "2026-12-08T09:00:00+07:00",
+      deliveredAt: "2026-12-08T09:30:00+07:00",
+      resultNote: "วางไว้ใต้โต๊ะ",
+      photos: [{ id: 1, url: "/requisitions/7/delivery-photos/1" }],
+    });
+    const { calls } = mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/7": { body: delivered },
+      "GET /materials": { body: materials },
+      "GET /requisitions/7/delivery-photos/1": { body: "x" },
+    });
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+    const timeline = await screen.findByTestId("timeline");
+    expect(timeline).toHaveTextContent("กำลังจัดส่ง");
+    expect(screen.getByTestId("delivery-courier")).toHaveTextContent("คุณสมศักดิ์ ส่งไว");
+    expect(screen.getByTestId("delivery-handover-method")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
+    expect(screen.getByTestId("delivery-result-note")).toHaveTextContent("วางไว้ใต้โต๊ะ");
+    await waitFor(() => expect(screen.getAllByTestId("delivery-photo")).toHaveLength(1));
+    // loaded through the API client (token-protected), not as a plain <img src>
+    expect(calls.filter((c) => c.path.includes("/delivery-photos/")).map((c) => c.path)).toEqual(["/requisitions/7/delivery-photos/1"]);
+    expect(screen.queryByTestId("cancel-requisition")).toBeNull();
   });
 });

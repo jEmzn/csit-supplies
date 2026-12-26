@@ -4,11 +4,19 @@
 
 | โฟลเดอร์ | เนื้อหา |
 |---|---|
-| [`docs/`](docs/) | แผน / spec ต้นฉบับ (`openapi.yaml` คือ API contract) |
+| [`docs/`](docs/) | spec ของระบบ (`openapi.yaml` คือ API contract) และ diagram |
 | [`server/`](server/) | Back-end: NestJS + Prisma + SQLite (port 3000, `/api/v1`) |
 | [`web/`](web/) | Front-end: Next.js + Tailwind + TanStack Query (port 5173) · design: [`web/DESIGN.md`](web/DESIGN.md) |
 | [`e2e/`](e2e/) | System tests: Playwright (web + server จริง) |
-| [`documentation/`](documentation/) | เอกสารทำความเข้าใจระบบทุกส่วน + บันทึกการทำงาน |
+| [`documentation/`](documentation/) | เอกสารทำความเข้าใจระบบทุกส่วน และคู่มือผู้ใช้ |
+
+## ตั้งค่าครั้งแรก
+
+คัดลอกไฟล์ตั้งค่าก่อน (ไฟล์ `.env` ไม่อยู่ใน git)
+```bash
+cp server/.env.example server/.env
+cp web/.env.example web/.env.local
+```
 
 ## รัน Web และ API พร้อมกัน
 
@@ -26,6 +34,9 @@ cd server && npm install && npm run db:reset && npm run start:dev   # http://loc
 cd web    && npm install && npm run dev                             # http://localhost:5173
 cd e2e    && npm install && npx playwright install chromium && npm run test:headed
 ```
-บัญชีทดลอง (รหัสผ่าน `demo1234`): `requester1@demo.local`, `requester2@demo.local`, `officer@demo.local`
+บัญชีทดลอง (รหัสผ่าน `demo1234`)
+- ผู้เบิก: `requester1@demo.local`, `requester2@demo.local`
+- เจ้าหน้าที่พัสดุ: `officer@demo.local`
+- ผู้จัดส่งวัสดุ: `courier1@demo.local`, `courier2@demo.local`
 
 อ่านต่อ: [documentation/README.md](documentation/README.md)

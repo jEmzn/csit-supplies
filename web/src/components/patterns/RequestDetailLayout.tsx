@@ -1,4 +1,4 @@
-import { CircleX, Clock3, PackageCheck, PackageOpen } from "lucide-react";
+import { CircleCheckBig, CircleX, Clock3, PackageCheck, PackageOpen, Truck, UserCheck } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import type { PurchaseRequestStatus, RequisitionStatus } from "@/api/types";
 import { COMMON_TEXT } from "@/constants/common";
@@ -13,6 +13,9 @@ const STATUS_ICONS = {
   IN_PROGRESS: PackageOpen,
   PREPARED: PackageCheck,
   DONE: PackageCheck,
+  ASSIGNED: UserCheck,
+  OUT_FOR_DELIVERY: Truck,
+  DELIVERED: CircleCheckBig,
   CANCELLED: CircleX,
 };
 

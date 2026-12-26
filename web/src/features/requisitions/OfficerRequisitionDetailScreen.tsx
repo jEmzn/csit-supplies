@@ -20,6 +20,9 @@ import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { OfficerRequisitionLocationEditor } from "./OfficerRequisitionLocationEditor";
 import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
+import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
+import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
+import { DELIVERIES_TEXT, PREPARED_OR_LATER } from "@/constants/deliveries";
 
 const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
 
@@ -98,7 +101,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         heading={<RequestDetailHeading
           title={REQUISITIONS_TEXT.requisitionInfo}
           back={back}
-          actions={r.status === "PREPARED" && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
+          actions={PREPARED_OR_LATER.includes(r.status) && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
         />}
         locationEditor={<OfficerRequisitionLocationEditor requisition={r} />}
         officerActions={{
@@ -116,6 +119,12 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
           ),
         }}
       />
+
+      {r.delivery && (
+        <DeliveryDetailsCard delivery={r.delivery}>
+          <DeliveryPhotos photos={r.delivery.photos} />
+        </DeliveryDetailsCard>
+      )}
 
       <CardSection className="flex min-w-0 grow flex-col gap-0 overflow-hidden p-2 max-md:shrink-0 sm:p-3 md:min-h-32">
         <TableViewport label={REQUISITIONS_TEXT.issueListLabel} className="min-h-0 max-md:overflow-visible">
@@ -189,7 +198,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       <ConfirmModal
         open={confirm === "prepare"}
         title={REQUISITIONS_TEXT.prepareConfirmationTitle}
-        message={REQUISITIONS_TEXT.prepareConfirmationBody(r.number)}
+        message={r.fulfillmentMethod === "DELIVERY" ? DELIVERIES_TEXT.prepareForDeliveryBody(r.number) : REQUISITIONS_TEXT.prepareConfirmationBody(r.number)}
         confirmLabel={REQUISITIONS_TEXT.confirmPreparation}
         loading={prepare.isPending}
         onConfirm={() => prepare.mutate()}

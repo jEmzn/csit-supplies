@@ -107,6 +107,8 @@ describe('Requisitions (e2e)', () => {
         preparedBy: null,
         cancelledAt: null,
         purchaseRequestId: null,
+        fulfillmentMethod: 'PICKUP',
+        delivery: null,
         items: [
           {
             materialId: 1,
@@ -340,6 +342,8 @@ describe('Requisitions (e2e)', () => {
         requestedAt: '2026-12-02T09:15:00+07:00',
         acknowledgedAt: null,
         itemCount: 1,
+        fulfillmentMethod: 'PICKUP',
+        deliveryDate: null,
       });
     });
 

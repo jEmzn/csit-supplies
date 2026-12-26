@@ -1,5 +1,12 @@
 import { AppException } from '../common/errors/app.exception';
-import { displayLocation, resolveLocation, validateAcknowledgeItems } from './requisition.rules';
+import {
+  displayDeliveryLocation,
+  displayLocation,
+  PICKUP_DELIVERY,
+  resolveDelivery,
+  resolveLocation,
+  validateAcknowledgeItems,
+} from './requisition.rules';
 
 const fieldOf = (fn: () => unknown) => {
   try {
@@ -107,5 +114,54 @@ describe('BR-11 validateAcknowledgeItems', () => {
       { materialId: 9, issuedQty: 1 },
     ]);
     expect(errors.map((e) => e.field)).toEqual(['items[1].materialId', 'items[3].materialId']);
+  });
+});
+
+describe('resolveDelivery (UC-03 delivery extension)', () => {
+  const input = {
+    roomId: null,
+    otherLocation: 'ห้องพักอาจารย์ ชั้น 3',
+    date: '2026-12-25',
+    slot: 'MORNING' as const,
+    handoverMethod: 'DROP_OFF' as const,
+    note: 'โทรก่อนถึง',
+  };
+
+  it('PICKUP nulls every delivery column even when details are sent', () => {
+    expect(resolveDelivery('PICKUP', input)).toEqual(PICKUP_DELIVERY);
+  });
+
+  it('DELIVERY with a typed place', () => {
+    expect(resolveDelivery('DELIVERY', input)).toEqual({
+      fulfillmentMethod: 'DELIVERY',
+      deliveryRoomId: null,
+      deliveryOtherLocation: 'ห้องพักอาจารย์ ชั้น 3',
+      deliveryDate: '2026-12-25',
+      deliverySlot: 'MORNING',
+      handoverMethod: 'DROP_OFF',
+      deliveryNote: 'โทรก่อนถึง',
+    });
+  });
+
+  it('roomId wins over the typed place', () => {
+    const r = resolveDelivery('DELIVERY', { ...input, roomId: 3 });
+    expect(r).toMatchObject({ deliveryRoomId: 3, deliveryOtherLocation: null });
+  });
+
+  it('DELIVERY without a place or without details is rejected', () => {
+    expect(fieldOf(() => resolveDelivery('DELIVERY', { ...input, otherLocation: null }))).toEqual({
+      field: 'delivery.otherLocation',
+      message: 'กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง',
+    });
+    expect(fieldOf(() => resolveDelivery('DELIVERY', null))?.field).toBe('delivery');
+  });
+
+  it('displays the room name before the typed place', () => {
+    expect(
+      displayDeliveryLocation({ deliveryRoom: { name: 'SC2-201' }, deliveryOtherLocation: null }),
+    ).toBe('SC2-201');
+    expect(displayDeliveryLocation({ deliveryRoom: null, deliveryOtherLocation: 'ลาน' })).toBe(
+      'ลาน',
+    );
   });
 });

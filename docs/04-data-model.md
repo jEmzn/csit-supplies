@@ -1,6 +1,6 @@
 # 04: Data Model และ Seed Data
 
-BE เป็นเจ้าของส่วนนี้ ชื่อตาราง/field ใช้ตาม [01-domain.md](01-domain.md) ตารางด้านล่างเขียนแบบกลาง ๆ แปลงเป็น Prisma schema ได้ตรงตัว
+BE เป็นเจ้าของส่วนนี้ ชื่อตาราง/field ใช้ตาม [01-domain.md](01-domain.md) ตารางด้านล่างสรุปจาก `server/prisma/schema.prisma` ถ้าไม่ตรงกันให้ยึด schema
 
 ## 1. ER Diagram
 
@@ -10,13 +10,21 @@ erDiagram
     User ||--o{ PurchaseRequest : "แจ้ง (requester)"
     User ||--o{ StockReceipt : "บันทึก (officer)"
     User ||--o{ Notification : "ได้รับ"
-    Room ||--o{ Requisition : "ใช้ที่ (ถ้าเลือกห้อง)"
+    User ||--o{ Requisition : "จัดส่ง (courier)"
+    Room ||--o{ Requisition : "ใช้ที่ / ส่งที่ (ถ้าเลือกห้อง)"
+    Room ||--o{ PurchaseRequest : "ใช้ที่ (ถ้าเลือกห้อง)"
     Category ||--o{ Material : มี
     Material ||--o| OpeningStock : มี
+    Material ||--o| MaterialImage : "รูปที่อัปโหลด"
     Material ||--o{ StockReceipt : รับเข้า
     Material ||--o{ RequisitionItem : ถูกขอเบิก
     Material ||--o{ PurchaseRequest : "ถูกขอซื้อ (ถ้ามีในระบบ)"
+    Material ||--o{ PurchaseRequestItem : "ถูกขอซื้อ (รายการที่ 2 เป็นต้นไป)"
+    PurchaseRequest ||--o{ PurchaseRequestItem : มีรายการเพิ่ม
+    PurchaseRequest |o--o| Requisition : "สร้างใบเบิกให้"
     Requisition ||--|{ RequisitionItem : มีรายการ
+    Requisition ||--o{ DeliveryPhoto : รูปหลักฐาน
+    Requisition ||--o| RequisitionDocumentSignatures : "ลายเซ็นใน PDF"
 ```
 
 ## 2. ตาราง
@@ -28,8 +36,9 @@ erDiagram
 | name | string | ชื่อ-นามสกุล |
 | email | string unique | ใช้ login |
 | passwordHash | string | bcrypt (**ห้ามส่งออกทาง API**) |
-| role | enum `REQUESTER` \| `OFFICER` | |
+| role | enum `REQUESTER` \| `OFFICER` \| `COURIER` | 1 บัญชีมีบทบาทเดียว |
 | position | string? | ตำแหน่ง |
+| requisitionSignature | bytes? | รูปลายเซ็นของเจ้าหน้าที่ ใช้ใน PDF |
 | createdAt | datetime | |
 
 ### Category
@@ -54,6 +63,9 @@ erDiagram
 | imageUrl | string? | path เช่น `/static/materials/ST-001.jpg` ตอนส่งออก API ให้ต่อ host เป็น URL เต็ม |
 | model | string? | รุ่นหรือขนาด |
 | unit | string | หน่วยนับ |
+| archivedAt | datetime? | มีค่า = นำออกจากคลังแล้ว ประวัติเดิมยังอยู่ |
+
+รูปที่เจ้าหน้าที่อัปโหลดอยู่ในตาราง `MaterialImage (materialId PK, content bytes, updatedAt)`
 
 > ไม่มีคอลัมน์ `balance` / `available` เพราะคำนวณทุกครั้ง (ดูข้อ 3)
 
@@ -88,13 +100,30 @@ erDiagram
 | otherLocation | string? | ใช้เมื่อ `ROOM_ACTIVITY` + สถานที่อื่น |
 | officialTask | string? | ข้อมูลเดิม ระบบไม่ถามแล้ว (ค่าใหม่เป็น null) |
 | purpose | string? | |
-| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `CANCELLED` | default `PENDING` |
+| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `DELIVERED` \| `CANCELLED` | default `PENDING` |
 | requestedAt | datetime | default now |
 | acknowledgedAt | datetime? | **= วันที่จ่ายจริง** (ใช้ในรายงานรายเดือน) |
 | acknowledgedById | int? FK → User | |
 | preparedAt | datetime? | |
 | preparedById | int? FK → User | |
 | cancelledAt | datetime? | |
+| fulfillmentMethod | enum `PICKUP` \| `DELIVERY` | default `PICKUP` |
+| deliveryRoomId / deliveryOtherLocation | int? FK → Room / string? | สถานที่จัดส่ง (อย่างใดอย่างหนึ่ง) |
+| deliveryDate | string? `YYYY-MM-DD` | วันที่ต้องการรับของ |
+| deliverySlot | enum? `MORNING` \| `AFTERNOON` \| `ANY` | |
+| handoverMethod | enum? `HAND_OVER` \| `DROP_OFF` | วิธีส่งมอบที่ผู้เบิกเลือก ผู้จัดส่งต้องส่งตามนี้ (BR-D7) |
+| deliveryNote | string? | หมายเหตุถึงผู้จัดส่ง |
+| courierId | int? FK → User (COURIER) | ผู้รับงาน (ล้างเมื่อคืนงาน) |
+| assignedAt / outForDeliveryAt / deliveredAt | datetime? | |
+| deliveryResultNote | string? | หมายเหตุจากผู้จัดส่ง (ไม่บังคับ) |
+
+ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1 รูป (เฉพาะใบที่เลือก `DROP_OFF`)
+
+ลายเซ็นใน PDF ใช้อีก 2 ตาราง
+- `RequisitionApprover (id, name, signatureImage)`: ผู้อนุมัติที่ตั้งไว้ตอนนี้
+- `RequisitionDocumentSignatures (requisitionId PK, approverName, approverSignatureImage, officerName, officerSignatureImage)`: ชื่อและลายเซ็นที่ใช้กับเอกสารของใบเบิกใบนั้น
+
+รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 `location` ใน API คำนวณตอนส่งออก: `room.name` ?? `otherLocation` ?? `""` (OFFICIAL)
 
@@ -120,43 +149,49 @@ erDiagram
 | unit | string? | |
 | quantity | int (≥ 1) | |
 | reason | string | |
-| neededDate | date | |
-| status | enum `PENDING` \| `IN_PROGRESS` \| `DONE` | default `PENDING` |
+| neededDate | string `YYYY-MM-DD` | |
+| requisitionType | enum? `ROOM_ACTIVITY` \| `OFFICIAL` | ใช้สร้างใบเบิกอัตโนมัติ · null = คำขอเก่า ไม่สร้างใบเบิก |
+| roomId / otherLocation | int? FK → Room / string? | สถานที่ใช้งาน กฎเดียวกับใบเบิก (BR-3) |
+| officialTask | string? | ข้อมูลเดิม ไม่ใช้แล้ว |
+| requisitionId | int? FK unique → Requisition | ใบเบิกที่ระบบสร้างให้ |
+| status | enum `PENDING` \| `IN_PROGRESS` \| `DONE` \| `CANCELLED` | default `PENDING` |
 | createdAt | datetime | |
 | startedAt | datetime? | |
 | startedById | int? FK → User | |
 | completedAt | datetime? | |
 | completedById | int? FK → User | |
+| cancelledAt | datetime? | |
+
+วัสดุรายการแรกอยู่ในแถว `PurchaseRequest` เอง รายการที่ 2 เป็นต้นไปอยู่ในตาราง `PurchaseRequestItem (id, purchaseRequestId, materialId?, materialName, spec?, unit?, quantity)`
 
 ### Notification
 | Field | Type | หมายเหตุ |
 |---|---|---|
 | id | int PK | |
 | userId | int FK → User | ผู้รับ |
-| type | enum (6 ค่า ตาม [01](01-domain.md#notificationtype)) | |
+| type | enum (10 ค่า ตาม [01](01-domain.md#notificationtype)) | |
 | message | string | สร้างตอน insert (รูปแบบอยู่ใน [03](03-api-contract.md#get-notifications)) |
 | refType | enum `REQUISITION` \| `PURCHASE_REQUEST` | |
 | refId | int | |
 | isRead | bool | default false |
 | createdAt | datetime | |
 
-"แจ้งเจ้าหน้าที่ทุกคน" = insert 1 แถวต่อผู้ใช้ที่ role = `OFFICER` 1 คน
+"แจ้งเจ้าหน้าที่ทุกคน" = insert 1 แถวต่อผู้ใช้ที่ role = `OFFICER` 1 คน ("แจ้งผู้จัดส่งทุกคน" ทำแบบเดียวกันกับ `COURIER`)
 
 ## 3. การคำนวณ (BE)
 
 ```
 opening   = COALESCE(OpeningStock.quantity, 0)
 received  = SUM(StockReceipt.quantity)
-issued    = SUM(RequisitionItem.issuedQty)    WHERE Requisition.status IN ('ACKNOWLEDGED','PREPARED')
+issued    = SUM(RequisitionItem.issuedQty)    WHERE Requisition.status IN ('ACKNOWLEDGED','PREPARED','ASSIGNED','OUT_FOR_DELIVERY','DELIVERED')
 balance   = opening + received - issued
 
 reserved  = SUM(RequisitionItem.requestedQty) WHERE Requisition.status = 'PENDING'
 available = balance - reserved
 ```
-- ข้อมูล demo มีน้อย (~15 วัสดุ) จะ query แบบง่ายแล้วคำนวณใน JS ก็ได้ ไม่ต้องห่วง performance
-- ทำเป็นฟังก์ชันเดียว (เช่น `getStockSummary(materialIds?)`) แล้วใช้ร่วมกันทุก endpoint
-- **ตอน `POST /requisitions`** ต้องคำนวณ available และ insert อยู่ใน `prisma.$transaction` เดียวกัน (SQLite เขียนทีละ transaction จึงไม่เกิดการจองซ้อน)
-- **ตอน acknowledge / cancel / prepare** ให้ update แบบมีเงื่อนไขสถานะ (`updateMany({ where: { id, status: 'PENDING' } })` แล้วเช็คว่า count = 1) เพื่อกันกรณีสองคนกดพร้อมกัน ถ้า count = 0 ให้ตอบ 409
+- คำนวณใน JS ที่ฟังก์ชันเดียวคือ `StockService.getStockSummary(materialIds?)` แล้วใช้ร่วมกันทุก endpoint
+- **ตอน `POST /requisitions`** ต้องคำนวณ available และ insert อยู่ใน `prisma.$transaction` เดียวกัน และต่อคิวด้วย `StockService.runExclusive` เพื่อไม่ให้เกิดการจองซ้อน
+- **ตอน acknowledge / cancel / prepare และทุก action ของการจัดส่ง** ให้ update แบบมีเงื่อนไขสถานะ (`updateMany({ where: { id, status: 'PENDING' } })` แล้วเช็คว่า count = 1) เพื่อกันกรณีสองคนกดพร้อมกัน ถ้า count = 0 ให้ตอบ 409
 - **เลขที่ใบเบิก**: ภายใน transaction เดียวกัน หาเลขลำดับล่าสุดของเดือนนั้น (`number LIKE 'REQ-202612-%'`) แล้ว +1 · มี unique constraint กันซ้ำอีกชั้น
 
 ## 4. Seed Data
@@ -169,6 +204,8 @@ available = balance - reserved
 | 1 | อ.สมชาย ใจดี | requester1@demo.local | REQUESTER | อาจารย์ |
 | 2 | อ.สมหญิง รักเรียน | requester2@demo.local | REQUESTER | อาจารย์ |
 | 3 | คุณมานี มีของ | officer@demo.local | OFFICER | เจ้าหน้าที่พัสดุ |
+| 4 | คุณสมศักดิ์ ส่งไว | courier1@demo.local | COURIER | ผู้จัดส่งวัสดุ |
+| 5 | คุณวันดี ถึงที่ | courier2@demo.local | COURIER | ผู้จัดส่งวัสดุ |
 
 ### 4.2 หมวดหมู่ และห้อง
 - หมวดหมู่: 1 เครื่องเขียน · 2 กระดาษ · 3 อุปกรณ์คอมพิวเตอร์และไฟฟ้า · 4 วัสดุงานบ้านงานครัว
@@ -195,31 +232,35 @@ available = balance - reserved
 | 14 | CL-001 | กระดาษชำระม้วนใหญ่ | 4 | – | ม้วน | 30 | 0 | 5 (พ.ย.) | 25 | 0 | 25 |
 | 15 | CL-002 | น้ำยาทำความสะอาดอเนกประสงค์ | 4 | 1 ลิตร | ขวด | 6 | 0 | 0 | 6 | 0 | 6 |
 
-รูปภาพ: วางไฟล์ `{code}.jpg` ใน `backend/static/materials/` ถ้ายังไม่มีรูปให้ `imageUrl = null` (FE แสดง placeholder)
+รูปตัวอย่าง: ไฟล์ `{code}.jpg` ใน `server/static/materials/` · วัสดุที่ไม่มีรูปได้ `imageUrl = null` (FE แสดง placeholder)
 
 ### 4.4 ใบเบิก
-| id | number | ผู้เบิก | type | ห้อง / สถานที่อื่น / งานราชการ | requestedAt | status | รายการ (ขอ → จ่าย) | acknowledgedAt | preparedAt |
+| id | number | ผู้เบิก | type | ห้อง / สถานที่อื่น | requestedAt | status | รายการ (ขอ → จ่าย) | acknowledgedAt | preparedAt |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | REQ-202610-0001 | 1 | ROOM_ACTIVITY | ห้อง 1 (SC2-201) | 2026-10-05 09:00 | PREPARED | ST-001 4→4, PP-001 12→12 | 2026-10-06 10:00 | 2026-10-06 14:00 |
-| 2 | REQ-202610-0002 | 2 | OFFICIAL | งานประชุมกรรมการภาควิชา | 2026-10-20 14:00 | PREPARED | ST-004 2→2 | 2026-10-21 09:30 | 2026-10-21 11:00 |
-| 3 | REQ-202611-0001 | 1 | OFFICIAL | งานรับสมัครนิสิตใหม่ | 2026-11-03 08:45 | PREPARED | IT-003 2→2 | 2026-11-04 11:00 | 2026-11-04 15:00 |
+| 2 | REQ-202610-0002 | 2 | OFFICIAL | – | 2026-10-20 14:00 | PREPARED | ST-004 2→2 | 2026-10-21 09:30 | 2026-10-21 11:00 |
+| 3 | REQ-202611-0001 | 1 | OFFICIAL | – | 2026-11-03 08:45 | PREPARED | IT-003 2→2 | 2026-11-04 11:00 | 2026-11-04 15:00 |
 | 4 | REQ-202611-0002 | 2 | ROOM_ACTIVITY | ห้อง 3 (SC2-305) | 2026-11-13 10:00 | PREPARED | ST-001 6→6, PP-001 18→18 | 2026-11-14 13:00 | 2026-11-14 16:00 |
 | 5 | REQ-202611-0003 | 1 | ROOM_ACTIVITY | สถานที่อื่น: ลานกิจกรรมหน้าคณะวิทยาศาสตร์ (งานวันวิทยาศาสตร์) | 2026-11-20 09:00 | PREPARED | CL-001 5→5 | 2026-11-21 10:00 | 2026-11-21 13:00 |
 | 6 | REQ-202612-0001 | 2 | ROOM_ACTIVITY | ห้อง 3 (SC2-305) | 2026-12-02 09:15 | **PENDING** | ST-001 2→(null) | – | – |
+
+ทุกใบเป็นแบบมารับเอง (`PICKUP`) seed ไม่มีใบเบิกแบบให้จัดส่ง ต้องสร้างเองระหว่าง demo
 
 ผลที่ได้:
 - ใบเบิกที่ส่งระหว่าง demo จะได้เลข `REQ-202612-0002` เป็นต้นไป (id 7+)
 - ใบ id 6 ใช้ demo การรับทราบได้ทันที (หรือให้ requester2 ลองยกเลิก)
 - **รายงานรายเดือน:**
-  - ก.ย. 2026: มียอดรับเข้า (ตั้งต้น + PP-001 10) แต่ **ไม่มีรายการเบิก** → "ไม่พบรายการเบิกในเดือนที่เลือก"
+  - ก.ย. 2026: มียอดรับเข้า (ตั้งต้น + PP-001 10) แต่ **ไม่มีรายการเบิก** → "ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก"
   - ต.ค. 2026: ใบ 1, 2 · พ.ย. 2026: ใบ 3, 4, 5
-  - ธ.ค. 2026: **ก่อน demo ว่าง** ("ไม่พบรายการ") → หลังเจ้าหน้าที่กดรับทราบระหว่าง demo จะมีรายการขึ้นมา (ใช้โชว์ว่าระบบเชื่อมกัน)
+  - ธ.ค. 2026: **ก่อน demo ว่าง** (ข้อความเดียวกัน) → หลังเจ้าหน้าที่กดรับทราบระหว่าง demo จะมีรายการขึ้นมา (ใช้โชว์ว่าระบบเชื่อมกัน)
 
 ### 4.5 คำขอจัดซื้อ
 | id | ผู้แจ้ง | material | quantity | reason | neededDate | status | createdAt |
 |---|---|---|---|---|---|---|---|
 | 1 | 2 | (ไม่มีในระบบ) ปากกาไวท์บอร์ด สีดำ, unit "ด้าม" | 12 | ใช้สอนวิชาปฏิบัติการ | 2026-11-30 | DONE (completedAt 2026-11-25, by 3) | 2026-11-20 |
 | 2 | 1 | id 3 กระดาษ A4 80 แกรม | 20 | กระดาษหมด ต้องใช้พิมพ์ข้อสอบ | 2026-12-15 | PENDING | 2026-12-01 10:00 |
+
+คำขอ 2 ระบุการใช้งานเป็น `ROOM_ACTIVITY` ห้อง 1 (SC2-201) เมื่อปิดคำขอระบบจะสร้างใบเบิกให้ ส่วนคำขอ 1 ไม่มีข้อมูลนี้ จึงไม่มีใบเบิก
 
 ### 4.6 การแจ้งเตือน
 | userId | type | refType / refId | isRead |
@@ -229,6 +270,6 @@ available = balance - reserved
 | 2 | PURCHASE_REQUEST_DONE | PURCHASE_REQUEST / 1 | true |
 
 ### 4.7 รีเซ็ตข้อมูลก่อน demo
-BE ต้องมีคำสั่งเดียวที่ล้างฐานข้อมูลแล้ว seed ใหม่ เช่น `npm run db:reset` (= `prisma migrate reset --force`) ให้รันก่อน demo ทุกรอบ
+รัน `npm run db:reset` ใน `server/` ก่อน demo ทุกรอบ คำสั่งนี้ปรับโครงสร้างฐานข้อมูลให้เป็นรุ่นล่าสุดแล้ว seed ใหม่ (**ล้างข้อมูลทุกตาราง**)
 
 > **หมายเหตุ:** ID และตัวเลขในตัวอย่างของ `openapi.yaml` ใช้เพื่อประกอบคำอธิบาย อาจไม่ตรงกับ seed ทุกตัว ให้ยึดตารางในไฟล์นี้

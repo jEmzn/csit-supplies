@@ -9,7 +9,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { StockService } from '../stock/stock.service';
 import { nextRequisitionNumber, requisitionPrefix } from './requisition-number';
-import { assertTransition, REQUISITION_TRANSITIONS, RequisitionAction } from './requisition-status';
+import { assertTransition, PREPARED_OR_LATER } from './requisition-status';
+import { transitionRequisition } from './requisition-transition';
 import {
   RequisitionDto,
   requisitionInclude,
@@ -19,7 +20,11 @@ import {
   toRequisitionSummaryDto,
 } from './requisition.mapper';
 import {
+  displayDeliveryLocation,
   displayLocation,
+  PICKUP_DELIVERY,
+  resolveDelivery,
+  ResolvedDelivery,
   resolveLocation,
   ResolvedLocation,
   validateAcknowledgeItems,
@@ -70,9 +75,15 @@ export class RequisitionsService {
           const room = await tx.room.findUnique({ where: { id: input.roomId } });
           if (!room) details.push({ field: 'roomId', message: 'ไม่พบสถานที่ที่เลือก' });
         }
+        const deliveryRoomId = input.delivery?.roomId;
+        if (input.fulfillmentMethod === 'DELIVERY' && deliveryRoomId != null) {
+          const room = await tx.room.findUnique({ where: { id: deliveryRoomId } });
+          if (!room) details.push({ field: 'delivery.roomId', message: 'ไม่พบห้องที่เลือก' });
+        }
         if (details.length > 0) throw AppException.validation(details);
 
         const location = resolveLocation(input);
+        const delivery = resolveDelivery(input.fulfillmentMethod, input.delivery);
         const stock = await this.stock.getStockSummary(materialIds, tx);
         const insufficient: InsufficientItem[] = input.items
           .filter((item) => item.requestedQty > stock.get(item.materialId)!.available)
@@ -88,6 +99,7 @@ export class RequisitionsService {
           requester: user,
           type: input.type,
           location,
+          delivery,
           purpose: input.purpose,
           signatureImage,
           items: input.items.map((i) => ({
@@ -114,6 +126,8 @@ export class RequisitionsService {
       requester: { id: number; name: string };
       type: RequisitionType;
       location: ResolvedLocation;
+      /** Defaults to PICKUP (e.g. the requisition created from a purchase request). */
+      delivery?: ResolvedDelivery;
       purpose: string | null;
       signatureImage?: Uint8Array<ArrayBuffer>;
       items: { materialId: number; requestedQty: number; materialName: string; unit: string }[];
@@ -133,6 +147,7 @@ export class RequisitionsService {
         requesterId: data.requester.id,
         type: data.type,
         ...data.location,
+        ...(data.delivery ?? PICKUP_DELIVERY),
         purpose: data.purpose,
         requesterSignature: data.signatureImage
           ? { create: { image: data.signatureImage } }
@@ -188,7 +203,10 @@ export class RequisitionsService {
     return { items: rows.map(toRequisitionSummaryDto), total, page, pageSize };
   }
 
-  /** GET /requisitions (officer) — filters AND-ed; PENDING first, then requestedAt newest first. */
+  /**
+   * GET /requisitions (officer) — filters AND-ed; PENDING first, then requestedAt newest first.
+   * status=PREPARED also matches ASSIGNED / OUT_FOR_DELIVERY / DELIVERED.
+   */
   async listAll(query: ListRequisitionsQuery): Promise<Page<RequisitionSummaryDto>> {
     let requestedAt: { gte: Date; lt: Date } | undefined;
     if (query.month) {
@@ -199,7 +217,12 @@ export class RequisitionsService {
     const rows = await this.prisma.requisition.findMany({
       where: {
         ...(requestedAt ? { requestedAt } : {}),
-        ...(query.status ? { status: query.status } : {}),
+        // "จัดเตรียมเสร็จสิ้น" = the officer's part is done, so it keeps the delivery stages too
+        ...(query.status === 'PREPARED'
+          ? { status: { in: PREPARED_OR_LATER } }
+          : query.status
+            ? { status: query.status }
+            : {}),
       },
       include: requisitionSummaryInclude,
     });
@@ -271,29 +294,6 @@ export class RequisitionsService {
 
   // ---------------------------------------------------------------- status changes
 
-  /**
-   * Conditional status update (`WHERE id AND status = from`) so two simultaneous clicks
-   * cannot both succeed; the loser gets 409 based on the status that won.
-   */
-  private async transition(
-    tx: Tx,
-    id: number,
-    action: RequisitionAction,
-    data: object,
-  ): Promise<void> {
-    const { from, to } = REQUISITION_TRANSITIONS[action];
-    const res = await tx.requisition.updateMany({
-      where: { id, status: from },
-      data: { ...data, status: to },
-    });
-    if (res.count === 0) {
-      const current = await tx.requisition.findUnique({ where: { id }, select: { status: true } });
-      if (!current) throw AppException.notFound();
-      assertTransition(current.status, action);
-      throw AppException.invalidTransition('สถานะใบเบิกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลใหม่');
-    }
-  }
-
   /** POST /requisitions/{id}/cancel — owner only (others 404), PENDING only (BR-12). */
   async cancel(user: AuthUser, id: number): Promise<RequisitionDto> {
     const r = await this.prisma.requisition.findUnique({ where: { id } });
@@ -301,7 +301,7 @@ export class RequisitionsService {
     assertTransition(r.status, 'cancel');
 
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, id, 'cancel', { cancelledAt: new Date() });
+      await transitionRequisition(tx, id, 'cancel', { cancelledAt: new Date() });
       await this.notifications.notifyOfficers(tx, {
         type: 'REQUISITION_CANCELLED',
         refType: 'REQUISITION',
@@ -332,7 +332,7 @@ export class RequisitionsService {
     if (errors.length > 0) throw AppException.validation(errors);
 
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, id, 'acknowledge', {
+      await transitionRequisition(tx, id, 'acknowledge', {
         acknowledgedAt: new Date(),
         acknowledgedById: user.id,
       });
@@ -352,20 +352,44 @@ export class RequisitionsService {
     return this.getById(id);
   }
 
-  /** POST /requisitions/{id}/prepare — officer, ACKNOWLEDGED only, stock untouched (BR-13). */
+  /**
+   * POST /requisitions/{id}/prepare — officer, ACKNOWLEDGED only, stock untouched (BR-13).
+   * DELIVERY: the requisition enters the delivery queue and every courier is notified (UC-10).
+   */
   async prepare(user: AuthUser, id: number): Promise<RequisitionDto> {
-    const r = await this.prisma.requisition.findUnique({ where: { id } });
+    const r = await this.prisma.requisition.findUnique({
+      where: { id },
+      include: { deliveryRoom: { select: { name: true } } },
+    });
     if (!r) throw AppException.notFound();
     assertTransition(r.status, 'prepare');
+    const isDelivery = r.fulfillmentMethod === 'DELIVERY';
 
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, id, 'prepare', { preparedAt: new Date(), preparedById: user.id });
+      await transitionRequisition(tx, id, 'prepare', {
+        preparedAt: new Date(),
+        preparedById: user.id,
+      });
       await this.notifications.notifyUser(tx, r.requesterId, {
         type: 'REQUISITION_PREPARED',
         refType: 'REQUISITION',
         refId: id,
-        message: NotificationMessages.requisitionPrepared(r.number),
+        message: isDelivery
+          ? NotificationMessages.requisitionPreparedForDelivery(r.number)
+          : NotificationMessages.requisitionPrepared(r.number),
       });
+      if (isDelivery) {
+        await this.notifications.notifyCouriers(tx, {
+          type: 'NEW_DELIVERY_JOB',
+          refType: 'REQUISITION',
+          refId: id,
+          message: NotificationMessages.newDeliveryJob(
+            r.number,
+            displayDeliveryLocation(r),
+            r.deliveryDate!,
+          ),
+        });
+      }
     });
     return this.getById(id);
   }

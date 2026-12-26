@@ -13,21 +13,26 @@ import {
   type RequisitionDraftHeader,
   type UpdateResult,
 } from "@/lib/cart";
+import { EMPTY_FULFILLMENT, type FulfillmentDraft } from "@/lib/fulfillment";
 
 export const DRAFT_STORAGE_KEY = "csit_requisition_draft";
 
 export interface DraftState {
   header: RequisitionDraftHeader;
   lines: CartLine[];
+  /** How the materials are received (PICKUP by default). */
+  fulfillment: FulfillmentDraft;
 }
 
 export const EMPTY_DRAFT: DraftState = {
   header: { type: null, room: null, otherLocation: "" },
   lines: [],
+  fulfillment: EMPTY_FULFILLMENT,
 };
 
 interface DraftApi extends DraftState {
   setHeader: (patch: Partial<RequisitionDraftHeader>) => void;
+  setFulfillment: (next: FulfillmentDraft) => void;
   addMaterial: (material: Material, qty: number | string) => AddResult;
   setQty: (materialId: number, qty: number | string, availableOverride?: number) => UpdateResult;
   remove: (materialId: number) => void;
@@ -44,7 +49,9 @@ function load(): DraftState {
       const parsed = JSON.parse(raw) as DraftState;
       if (parsed?.header && Array.isArray(parsed.lines)) {
         const { type, room, otherLocation } = parsed.header;
-        return { header: { type, room, otherLocation }, lines: parsed.lines };
+        // drafts saved before the delivery feature have no `fulfillment`
+        const fulfillment = { ...EMPTY_FULFILLMENT, ...parsed.fulfillment };
+        return { header: { type, room, otherLocation }, lines: parsed.lines, fulfillment };
       }
     }
   } catch {
@@ -67,6 +74,11 @@ export function DraftProvider({ children }: { children: ReactNode }) {
 
   const setHeader = useCallback(
     (patch: Partial<RequisitionDraftHeader>) => setState((s) => ({ ...s, header: { ...s.header, ...patch } })),
+    [],
+  );
+
+  const setFulfillment = useCallback(
+    (fulfillment: FulfillmentDraft) => setState((s) => ({ ...s, fulfillment })),
     [],
   );
 
@@ -100,8 +112,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(() => setState(EMPTY_DRAFT), []);
 
   const value = useMemo<DraftApi>(
-    () => ({ ...state, setHeader, addMaterial, setQty, remove, refresh, clear }),
-    [state, setHeader, addMaterial, setQty, remove, refresh, clear],
+    () => ({ ...state, setHeader, setFulfillment, addMaterial, setQty, remove, refresh, clear }),
+    [state, setHeader, setFulfillment, addMaterial, setQty, remove, refresh, clear],
   );
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }

@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 import { PURCHASE_TEXT } from "@/constants/purchase";
 import type { Requisition } from "@/api/types";
 import { formatThaiDateTime } from "@/lib/date";
-import { requisitionStatusLabel, requisitionTypeLabel } from "@/lib/labels";
+import { requisitionStatusLabel, requisitionStatusText, requisitionTypeLabel } from "@/lib/labels";
+import { DELIVERIES_TEXT } from "@/constants/deliveries";
+import { FULFILLMENT_METHOD_LABEL } from "@/constants/status-labels";
 import { HorizontalStatusTimeline, type StatusTimelineStep } from "@/components/patterns/HorizontalStatusTimeline";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 
@@ -31,6 +33,11 @@ export function requisitionInfoItems(r: Requisition, { officer, locationEditor, 
     { label: COMMON_TEXT.requester, value: r.requester.name, testId: "req-requester" },
     { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at", className: location.length ? undefined : fullWidth },
     ...(compact ? [...location, type] : [type, ...location]),
+    {
+      label: DELIVERIES_TEXT.fulfillmentMethod,
+      value: FULFILLMENT_METHOD_LABEL[r.fulfillmentMethod ?? "PICKUP"],
+      testId: "req-fulfillment",
+    },
     ...(r.purchaseRequestId ? [{
       label: REQUISITIONS_TEXT.fromPurchaseRequest,
       className: fullWidth,
@@ -70,7 +77,20 @@ interface Step extends Omit<StatusTimelineStep, "detail"> {
   by?: string | null;
 }
 
+/** Progress order of the statuses (CANCELLED handled separately). */
+const STATUS_RANK: Record<Requisition["status"], number> = {
+  PENDING: 0,
+  ACKNOWLEDGED: 1,
+  PREPARED: 2,
+  ASSIGNED: 3,
+  OUT_FOR_DELIVERY: 4,
+  DELIVERED: 5,
+  CANCELLED: -1,
+};
+
 export function RequisitionTimeline({ requisition: r, officerActions }: Pick<StatusCardProps, "requisition" | "officerActions">) {
+  const rank = STATUS_RANK[r.status];
+  const reached = (status: Requisition["status"]) => rank >= STATUS_RANK[status];
   const steps: Step[] = [
     {
       key: "submitted",
@@ -90,20 +110,29 @@ export function RequisitionTimeline({ requisition: r, officerActions }: Pick<Sta
         title: officerActions ? requisitionStatusLabel("ACKNOWLEDGED") : REQUISITIONS_TEXT.acknowledgmentEvent,
         at: r.acknowledgedAt,
         by: r.acknowledgedBy?.name,
-        tone: r.status === "PENDING" ? "todo" : "done",
+        tone: reached("ACKNOWLEDGED") ? "done" : "todo",
         current: r.status === "ACKNOWLEDGED",
         action: officerActions?.acknowledge,
       },
       {
         key: "prepared",
-        title: requisitionStatusLabel("PREPARED"),
+        title: requisitionStatusText("PREPARED", r.fulfillmentMethod),
         at: r.preparedAt,
         by: r.preparedBy?.name,
-        tone: r.status === "PREPARED" ? "done" : "todo",
+        tone: reached("PREPARED") ? "done" : "todo",
         current: r.status === "PREPARED",
         action: officerActions?.prepare,
       },
     );
+    const d = r.delivery;
+    if (d) {
+      const courier = d.courier?.name;
+      steps.push(
+        { key: "assigned", title: requisitionStatusLabel("ASSIGNED"), at: d.assignedAt, by: courier, tone: reached("ASSIGNED") ? "done" : "todo", current: r.status === "ASSIGNED" },
+        { key: "out", title: requisitionStatusLabel("OUT_FOR_DELIVERY"), at: d.outForDeliveryAt, by: courier, tone: reached("OUT_FOR_DELIVERY") ? "done" : "todo", current: r.status === "OUT_FOR_DELIVERY" },
+        { key: "delivered", title: requisitionStatusLabel("DELIVERED"), at: d.deliveredAt, by: courier, tone: reached("DELIVERED") ? "done" : "todo", current: r.status === "DELIVERED" },
+      );
+    }
   }
   const timelineSteps = steps.map(({ at, by, ...step }) => ({
     ...step,

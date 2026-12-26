@@ -87,6 +87,19 @@ describe('computeStockFigures (01-domain §3.1)', () => {
     });
   });
 
+  it.each(['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const)(
+    'delivery stage %s keeps the issued quantity out of the store',
+    (status) => {
+      const f = computeStockFigures(
+        [1],
+        [{ materialId: 1, quantity: 20 }],
+        [],
+        [{ materialId: 1, requestedQty: 5, issuedQty: 4, status }],
+      ).get(1)!;
+      expect(f).toMatchObject({ issued: 4, reserved: 0, balance: 16, available: 16 });
+    },
+  );
+
   it('materials without opening stock default to 0 and rows of other materials are ignored', () => {
     const map = computeStockFigures(
       [7],

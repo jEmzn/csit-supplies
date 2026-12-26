@@ -2,6 +2,7 @@ import type { Material, Notification, PurchaseRequest, Requisition, User } from 
 
 export const requester: User = { id: 1, name: "อ.สมชาย ใจดี", email: "requester1@demo.local", role: "REQUESTER", position: "อาจารย์" };
 export const officer: User = { id: 3, name: "คุณมานี มีของ", email: "officer@demo.local", role: "OFFICER", position: "เจ้าหน้าที่พัสดุ" };
+export const courier: User = { id: 4, name: "คุณสมศักดิ์ ส่งไว", email: "courier1@demo.local", role: "COURIER", position: "ผู้จัดส่งวัสดุ" };
 
 export function material(over: Partial<Material> = {}): Material {
   return {
@@ -37,10 +38,45 @@ export function requisition(over: Partial<Requisition> = {}): Requisition {
     preparedAt: null,
     preparedBy: null,
     cancelledAt: null,
+    fulfillmentMethod: "PICKUP",
+    delivery: null,
     items: [
       { materialId: 1, materialCode: "ST-001", materialName: "ปากกาไวท์บอร์ด สีน้ำเงิน", model: "Pilot WBMK-M", unit: "ด้าม", requestedQty: 2, issuedQty: null },
       { materialId: 4, materialCode: "ST-004", materialName: "แปรงลบกระดานไวท์บอร์ด", model: null, unit: "อัน", requestedQty: 1, issuedQty: null },
     ],
+    ...over,
+  };
+}
+
+/** A DELIVERY requisition prepared by the officer (waiting in the delivery queue). */
+export function deliveryRequisition(over: Partial<Requisition> = {}, delivery: Partial<NonNullable<Requisition["delivery"]>> = {}): Requisition {
+  const base = requisition({
+    status: "PREPARED",
+    acknowledgedAt: "2026-12-06T09:45:00+07:00",
+    acknowledgedBy: { id: 3, name: "คุณมานี มีของ" },
+    preparedAt: "2026-12-06T14:00:00+07:00",
+    preparedBy: { id: 3, name: "คุณมานี มีของ" },
+    items: requisition().items.map((i) => ({ ...i, issuedQty: i.requestedQty })),
+  });
+  return {
+    ...base,
+    fulfillmentMethod: "DELIVERY",
+    delivery: {
+      room: null,
+      otherLocation: "ห้องพักอาจารย์ SC2-310",
+      location: "ห้องพักอาจารย์ SC2-310",
+      date: "2026-12-08",
+      slot: "MORNING",
+      handoverMethod: "DROP_OFF",
+      note: "วางที่โต๊ะหน้าห้องได้",
+      courier: null,
+      assignedAt: null,
+      outForDeliveryAt: null,
+      deliveredAt: null,
+      resultNote: null,
+      photos: [],
+      ...delivery,
+    },
     ...over,
   };
 }

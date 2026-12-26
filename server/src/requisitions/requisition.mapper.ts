@@ -1,12 +1,15 @@
 import type { Prisma } from '@prisma/client';
 import { toBangkokIso, toBangkokIsoOrNull } from '../common/time/bangkok';
-import { displayLocation } from './requisition.rules';
+import { displayDeliveryLocation, displayLocation } from './requisition.rules';
 
 const userRef = { select: { id: true, name: true } } as const;
 
 export const requisitionInclude = {
   requester: userRef,
   room: { select: { id: true, name: true } },
+  deliveryRoom: { select: { id: true, name: true } },
+  courier: userRef,
+  deliveryPhotos: { select: { id: true }, orderBy: { id: 'asc' } },
   acknowledgedBy: userRef,
   preparedBy: userRef,
   purchaseRequest: { select: { id: true } },
@@ -25,6 +28,30 @@ export type RequisitionWithRelations = Prisma.RequisitionGetPayload<{
 export type RequisitionWithSummary = Prisma.RequisitionGetPayload<{
   include: typeof requisitionSummaryInclude;
 }>;
+
+/** API path of a delivery evidence photo (served with auth; FE loads it as a blob). */
+export const deliveryPhotoPath = (requisitionId: number, photoId: number) =>
+  `/requisitions/${requisitionId}/delivery-photos/${photoId}`;
+
+/** `DeliveryInfo` schema of openapi.yaml; null for PICKUP. */
+export function toDeliveryInfo(r: RequisitionWithRelations) {
+  if (r.fulfillmentMethod !== 'DELIVERY') return null;
+  return {
+    room: r.deliveryRoom,
+    otherLocation: r.deliveryOtherLocation,
+    location: displayDeliveryLocation(r),
+    date: r.deliveryDate!,
+    slot: r.deliverySlot!,
+    handoverMethod: r.handoverMethod!,
+    note: r.deliveryNote,
+    courier: r.courier,
+    assignedAt: toBangkokIsoOrNull(r.assignedAt),
+    outForDeliveryAt: toBangkokIsoOrNull(r.outForDeliveryAt),
+    deliveredAt: toBangkokIsoOrNull(r.deliveredAt),
+    resultNote: r.deliveryResultNote,
+    photos: r.deliveryPhotos.map((p) => ({ id: p.id, url: deliveryPhotoPath(r.id, p.id) })),
+  };
+}
 
 /** `Requisition` schema of openapi.yaml. */
 export function toRequisitionDto(r: RequisitionWithRelations) {
@@ -47,6 +74,8 @@ export function toRequisitionDto(r: RequisitionWithRelations) {
     cancelledAt: toBangkokIsoOrNull(r.cancelledAt),
     /** id of the purchase request whose DONE created this requisition, or null. */
     purchaseRequestId: r.purchaseRequest?.id ?? null,
+    fulfillmentMethod: r.fulfillmentMethod,
+    delivery: toDeliveryInfo(r),
     items: r.items.map((i) => ({
       materialId: i.materialId,
       materialCode: i.material.code,
@@ -72,6 +101,8 @@ export function toRequisitionSummaryDto(r: RequisitionWithSummary) {
     requestedAt: toBangkokIso(r.requestedAt),
     acknowledgedAt: toBangkokIsoOrNull(r.acknowledgedAt),
     itemCount: r._count.items,
+    fulfillmentMethod: r.fulfillmentMethod,
+    deliveryDate: r.deliveryDate,
   };
 }
 export type RequisitionSummaryDto = ReturnType<typeof toRequisitionSummaryDto>;

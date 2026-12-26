@@ -1,0 +1,403 @@
+<mxfile host="app.diagrams.net" agent="claude-code">
+  <diagram id="uc03-swimlane" name="UC-03 จัดการใบเบิกวัสดุของตนเอง (เพิ่มการจัดส่ง)">
+    <mxGraphModel grid="0" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1650" pageHeight="4020" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;fontSize=18;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="UC-03 จัดการใบเบิกวัสดุของผู้เบิก" vertex="1">
+          <mxGeometry height="50" width="1170" as="geometry" />
+        </mxCell>
+        <mxCell id="h_phase" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;fontSize=15;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="44" width="70" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="h_lane0" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;fontSize=15;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ผู้เบิก" vertex="1">
+          <mxGeometry height="44" width="500" x="70" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="lane0" parent="1" style="rounded=0;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="3866.0" width="500" x="70" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="h_lane1" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;fontSize=15;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ระบบ" vertex="1">
+          <mxGeometry height="44" width="600" x="570" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="lane1" parent="1" style="rounded=0;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="3866.0" width="600" x="570" y="103" as="geometry" />
+        </mxCell>
+        <mxCell id="ph0" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;horizontal=0;fontSize=14;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ขั้นเข้าสู่หน้าเบิกวัสดุ" vertex="1">
+          <mxGeometry height="236" width="70" y="94.0" as="geometry" />
+        </mxCell>
+        <mxCell id="ph1" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;horizontal=0;fontSize=14;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ขั้นเลือกวัสดุ" vertex="1">
+          <mxGeometry height="670" width="70" y="330.0" as="geometry" />
+        </mxCell>
+        <mxCell id="sep1" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#000000;dashed=1;dashPattern=6 4;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="330.0" as="sourcePoint" />
+            <mxPoint x="1170" y="330.0" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ph2" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;horizontal=0;fontSize=14;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ขั้นตรวจทาน ระบุประเภทการเบิก &lt;font color=&quot;#B8860B&quot;&gt;และ&lt;/font&gt;&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีรับวัสดุ&lt;/font&gt;&lt;/b&gt;" vertex="1">
+          <mxGeometry height="1500.0" width="70" y="1000" as="geometry" />
+        </mxCell>
+        <mxCell id="sep2" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#000000;dashed=1;dashPattern=6 4;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="1000.0" as="sourcePoint" />
+            <mxPoint x="1170" y="1000.0" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ph3" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;horizontal=0;fontSize=14;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ขั้นส่งใบเบิกวัสดุุ" vertex="1">
+          <mxGeometry height="720.0" width="70" y="2500.0" as="geometry" />
+        </mxCell>
+        <mxCell id="sep3" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#000000;dashed=1;dashPattern=6 4;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="2500.0" as="sourcePoint" />
+            <mxPoint x="1170" y="2500.0" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ph4" parent="1" style="rounded=0;fillColor=#FFFFFF;fontStyle=1;horizontal=0;fontSize=14;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="&lt;strong&gt;ขั้นติดตามสถานะและยกเลิกใบเบิกวัสดุ&lt;/strong&gt;" vertex="1">
+          <mxGeometry height="740" width="70" y="3220.0" as="geometry" />
+        </mxCell>
+        <mxCell id="sep4" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#000000;dashed=1;dashPattern=6 4;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" y="3220.0" as="sourcePoint" />
+            <mxPoint x="1170" y="3220.0" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="start" parent="1" style="rounded=1;arcSize=50;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เริ่มต้น" vertex="1">
+          <mxGeometry height="44" width="120" x="250" y="103.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_open" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เปิดหน้าเบิกวัสดุ" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="177.0" as="geometry" />
+        </mxCell>
+        <mxCell id="io_page" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;size=0.12;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="แสดงหน้าเบิกวัสดุ&lt;br&gt;(รายการวัสดุ&lt;br&gt;และตะกร้าใบเบิกวัสดุ)" vertex="1">
+          <mxGeometry height="60" width="280" x="685" y="255.0" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="p_open" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="p_open" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="io_page" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA_in" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="1" vertex="1">
+          <mxGeometry height="34" width="34" x="123" y="383.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_search" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ค้นหาและกรองวัสดุ" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="372.0" as="geometry" />
+        </mxCell>
+        <mxCell id="io_show" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;size=0.12;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="แสดงวัสดุพร้อมยอดคงเหลือ&lt;br&gt;และยอดที่เบิกได้" vertex="1">
+          <mxGeometry height="60" width="240" x="705" y="440.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_avail" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ยอดที่เบิกได้&lt;br&gt;มากกว่า 0 หรือไม่" vertex="1">
+          <mxGeometry height="96" width="200" x="725" y="572.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_out" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;fontSize=13;fontFamily=Noto Sans, Noto Sans Thai;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;rounded=0;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&amp;nbsp; &amp;nbsp; &amp;nbsp; แสดงรายการวัสดุ&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="60" width="140" x="985" y="590.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cA_1" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="1" vertex="1">
+          <mxGeometry height="34" width="34" x="1038" y="678.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_qty" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เลือกวัสดุและระบุจำนวนที่ขอเบิก" vertex="1">
+          <mxGeometry height="60" width="210" x="205" y="590.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_over" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;จำนวนที่ขอเบิกเกิน&lt;br&gt;ยอดที่เบิกได้หรือไม่&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="104" width="210" x="720" y="703.0" as="geometry" />
+        </mxCell>
+        <mxCell id="J1PxMXdlRRp1xDWTv7a_-6" edge="1" parent="1" style="edgeStyle=none;curved=0;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;fontSize=12;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endSize=8;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="2TqRS1B8-n5WYi0W-XP0-1">
+          <mxGeometry relative="1" x="-0.8802" as="geometry">
+            <Array as="points">
+              <mxPoint x="1110" y="750.0" />
+              <mxPoint x="1150" y="750.0" />
+              <mxPoint x="1150.2" y="605.42" />
+              <mxPoint x="1150" y="537.0" />
+            </Array>
+            <mxPoint x="1085.2" y="740.42" as="sourcePoint" />
+            <mxPoint x="533.9999999999999" y="539.9999999999999" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p_overmsg" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;fontSize=13;fontFamily=Noto Sans, Noto Sans Thai;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;rounded=0;" value="แสดงข้อความแจ้งเตือนให้ปรับจำนวนที่ขอเบิก" vertex="1">
+          <mxGeometry height="60" width="140" x="985" y="725.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_add" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เพิ่มรายการวัสดุ&lt;br&gt;ลงตระกร้าใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="60" width="210" x="720" y="845.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_more" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ต้องการเพิ่มรายการวัสดุหรือไม่" vertex="1">
+          <mxGeometry height="96" width="200" x="210" y="827.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cA_2" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="1" vertex="1">
+          <mxGeometry height="34" width="34" x="98" y="858.0" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="io_page" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_search" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="310" y="285.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="cA_in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="p_search" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="p_search" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="io_show" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="io_show" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="d_avail" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="d_avail" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="p_out" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="p_out" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="cA_1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="d_avail" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="2TqRS1B8-n5WYi0W-XP0-1" value="ใช่">
+          <mxGeometry relative="1" x="0.1742" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="p_qty" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="d_over" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="d_over" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="p_overmsg" value="ใช่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="d_over" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_add" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="p_add" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="d_more" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="d_more" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="cA_2" value="ใช่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p_review" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เลือกตรวจทานใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="1032.0" as="geometry" />
+        </mxCell>
+        <mxCell id="io_review" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;size=0.12;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="แสดงหน้าตรวจทานใบเบิกวัสดุ&lt;br&gt;(รายการวัสดุที่ขอเบิก&lt;br&gt;และส่วนเลือกประเภทการเบิก)" vertex="1">
+          <mxGeometry height="72" width="300" x="675" y="1024.0" as="geometry" />
+        </mxCell>
+        <mxCell id="m_c" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="298" y="1138.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cC_in" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="3" vertex="1">
+          <mxGeometry height="34" width="34" x="123" y="1133.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_check" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;ตรวจทานรายการวัสดุในใบเบิกวัสดุ&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="1197.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_edit" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ต้องการแก้ไข&lt;br&gt;รายการหรือไม่" vertex="1">
+          <mxGeometry height="96" width="200" x="210" y="1282.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cA_3" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="1" vertex="1">
+          <mxGeometry height="34" width="34" x="98" y="1313.0" as="geometry" />
+        </mxCell>
+        <mxCell id="m_b" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="298" y="1428.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cB_in" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="2" vertex="1">
+          <mxGeometry height="34" width="34" x="123" y="1423.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_type" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="เลือก&lt;br&gt;ประเภทการเบิก" vertex="1">
+          <mxGeometry height="96" width="200" x="210" y="1477.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_room" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เลือกห้องจากรายการ หรือ&lt;br&gt;สถานที่อื่นแล้วระบุสถานที่" vertex="1">
+          <mxGeometry height="64" width="200" x="100" y="1603.0" as="geometry" />
+        </mxCell>
+        <mxCell id="m_t" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="298" y="1708.0" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="1" source="d_more" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_review" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16b" edge="1" parent="1" source="p_review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="io_review" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16c" edge="1" parent="1" source="io_review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="m_c" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="825" y="1150.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e17" edge="1" parent="1" source="cC_in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="m_c" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17b" edge="1" parent="1" source="m_c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="p_check" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17c" edge="1" parent="1" source="p_check" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="d_edit" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17d" edge="1" parent="1" source="d_edit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="cA_3" value="ใช่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17e" edge="1" parent="1" source="d_edit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="m_b" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17f" edge="1" parent="1" source="cB_in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="m_b" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" edge="1" parent="1" source="m_b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="d_type" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19" edge="1" parent="1" source="d_type" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_room" value="เพื่อใช้ในห้องต่าง ๆ&lt;br&gt;และการจัดกิจกรรม">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20" edge="1" parent="1" source="d_type" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="m_t" value="เพื่อใช้ในงานราชการ&lt;br&gt;(ไม่ต้องระบุเพิ่ม)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="470" y="1525.0" />
+              <mxPoint x="470" y="1720.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e21" edge="1" parent="1" source="p_room" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="m_t" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p_confirm" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ยืนยันการส่งใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="2542.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_hdr" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ข้อมูลประเภทการเบิก&lt;br&gt;ครบถ้วนหรือไม่" vertex="1">
+          <mxGeometry height="96" width="210" x="720" y="2522.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_hdrmsg" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;fontSize=13;fontFamily=Noto Sans, Noto Sans Thai;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;rounded=0;" value="แสดงข้อความแจ้งเตือนให้ระบุข้อมูลประเภทการเบิกให้ครบถ้วน" vertex="1">
+          <mxGeometry height="70" width="150" x="985" y="2530.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cB_1" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="2" vertex="1">
+          <mxGeometry height="34" width="34" x="1043" y="2628.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_stock" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;ยอดที่เบิกได้เพียงพอ&lt;br&gt;ต่อจำนวนที่ขอเบิกหรือไม่&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="104" width="210" x="720" y="2793.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_short" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;fontSize=13;fontFamily=Noto Sans, Noto Sans Thai;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;rounded=0;" value="แสดงรายการวัสดุที่ต้องปรับจำนวนหรือลบออก" vertex="1">
+          <mxGeometry height="64" width="150" x="980" y="2813.0" as="geometry" />
+        </mxCell>
+        <mxCell id="cC_1" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="3" vertex="1">
+          <mxGeometry height="34" width="34" x="1038" y="2908.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_save" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="บันทึกใบเบิกวัสดุ&lt;br&gt;สถานะ &quot;ยังไม่ได้จัดเตรียม&quot;&lt;br&gt;และจองยอดที่เบิกได้&lt;br&gt;&lt;font color=&quot;#B8860B&quot;&gt;พร้อม&lt;/font&gt;&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีรับวัสดุ&lt;/font&gt;&lt;/b&gt;&lt;font color=&quot;#B8860B&quot;&gt;และ&lt;/font&gt;&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ข้อมูลการจัดส่ง&lt;/font&gt;&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="240" x="705" y="2935.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_notify" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="แจ้งเตือนใบเบิกวัสดุใหม่&lt;br&gt;ถึงเจ้าหน้าที่พัสดุ" vertex="1">
+          <mxGeometry height="56" width="240" x="705" y="3057.0" as="geometry" />
+        </mxCell>
+        <mxCell id="io_detail" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;size=0.12;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="แสดงรายละเอียดและ&lt;br&gt;สถานะใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="60" width="240" x="705" y="3135.0" as="geometry" />
+        </mxCell>
+        <mxCell id="e29" edge="1" parent="1" source="m_t" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="m_f" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34" edge="1" parent="1" source="p_confirm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="d_hdr" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34b" edge="1" parent="1" source="d_hdr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="p_hdrmsg" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34c" edge="1" parent="1" source="p_hdrmsg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="cB_1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34d" edge="1" parent="1" source="d_hdr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="d_ful" value="ใช่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e35" edge="1" parent="1" source="d_stock" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="p_short" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e36" edge="1" parent="1" source="p_short" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="cC_1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e37" edge="1" parent="1" source="d_stock" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_save" value="ใช่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e38" edge="1" parent="1" source="p_save" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="p_notify" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e39" edge="1" parent="1" source="p_notify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="io_detail" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p_track" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ติดตามสถานะใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="3247.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_pending" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="สถานะใบเบิกวัสดุเป็น&lt;br&gt;&quot;ยังไม่ได้จัดเตรียม&quot;&lt;br&gt;หรือไม่" vertex="1">
+          <mxGeometry height="104" width="220" x="715" y="3328.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_nocancel" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;fontSize=13;fontFamily=Noto Sans, Noto Sans Thai;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;rounded=0;" value="ไม่แสดงตัวเลือกยกเลิกใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="60" width="140" x="985" y="3350.0" as="geometry" />
+        </mxCell>
+        <mxCell id="io_btn" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;size=0.12;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;แสดงตัวเลือกยกเลิกใบเบิกวัสดุ&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="50" width="220" x="715" y="3475.0" as="geometry" />
+        </mxCell>
+        <mxCell id="d_cancel" parent="1" style="rhombus;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ต้องการยกเลิก&lt;br&gt;ใบเบิกวัสดุหรือไม่" vertex="1">
+          <mxGeometry height="96" width="200" x="210" y="3452.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_confirmcancel" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="ยืนยันการยกเลิกใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="56" width="200" x="210" y="3587.0" as="geometry" />
+        </mxCell>
+        <mxCell id="p_cancel" parent="1" style="rounded=0;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="เปลี่ยนสถานะเป็น &quot;ยกเลิก&quot;&lt;br&gt;คืนยอดที่จองไว้&lt;br&gt;และแจ้งเตือนเจ้าหน้าที่พัสดุ" vertex="1">
+          <mxGeometry height="76" width="250" x="700" y="3577.0" as="geometry" />
+        </mxCell>
+        <mxCell id="io_cancelled" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;size=0.12;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="แสดงผลการยกเลิกใบเบิกวัสดุ" vertex="1">
+          <mxGeometry height="50" width="230" x="710" y="3715.0" as="geometry" />
+        </mxCell>
+        <mxCell id="m_end" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="298" y="3818.0" as="geometry" />
+        </mxCell>
+        <mxCell id="end" parent="1" style="rounded=1;arcSize=50;fillColor=#FFFFFF;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="สิ้นสุด" vertex="1">
+          <mxGeometry height="44" width="120" x="250" y="3883.0" as="geometry" />
+        </mxCell>
+        <mxCell id="e40" edge="1" parent="1" source="io_detail" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_track" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="310" y="3165.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e41" edge="1" parent="1" source="p_track" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="d_pending" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e42" edge="1" parent="1" source="d_pending" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="p_nocancel" value="ไม่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e43" edge="1" parent="1" source="d_pending" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="io_btn" value="ใช่">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e44" edge="1" parent="1" source="io_btn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="d_cancel" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e45" edge="1" parent="1" source="d_cancel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p_confirmcancel" value="ต้องการ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e46" edge="1" parent="1" source="p_confirmcancel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="p_cancel" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e47" edge="1" parent="1" source="p_cancel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="io_cancelled" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e48" edge="1" parent="1" source="io_cancelled" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="m_end" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="310" y="3740.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e49" edge="1" parent="1" source="d_cancel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="m_end" value="ไม่ต้องการ">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="130" y="3500.0" />
+              <mxPoint x="130" y="3830.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e50" edge="1" parent="1" source="p_nocancel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="m_end" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1055" y="3830.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e51" edge="1" parent="1" source="m_end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" target="end" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="2TqRS1B8-n5WYi0W-XP0-3" edge="1" parent="1" source="2TqRS1B8-n5WYi0W-XP0-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="p_qty">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="2TqRS1B8-n5WYi0W-XP0-1" parent="1" style="ellipse;aspect=fixed;fillColor=#FFFFFF;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#000000;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="34" width="34" x="500" y="520.0" as="geometry" />
+        </mxCell>
+      <mxCell id="m_f" parent="1" style="ellipse;aspect=fixed;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1"><mxGeometry x="298" y="1763" width="24" height="24" as="geometry" /></mxCell><mxCell id="cD_in" parent="1" style="ellipse;aspect=fixed;fillColor=#FFF2CC;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="4" vertex="1"><mxGeometry x="123" y="1758" width="34" height="34" as="geometry" /></mxCell><mxCell id="d_method" parent="1" style="rhombus;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="เลือก&lt;br&gt;&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีรับวัสดุ&lt;/font&gt;&lt;/b&gt;" vertex="1"><mxGeometry x="210" y="1807" width="200" height="96" as="geometry" /></mxCell><mxCell id="p_loc" parent="1" style="rounded=0;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="ระบุ&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;สถานที่จัดส่ง&lt;/font&gt;&lt;/b&gt;&lt;br&gt;(ค่าเริ่มต้นจากห้องที่เลือก&lt;br&gt;แก้ไขได้)" vertex="1"><mxGeometry x="200" y="1935" width="220" height="70" as="geometry" /></mxCell><mxCell id="p_date" parent="1" style="rounded=0;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="ระบุ&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วันที่ต้องการรับของ&lt;/font&gt;&lt;/b&gt;&lt;br&gt;และ&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ช่วงเวลา&lt;/font&gt;&lt;/b&gt; (เช้า / บ่าย / ไม่ระบุ)" vertex="1"><mxGeometry x="200" y="2035" width="220" height="64" as="geometry" /></mxCell><mxCell id="p_hand" parent="1" style="rounded=0;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="เลือก&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีส่งมอบ&lt;/font&gt;&lt;/b&gt;&lt;br&gt;(&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ส่งถึงมือ&lt;/font&gt;&lt;/b&gt; / &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วางไว้ ณ จุดที่ระบุ&lt;/font&gt;&lt;/b&gt;)" vertex="1"><mxGeometry x="200" y="2129" width="220" height="64" as="geometry" /></mxCell><mxCell id="dd_note" parent="1" style="rhombus;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ต้องการระบุ&lt;br&gt;&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;หมายเหตุถึงผู้จัดส่ง&lt;/font&gt;&lt;/b&gt;&lt;br&gt;หรือไม่" vertex="1"><mxGeometry x="210" y="2223" width="200" height="96" as="geometry" /></mxCell><mxCell id="p_note" parent="1" style="rounded=0;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="ระบุ&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;หมายเหตุถึงผู้จัดส่ง&lt;/font&gt;&lt;/b&gt;" vertex="1"><mxGeometry x="200" y="2350" width="220" height="50" as="geometry" /></mxCell><mxCell id="m_f2" parent="1" style="ellipse;aspect=fixed;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="" vertex="1"><mxGeometry x="298" y="2428" width="24" height="24" as="geometry" /></mxCell><mxCell id="n1" edge="1" parent="1" source="cD_in" target="m_f" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n2" edge="1" parent="1" source="m_f" target="d_method" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n3" edge="1" parent="1" source="d_method" target="p_loc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ให้จัดส่ง&lt;/font&gt;&lt;/b&gt;"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n4" edge="1" parent="1" source="d_method" target="m_f2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;มารับเอง&lt;/font&gt;&lt;/b&gt;&lt;br&gt;(ค่าเริ่มต้น)"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="480" y="1855" /><mxPoint x="480" y="2440" /></Array></mxGeometry></mxCell><mxCell id="n5" edge="1" parent="1" source="p_loc" target="p_date" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n6" edge="1" parent="1" source="p_date" target="p_hand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n7" edge="1" parent="1" source="p_hand" target="dd_note" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n7b" edge="1" parent="1" source="dd_note" target="p_note" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="ต้องการ"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n7c" edge="1" parent="1" source="dd_note" target="m_f2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="ไม่ต้องการ"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="150" y="2271" /><mxPoint x="150" y="2440" /></Array></mxGeometry></mxCell><mxCell id="n8" edge="1" parent="1" source="p_note" target="m_f2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n9" edge="1" parent="1" source="m_f2" target="p_confirm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="d_ful" parent="1" style="rhombus;fillColor=#FFF2CC;fontFamily=Noto Sans, Noto Sans Thai;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;fontSize=12;" value="ข้อมูล&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีรับวัสดุ&lt;/font&gt;&lt;/b&gt;&lt;br&gt;ครบถ้วนหรือไม่" vertex="1"><mxGeometry x="720" y="2653" width="210" height="104" as="geometry" /></mxCell><mxCell id="p_fulmsg" parent="1" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;fontSize=13;fontFamily=Noto Sans, Noto Sans Thai;fillColor=#FFF2CC;strokeColor=#B8860B;fontColor=#000000;rounded=0;" value="แสดงข้อความแจ้งเตือนให้ระบุข้อมูล&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีรับวัสดุ&lt;/font&gt;&lt;/b&gt;ให้ครบถ้วน" vertex="1"><mxGeometry x="985" y="2665" width="150" height="76" as="geometry" /></mxCell><mxCell id="cD_1" parent="1" style="ellipse;aspect=fixed;fillColor=#FFF2CC;fontStyle=1;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;strokeColor=#B8860B;fontColor=#000000;whiteSpace=wrap;html=1;" value="4" vertex="1"><mxGeometry x="1043" y="2760" width="34" height="34" as="geometry" /></mxCell><mxCell id="n10" edge="1" parent="1" source="d_ful" target="p_fulmsg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="ไม่"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n11" edge="1" parent="1" source="p_fulmsg" target="cD_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;" value=""><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="n12" edge="1" parent="1" source="d_ful" target="d_stock" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B8860B;strokeWidth=1.5;fontFamily=Noto Sans, Noto Sans Thai;fontSize=12;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="ใช่"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="legend" parent="1" vertex="1" value="&lt;div style=&quot;text-align:left&quot;&gt;&lt;b&gt;ความหมายของสี&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;background-color:#FFF2CC;border:1px solid #B8860B&quot;&gt;&amp;nbsp;กล่องพื้นเหลือง ขอบทอง&amp;nbsp;&lt;/span&gt; และเส้นสีทอง = ขั้นตอนที่เพิ่มเข้ามาสำหรับการจัดส่ง&lt;br&gt;&lt;font color=&quot;#B8860B&quot;&gt;ข้อความสีทองในกล่องเดิม&lt;/font&gt; = ข้อความที่ต่อท้ายของเดิม (คำเดิมไม่แก้)&lt;br&gt;&lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ตัวหนาสีแดง&lt;/font&gt;&lt;/b&gt; = คำใหม่ที่ทีมยังไม่เคยใช้&lt;br&gt;&lt;br&gt;&lt;b&gt;คำใหม่&lt;/b&gt;&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีรับวัสดุ&lt;/font&gt;&lt;/b&gt;: วิธีที่ผู้เบิกจะได้รับวัสดุ เลือกตอนตรวจทาน แก้ไม่ได้หลังส่งใบเบิกวัสดุ&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;มารับเอง&lt;/font&gt;&lt;/b&gt;: ผู้เบิกมารับวัสดุเอง (ค่าเริ่มต้น ขั้นตอนเหมือนเดิมทุกอย่าง)&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ให้จัดส่ง&lt;/font&gt;&lt;/b&gt;: ให้ผู้จัดส่งวัสดุนำวัสดุไปส่ง ณ สถานที่จัดส่ง&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;สถานที่จัดส่ง&lt;/font&gt;&lt;/b&gt;: ที่ที่นำวัสดุไปส่ง ค่าเริ่มต้นจากห้องที่เลือกในประเภทการเบิก แก้ไขได้&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วันที่ต้องการรับของ&lt;/font&gt;&lt;/b&gt;: วันที่ผู้เบิกต้องการให้ส่ง (ต้องไม่เป็นวันในอดีต)&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ช่วงเวลา&lt;/font&gt;&lt;/b&gt;: เช้า / บ่าย / ไม่ระบุ (ค่าเริ่มต้น ไม่ระบุ)&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วิธีส่งมอบ&lt;/font&gt;&lt;/b&gt;: ผู้จัดส่งต้องส่งตามแบบที่ผู้เบิกเลือก&lt;br&gt;&amp;nbsp;&amp;nbsp;– &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ส่งถึงมือ&lt;/font&gt;&lt;/b&gt;: ส่งให้ผู้เบิกหรือคนที่ระบุในหมายเหตุ ไม่ต้องถ่ายรูป&lt;br&gt;&amp;nbsp;&amp;nbsp;– &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;วางไว้ ณ จุดที่ระบุ&lt;/font&gt;&lt;/b&gt;: วางไว้ ณ สถานที่จัดส่ง ผู้จัดส่งต้องถ่ายรูป 1 รูป&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;หมายเหตุถึงผู้จัดส่ง&lt;/font&gt;&lt;/b&gt;: ข้อความจากผู้เบิกถึงผู้จัดส่ง&lt;br&gt;• &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ข้อมูลการจัดส่ง&lt;/font&gt;&lt;/b&gt;: สถานที่จัดส่ง วันที่ต้องการรับของ ช่วงเวลา วิธีส่งมอบ และหมายเหตุ&lt;br&gt;&lt;br&gt;&lt;b&gt;สถานะที่เพิ่ม (เฉพาะใบเบิกวัสดุที่ให้จัดส่ง)&lt;/b&gt;&lt;br&gt;ต่อจาก &quot;จัดเตรียมเสร็จสิ้น&quot; ซึ่งแสดงเป็น &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;จัดเตรียมเสร็จสิ้น (รอจัดส่ง)&lt;/font&gt;&lt;/b&gt; → &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;ผู้จัดส่งรับงานแล้ว&lt;/font&gt;&lt;/b&gt; → &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;กำลังจัดส่ง&lt;/font&gt;&lt;/b&gt; → &lt;b&gt;&lt;font color=&quot;#C00000&quot;&gt;จัดส่งแล้ว&lt;/font&gt;&lt;/b&gt;&lt;br&gt;ผู้เบิกเห็นสถานะเหล่านี้ในขั้นติดตามสถานะใบเบิกวัสดุ จึงไม่มีขั้นตอนเพิ่ม ส่วนการยกเลิกใช้กติกาเดิม คือยกเลิกได้เฉพาะสถานะ &quot;ยังไม่ได้จัดเตรียม&quot;&lt;/div&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontFamily=Noto Sans, Noto Sans Thai;fontSize=13;fontColor=#000000;align=left;verticalAlign=top;spacing=12;"><mxGeometry x="1210" y="50" width="420" height="480" as="geometry" /></mxCell></root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

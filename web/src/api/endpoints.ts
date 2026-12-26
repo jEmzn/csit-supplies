@@ -1,4 +1,4 @@
-import { apiFetch, apiFetchPdf } from "./client";
+import { apiFetch, apiFetchBlob, apiFetchPdf } from "./client";
 import type {
   AcknowledgeRequisitionRequest,
   Category,
@@ -6,6 +6,7 @@ import type {
   CreatePurchaseRequestRequest,
   CreateRequisitionRequest,
   CreateStockReceiptRequest,
+  DeliveryJobPage,
   LoginResponse,
   Material,
   MaterialPage,
@@ -73,6 +74,21 @@ function materialPayload(body: UpdateMaterialRequest, image?: File) {
     if (value !== undefined) form.set(field, value === null ? "" : String(value));
   }
   form.set("image", image);
+  return form;
+}
+
+export type DeliveryScope = "queue" | "mine" | "history";
+
+/** The handover method comes from the requisition (BR-D7): DROP_OFF sends 1 photo, HAND_OVER none. */
+export interface DeliverRequest {
+  note?: string;
+  photos: File[];
+}
+
+function deliverPayload({ photos, ...fields }: DeliverRequest) {
+  const form = new FormData();
+  for (const [field, value] of Object.entries(fields)) if (value) form.set(field, value);
+  for (const photo of photos) form.append("photos", photo);
   return form;
 }
 
@@ -157,4 +173,16 @@ export const api = {
   /* reports */
   monthlyReport: (year: number, month: number) =>
     apiFetch<MonthlyReport>("/reports/monthly", { query: { year, month } }),
+
+  /* deliveries (UC-10, courier) */
+  deliveries: (scope: DeliveryScope, page = 1, pageSize = 50) =>
+    apiFetch<DeliveryJobPage>("/deliveries", { query: { scope, page, pageSize } }),
+  delivery: (id: number) => apiFetch<Requisition>(`/deliveries/${id}`),
+  acceptDelivery: (id: number) => apiFetch<Requisition>(`/deliveries/${id}/accept`, { method: "POST" }),
+  releaseDelivery: (id: number) => apiFetch<Requisition>(`/deliveries/${id}/release`, { method: "POST" }),
+  startDelivery: (id: number) => apiFetch<Requisition>(`/deliveries/${id}/start`, { method: "POST" }),
+  confirmDelivery: (id: number, body: DeliverRequest) =>
+    apiFetch<Requisition>(`/deliveries/${id}/deliver`, { method: "POST", body: deliverPayload(body) }),
+  /** `url` = DeliveryPhotoRef.url (API path); needs the token, so it is loaded as a blob. */
+  deliveryPhoto: (url: string) => apiFetchBlob(url),
 };

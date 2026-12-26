@@ -3,6 +3,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Pagination } from "@/components/patterns/ListPagination";
 import { Tabs } from "@/components/patterns/FilterTabs";
+import { HorizontalStatusTimeline } from "@/components/patterns/HorizontalStatusTimeline";
 import { ToastProvider, useToast } from "@/providers/ToastProvider";
 import { DraftProvider, DRAFT_STORAGE_KEY, useDraft } from "@/providers/DraftProvider";
 import { material } from "@/test/fixtures";
@@ -88,5 +89,22 @@ describe("DraftProvider", () => {
     expect(second.result.current.lines[0].qty).toBe(2);
     act(() => result.current.clear());
     expect(result.current.lines).toHaveLength(0);
+  });
+});
+
+describe("HorizontalStatusTimeline", () => {
+  const steps = (count: number) => Array.from({ length: count }, (_, i) => ({ key: `s${i}`, title: `step ${i}`, detail: null, tone: "todo" as const, current: i === 1 }));
+
+  it("gives a 6-step timeline its own horizontal scroll container", () => {
+    render(<HorizontalStatusTimeline label="timeline" steps={steps(6)} />);
+    expect(screen.getByTestId("timeline-scroll")).toHaveClass("overflow-x-auto");
+    expect(screen.getByTestId("timeline-scroll")).toContainElement(screen.getByTestId("timeline"));
+    expect(screen.getByTestId("timeline-s0")).toHaveClass("min-w-24");
+  });
+
+  it("leaves a 3-step timeline unchanged", () => {
+    render(<HorizontalStatusTimeline label="timeline" steps={steps(3)} />);
+    expect(screen.queryByTestId("timeline-scroll")).not.toBeInTheDocument();
+    expect(screen.getByTestId("timeline-s0")).toHaveAttribute("class", "relative min-w-0 flex-1 px-1 text-center text-sm");
   });
 });

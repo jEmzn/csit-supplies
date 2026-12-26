@@ -7,7 +7,8 @@ import { cn } from "@/lib/cn";
 import { isMenuActive, MENU_BY_ROLE } from "@/lib/nav";
 import { requesterMenuIcons } from "./requester-menu-icons";
 
-export function RequesterNavigation() {
+/** Header tabs of the requester (and the courier, `role="COURIER"`). */
+export function RequesterNavigation({ role = "REQUESTER" }: { role?: "REQUESTER" | "COURIER" }) {
   const pathname = usePathname();
 
   return (
@@ -16,7 +17,7 @@ export function RequesterNavigation() {
       data-testid="requester-header-nav"
       className="hidden h-full items-center justify-center gap-6 whitespace-nowrap xl:flex"
     >
-      {MENU_BY_ROLE.REQUESTER.map((item) => {
+      {MENU_BY_ROLE[role].map((item) => {
         const active = isMenuActive(item, pathname);
         const Icon = requesterMenuIcons[item.testId];
         return (

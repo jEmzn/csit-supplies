@@ -13,6 +13,7 @@ datasource db {
 enum Role {
   REQUESTER
   OFFICER
+  COURIER
 }
 
 enum RequisitionType {
@@ -24,7 +25,29 @@ enum RequisitionStatus {
   PENDING
   ACKNOWLEDGED
   PREPARED
+  ASSIGNED
+  OUT_FOR_DELIVERY
+  DELIVERED
   CANCELLED
+}
+
+/// How the requester receives the materials (UC-03 delivery extension).
+enum FulfillmentMethod {
+  PICKUP
+  DELIVERY
+}
+
+enum DeliverySlot {
+  MORNING
+  AFTERNOON
+  ANY
+}
+
+/// How the courier must hand over the materials (chosen by the requester at creation).
+/// HAND_OVER: to the requester / named recipient, no photo. DROP_OFF: leave at the place, 1 photo.
+enum HandoverMethod {
+  HAND_OVER
+  DROP_OFF
 }
 
 enum PurchaseRequestStatus {
@@ -42,6 +65,9 @@ enum NotificationType {
   NEW_PURCHASE_REQUEST
   PURCHASE_REQUEST_DONE
   REQUISITION_AUTO_CREATED
+  NEW_DELIVERY_JOB
+  DELIVERY_STARTED
+  DELIVERED
 }
 
 enum NotificationRefType {
@@ -50,18 +76,19 @@ enum NotificationRefType {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role
-  position     String?
-  createdAt    DateTime @default(now())
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  email                String   @unique
+  passwordHash         String
+  role                 Role
+  position             String?
+  createdAt            DateTime @default(now())
   requisitionSignature Bytes?
 
   requisitions             Requisition[]     @relation("RequisitionRequester")
   acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
   preparedRequisitions     Requisition[]     @relation("RequisitionPreparedBy")
+  deliveryJobs             Requisition[]     @relation("RequisitionCourier")
   purchaseRequests         PurchaseRequest[] @relation("PurchaseRequestRequester")
   startedPurchaseReqs      PurchaseRequest[] @relation("PurchaseRequestStartedBy")
   completedPurchaseReqs    PurchaseRequest[] @relation("PurchaseRequestCompletedBy")
@@ -80,6 +107,7 @@ model Room {
   id               Int               @id @default(autoincrement())
   name             String            @unique
   requisitions     Requisition[]
+  deliveries       Requisition[]     @relation("RequisitionDeliveryRoom")
   purchaseRequests PurchaseRequest[]
 }
 
@@ -155,13 +183,43 @@ model Requisition {
   preparedBy       User?             @relation("RequisitionPreparedBy", fields: [preparedById], references: [id])
   cancelledAt      DateTime?
 
+  // ---- delivery (UC-03 extension / UC-10); all null when fulfillmentMethod = PICKUP
+  fulfillmentMethod     FulfillmentMethod   @default(PICKUP)
+  deliveryRoomId        Int?
+  deliveryRoom          Room?               @relation("RequisitionDeliveryRoom", fields: [deliveryRoomId], references: [id])
+  deliveryOtherLocation String?
+  deliveryDate          String? // calendar date "YYYY-MM-DD" the requester wants the materials
+  deliverySlot          DeliverySlot?
+  handoverMethod        HandoverMethod?
+  deliveryNote          String?
+  courierId             Int?
+  courier               User?               @relation("RequisitionCourier", fields: [courierId], references: [id])
+  assignedAt            DateTime?
+  outForDeliveryAt      DateTime?
+  deliveredAt           DateTime?
+  deliveryResultNote    String?
+
   items              RequisitionItem[]
-  purchaseRequest    PurchaseRequest?  @relation("PurchaseRequestRequisition")
+  deliveryPhotos     DeliveryPhoto[]
+  purchaseRequest    PurchaseRequest?               @relation("PurchaseRequestRequisition")
   documentSignatures RequisitionDocumentSignatures?
   requesterSignature RequisitionRequesterSignature?
 
   @@index([requesterId])
   @@index([status])
+  @@index([courierId])
+}
+
+/// Delivery evidence photo (exactly 1 for a DROP_OFF requisition), stored like MaterialImage.
+model DeliveryPhoto {
+  id            Int         @id @default(autoincrement())
+  requisitionId Int
+  requisition   Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  content       Bytes
+  mimeType      String
+  createdAt     DateTime    @default(now())
+
+  @@index([requisitionId])
 }
 
 model RequisitionRequesterSignature {
