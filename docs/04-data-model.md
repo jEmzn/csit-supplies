@@ -36,7 +36,7 @@ erDiagram
 | name | string | ชื่อ-นามสกุล |
 | email | string unique | ใช้ login |
 | passwordHash | string | bcrypt (**ห้ามส่งออกทาง API**) |
-| role | enum `REQUESTER` \| `OFFICER` \| `COURIER` | 1 บัญชีมีบทบาทเดียว |
+| role | enum `REQUESTER` \| `OFFICER` \| `COURIER` \| `HEAD` | 1 บัญชีมีบทบาทเดียว |
 | position | string? | ตำแหน่ง |
 | requisitionSignature | bytes? | รูปลายเซ็นของเจ้าหน้าที่ ใช้ใน PDF |
 | createdAt | datetime | |
@@ -63,11 +63,22 @@ erDiagram
 | imageUrl | string? | path เช่น `/static/materials/ST-001.jpg` ตอนส่งออก API ให้ต่อ host เป็น URL เต็ม |
 | model | string? | รุ่นหรือขนาด |
 | unit | string | หน่วยนับ |
+| unitPriceSatang | int? | ราคาต่อหน่วยปัจจุบันเป็นสตางค์ (API ส่งเป็นบาทใน `unitPrice`) null = ยังไม่ระบุ รายงานคิดเป็น 0 |
+| reorderPoint | int default 5 | จุดสั่งซื้อขั้นต่ำ ยอดคงเหลือไม่เกินค่านี้ = ใกล้หมด |
 | archivedAt | datetime? | มีค่า = นำออกจากคลังแล้ว ประวัติเดิมยังอยู่ |
 
 รูปที่เจ้าหน้าที่อัปโหลดอยู่ในตาราง `MaterialImage (materialId PK, content bytes, updatedAt)`
 
 > ไม่มีคอลัมน์ `balance` / `available` เพราะคำนวณทุกครั้ง (ดูข้อ 3)
+
+### Budget (งบประมาณค่าวัสดุ, 1 แถวต่อปีงบและแหล่งเงิน)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| fiscalYear | int | PK ร่วม · ปี ค.ศ. ที่ปีงบสิ้นสุด เช่น 2027 = ปีงบ 2570 |
+| fundSource | enum `STATE_BUDGET` \| `REVENUE` | PK ร่วม |
+| amount | float | บาท (ไม่มีแถว = ยังไม่ทราบงบ) |
+| updatedAt | datetime | |
+| updatedById | int FK → User | หัวหน้าภาควิชาที่ตั้งค่า |
 
 ### OpeningStock (ยอดตั้งต้น, 1 แถวต่อวัสดุ)
 | Field | Type |
@@ -100,6 +111,7 @@ erDiagram
 | otherLocation | string? | ใช้เมื่อ `ROOM_ACTIVITY` + สถานที่อื่น |
 | officialTask | string? | ข้อมูลเดิม ระบบไม่ถามแล้ว (ค่าใหม่เป็น null) |
 | purpose | string? | |
+| fundSource | enum? `STATE_BUDGET` \| `REVENUE` | แหล่งเงิน เลือกตอนรับทราบ (null = ยังไม่รับทราบ หรือใบเก่า) |
 | status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `DELIVERED` \| `CANCELLED` | default `PENDING` |
 | requestedAt | datetime | default now |
 | acknowledgedAt | datetime? | **= วันที่จ่ายจริง** (ใช้ในรายงานรายเดือน) |
@@ -206,6 +218,7 @@ available = balance - reserved
 | 3 | คุณมานี มีของ | officer@demo.local | OFFICER | เจ้าหน้าที่พัสดุ |
 | 4 | คุณสมศักดิ์ ส่งไว | courier1@demo.local | COURIER | ผู้จัดส่งวัสดุ |
 | 5 | คุณวันดี ถึงที่ | courier2@demo.local | COURIER | ผู้จัดส่งวัสดุ |
+| 6 | ผศ.ดร.วิชัย นำทีม | head@demo.local | HEAD | หัวหน้าภาควิชา |
 
 ### 4.2 หมวดหมู่ และห้อง
 - หมวดหมู่: 1 เครื่องเขียน · 2 กระดาษ · 3 อุปกรณ์คอมพิวเตอร์และไฟฟ้า · 4 วัสดุงานบ้านงานครัว

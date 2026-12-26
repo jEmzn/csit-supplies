@@ -13,6 +13,7 @@ describe('Auth, guards, errors, CORS, static (e2e)', () => {
       ['requester1', 'REQUESTER', 'อาจารย์'],
       ['requester2', 'REQUESTER', 'อาจารย์'],
       ['officer', 'OFFICER', 'เจ้าหน้าที่พัสดุ'],
+      ['head', 'HEAD', 'หัวหน้าภาควิชา'],
     ] as const)('logs in %s', async (key, role, position) => {
       const { email, password, id, name } = ACCOUNTS[key];
       const res = await ctx.http().post(`${API}/auth/login`).send({ email, password }).expect(200);

@@ -7,7 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { LogOut, Menu, UserRound, X } from "lucide-react";
 import type { User } from "@/api/types";
 import { roleLabel } from "@/lib/labels";
-import { isMenuActive, MENU_BY_ROLE, type OfficerMenuCounts } from "@/lib/nav";
+import { hasSidebar, isMenuActive, MENU_BY_ROLE, type OfficerMenuCounts } from "@/lib/nav";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -28,7 +28,7 @@ export function AccountMenu({ user, logout, counts }: {
   const role = roleLabel(user.role);
   const accountId = useId();
   // requester and courier share the header tabs, account links and drawer icons
-  const hasHeaderTabs = user.role !== "OFFICER";
+  const hasHeaderTabs = !hasSidebar(user.role);
   const items = MENU_BY_ROLE[user.role];
   const drawerOpen = openedOn === pathname;
 

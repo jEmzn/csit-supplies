@@ -20,6 +20,7 @@ function withStatus(status: RequisitionStatus) {
     status,
     acknowledgedAt: acknowledged ? "2026-12-06T09:45:00+07:00" : null,
     acknowledgedBy: acknowledged ? { id: 3, name: "คุณมานี มีของ" } : null,
+    fundSource: acknowledged ? "REVENUE" : null,
     preparedAt: status === "PREPARED" ? "2026-12-06T14:00:00+07:00" : null,
     preparedBy: status === "PREPARED" ? { id: 3, name: "คุณมานี มีของ" } : null,
     cancelledAt: status === "CANCELLED" ? "2026-12-06T10:00:00+07:00" : null,
@@ -304,13 +305,32 @@ describe("officer detail (S-07): button visibility per status", () => {
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("acknowledge"));
     expect(screen.getByTestId("ack-summary")).toHaveTextContent("2 ด้าม");
+    // the officer must pick the fund source before confirming
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    expect(screen.getByTestId("ack-fund-error")).toHaveTextContent("กรุณาเลือกแหล่งเงิน");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    await userEvent.click(screen.getByTestId("ack-fund-REVENUE"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
 
     await waitFor(() => expect(screen.getByTestId("timeline-ack")).toHaveAttribute("aria-current", "step"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions/7/acknowledge");
-    expect(post?.body).toEqual({ items: [{ materialId: 1, issuedQty: 2 }, { materialId: 4, issuedQty: 1 }] });
+    expect(post?.body).toEqual({ fundSource: "REVENUE", items: [{ materialId: 1, issuedQty: 2 }, { materialId: 4, issuedQty: 1 }] });
+    expect(screen.getByTestId("req-fund-source")).toHaveTextContent("เงินรายได้");
     expect(await screen.findByTestId("prepare")).toBeInTheDocument();
     expect(screen.queryByTestId("acknowledge")).toBeNull();
+  });
+
+  it("forgets the fund source and its error when the acknowledge dialog is cancelled", async () => {
+    routes("PENDING");
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await userEvent.click(await screen.findByTestId("acknowledge"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    expect(screen.getByTestId("ack-fund-error")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("ack-fund-REVENUE"));
+    await userEvent.click(screen.getByRole("button", { name: "กลับ" }));
+    await userEvent.click(screen.getByTestId("acknowledge"));
+    expect(screen.queryByTestId("ack-fund-error")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("ack-fund-source")).queryByRole("radio", { checked: true })).not.toBeInTheDocument();
   });
 
   it("acknowledge 409 (already cancelled): shows the message and reloads", async () => {
@@ -326,6 +346,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     navState.params = { id: "7" };
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("acknowledge"));
+    await userEvent.click(screen.getByTestId("ack-fund-STATE_BUDGET"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("ผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว");
     await waitFor(() => expect(screen.getByTestId("timeline-cancelled")).toHaveAttribute("aria-current", "step"));
@@ -344,6 +365,7 @@ describe("officer detail (S-07): button visibility per status", () => {
     navState.params = { id: "7" };
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
     await userEvent.click(await screen.findByTestId("acknowledge"));
+    await userEvent.click(screen.getByTestId("ack-fund-STATE_BUDGET"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("จ่ายเกินจำนวนที่ขอ");
   });

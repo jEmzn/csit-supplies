@@ -14,11 +14,18 @@ enum Role {
   REQUESTER
   OFFICER
   COURIER
+  HEAD // หัวหน้าภาควิชา: ดูภาพรวมและรายงาน (อ่านอย่างเดียว)
 }
 
 enum RequisitionType {
   ROOM_ACTIVITY
   OFFICIAL
+}
+
+/// แหล่งเงินที่ใช้จ่ายค่าวัสดุของใบเบิก (เจ้าหน้าที่พัสดุเลือกตอนรับทราบ)
+enum FundSource {
+  STATE_BUDGET // งบประมาณแผ่นดิน (รัฐบาล → มหาวิทยาลัย → คณะ)
+  REVENUE // เงินรายได้ (คณะจัดสรรให้ภาควิชา)
 }
 
 enum RequisitionStatus {
@@ -95,6 +102,7 @@ model User {
   stockReceipts            StockReceipt[]
   openingStocks            OpeningStock[]
   notifications            Notification[]
+  budgets                  Budget[]
 }
 
 model Category {
@@ -112,16 +120,19 @@ model Room {
 }
 
 model Material {
-  id              Int      @id @default(autoincrement())
-  code            String   @unique
+  id              Int       @id @default(autoincrement())
+  code            String    @unique
   name            String
   categoryId      Int
-  category        Category @relation(fields: [categoryId], references: [id])
+  category        Category  @relation(fields: [categoryId], references: [id])
   imageUrl        String? // relative path, e.g. /static/materials/ST-001.jpg (made absolute in API output)
   model           String?
   unit            String
   archivedAt      DateTime?
+  /// ราคาต่อหน่วยปัจจุบัน (สตางค์) ใช้คิดมูลค่าการเบิก (null = ยังไม่ระบุ)
   unitPriceSatang Int?
+  /// จุดสั่งซื้อขั้นต่ำ: ยอดคงเหลือ <= ค่านี้ ถือว่า "ใกล้หมด" (0 = ไม่แจ้งเตือนจนกว่าจะหมด)
+  reorderPoint    Int       @default(5)
 
   image                MaterialImage?
   openingStock         OpeningStock?
@@ -174,6 +185,7 @@ model Requisition {
   officialTask     String?
   purpose          String?
   status           RequisitionStatus @default(PENDING)
+  fundSource       FundSource? // null = ยังไม่รับทราบ หรือใบเบิกเก่าที่ไม่ได้ระบุ
   requestedAt      DateTime          @default(now())
   acknowledgedAt   DateTime? // = date of actual issue (used by the monthly report)
   acknowledgedById Int?
@@ -184,16 +196,16 @@ model Requisition {
   cancelledAt      DateTime?
 
   // ---- delivery (UC-03 extension / UC-10); all null when fulfillmentMethod = PICKUP
-  fulfillmentMethod     FulfillmentMethod   @default(PICKUP)
+  fulfillmentMethod     FulfillmentMethod @default(PICKUP)
   deliveryRoomId        Int?
-  deliveryRoom          Room?               @relation("RequisitionDeliveryRoom", fields: [deliveryRoomId], references: [id])
+  deliveryRoom          Room?             @relation("RequisitionDeliveryRoom", fields: [deliveryRoomId], references: [id])
   deliveryOtherLocation String?
   deliveryDate          String? // calendar date "YYYY-MM-DD" the requester wants the materials
   deliverySlot          DeliverySlot?
   handoverMethod        HandoverMethod?
   deliveryNote          String?
   courierId             Int?
-  courier               User?               @relation("RequisitionCourier", fields: [courierId], references: [id])
+  courier               User?             @relation("RequisitionCourier", fields: [courierId], references: [id])
   assignedAt            DateTime?
   outForDeliveryAt      DateTime?
   deliveredAt           DateTime?
@@ -316,4 +328,17 @@ model Notification {
   createdAt DateTime            @default(now())
 
   @@index([userId, isRead])
+}
+
+/// งบประมาณค่าวัสดุของภาควิชาต่อปีงบประมาณ (1 ต.ค. – 30 ก.ย.) หัวหน้าภาควิชาเป็นผู้ตั้ง
+model Budget {
+  /// ปีงบประมาณ ค.ศ. ที่สิ้นสุด เช่น 2027 = ปีงบ พ.ศ. 2570 (1 ต.ค. 2569 – 30 ก.ย. 2570)
+  fiscalYear  Int
+  fundSource  FundSource
+  amount      Float
+  updatedAt   DateTime   @updatedAt
+  updatedById Int
+  updatedBy   User       @relation(fields: [updatedById], references: [id])
+
+  @@id([fiscalYear, fundSource])
 }

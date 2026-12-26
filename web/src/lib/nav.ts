@@ -1,4 +1,5 @@
 import { COMMON_TEXT } from "@/constants/common";
+import { DASHBOARD_TEXT } from "@/constants/dashboard";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { LAYOUT_TEXT } from "@/constants/layout";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
@@ -8,6 +9,7 @@ export const HOME_BY_ROLE: Record<Role, string> = {
   REQUESTER: "/requisitions/new",
   OFFICER: "/officer/requisitions",
   COURIER: "/courier/deliveries",
+  HEAD: "/head/dashboard",
 };
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
@@ -55,16 +57,26 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
     { href: COURIER_DELIVERIES_PATH, label: DELIVERIES_TEXT.navQueue, testId: "nav-courier-deliveries", exclude: [COURIER_HISTORY_PATH] },
     { href: COURIER_HISTORY_PATH, label: DELIVERIES_TEXT.navHistory, testId: "nav-courier-history" },
   ],
+  HEAD: [
+    { href: "/head/dashboard", label: DASHBOARD_TEXT.menu, testId: "nav-head-dashboard" },
+    { href: "/head/breakdown", label: DASHBOARD_TEXT.breakdownMenu, testId: "nav-head-breakdown" },
+    { href: "/head/reports/monthly", label: COMMON_TEXT.monthlyReport, testId: "nav-head-report" },
+    { href: "/head/reports/yearly", label: DASHBOARD_TEXT.yearlyMenu, testId: "nav-head-yearly" },
+  ],
 };
 
-const AREA_BY_ROLE: Partial<Record<Role, string>> = { OFFICER: "/officer", COURIER: "/courier" };
+/** Roles that work in the sidebar layout; the others (REQUESTER, COURIER) use the header tabs. */
+export const hasSidebar = (role: Role): role is "OFFICER" | "HEAD" => role === "OFFICER" || role === "HEAD";
+
+/** Path prefix that belongs to each role (REQUESTER owns everything outside the other areas). */
+const AREA_BY_ROLE: Partial<Record<Role, string>> = { OFFICER: "/officer", COURIER: "/courier", HEAD: "/head" };
 
 /** Whether `pathname` is reachable by `role` (route guard). Public pages: /login. */
 export function isPathAllowed(role: Role, pathname: string): boolean {
   const inArea = (area: string) => pathname === area || pathname.startsWith(`${area}/`);
   const own = AREA_BY_ROLE[role];
   if (own) return inArea(own);
-  // requester: everything outside the officer / courier areas
+  // requester: everything outside the other roles' areas
   return !Object.values(AREA_BY_ROLE).some(inArea);
 }
 

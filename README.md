@@ -38,5 +38,6 @@ cd e2e    && npm install && npx playwright install chromium && npm run test:head
 - ผู้เบิก: `requester1@demo.local`, `requester2@demo.local`
 - เจ้าหน้าที่พัสดุ: `officer@demo.local`
 - ผู้จัดส่งวัสดุ: `courier1@demo.local`, `courier2@demo.local`
+- หัวหน้าภาควิชา: `head@demo.local`
 
 อ่านต่อ: [documentation/README.md](documentation/README.md)

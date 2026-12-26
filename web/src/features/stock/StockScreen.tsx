@@ -20,6 +20,7 @@ import { SelectField, TextField } from "@/components/patterns/FormFields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { Pagination } from "@/components/patterns/ListPagination";
 import { Tabs } from "@/components/patterns/FilterTabs";
+import { Pill } from "@/components/patterns/StatusBadge";
 import { RemoveMaterialDialog } from "./MaterialDialogs";
 import { MaterialFormDialog } from "./MaterialFormDialog";
 import { ReceiveModal } from "./ReceiveModal";
@@ -82,7 +83,7 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
               </thead>
               <tbody>
                 {list.data?.items.map((m) => (
-                  <tr key={m.id} data-testid="stock-row" data-code={m.code} data-zero={m.balance === 0 ? "true" : "false"} className={cn(m.balance === 0 && "bg-danger-50")}>
+                  <tr key={m.id} data-testid="stock-row" data-code={m.code} data-zero={m.balance === 0 ? "true" : "false"} data-low={m.lowStock ? "true" : "false"} className={cn(m.balance === 0 ? "bg-danger-50" : m.lowStock && "bg-warning-50")}>
                     <td data-label={COMMON_TEXT.code}>{m.code}</td>
                     <td data-label={COMMON_TEXT.materialName}>
                       <div className="flex min-w-0 items-center justify-end gap-2 md:justify-start">
@@ -90,6 +91,13 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
                         <div className="min-w-0 wrap-break-word">
                           <span className="font-semibold">{m.name}</span>
                           {m.model && <span className="block text-sm text-muted">{m.model}</span>}
+                          {m.lowStock && (
+                            <span className="mt-1 block">
+                              <Pill tone={m.balance === 0 ? "danger" : "warn"} className="text-xs" data-testid="stock-low-badge">
+                                {m.balance === 0 ? STOCK_TEXT.outOfStock : STOCK_TEXT.lowStockBadge(m.reorderPoint, m.unit)}
+                              </Pill>
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>

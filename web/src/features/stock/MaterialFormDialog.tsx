@@ -16,6 +16,8 @@ import { STOCK_TEXT } from "@/constants/stock";
 
 const MAX_OPENING_QUANTITY = 2_147_483_647;
 const MAX_UNIT_PRICE = 21_474_836.47;
+const MAX_REORDER_POINT = 1_000_000;
+const DEFAULT_REORDER_POINT = 5;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 type SaveError = { fields?: Record<string, string>; message?: string };
@@ -28,6 +30,7 @@ type MaterialRow = {
   unit: string;
   model: string;
   openingQuantity: string;
+  reorderPoint: string;
   unitPrice: string;
   image?: ImageDraft;
   invalidImage?: boolean;
@@ -42,6 +45,7 @@ function materialRow(id: number, material?: Material): MaterialRow {
     unit: material?.unit ?? "",
     model: material?.model ?? "",
     openingQuantity: String(material?.openingQuantity ?? 0),
+    reorderPoint: String(material?.reorderPoint ?? DEFAULT_REORDER_POINT),
     unitPrice: material?.unitPrice == null ? "" : String(material.unitPrice),
   };
 }
@@ -49,6 +53,7 @@ function materialRow(id: number, material?: Material): MaterialRow {
 function hasValues(row: MaterialRow) {
   return Boolean(row.image || row.invalidImage ||
     (row.openingQuantity && row.openingQuantity !== "0") ||
+    (row.reorderPoint && row.reorderPoint !== String(DEFAULT_REORDER_POINT)) ||
     [row.code, row.name, row.categoryId, row.unit, row.model, row.unitPrice].some((value) => value.trim()));
 }
 
@@ -65,6 +70,9 @@ function rowErrors(row: MaterialRow) {
   if (!row.categoryId) fields.categoryId = COMMON_TEXT.selectFromList;
   if (!/^\d+$/.test(row.openingQuantity) || Number(row.openingQuantity) > MAX_OPENING_QUANTITY) {
     fields.openingQuantity = STOCK_TEXT.invalidOpeningQuantity;
+  }
+  if (!/^\d+$/.test(row.reorderPoint) || Number(row.reorderPoint) > MAX_REORDER_POINT) {
+    fields.reorderPoint = STOCK_TEXT.invalidReorderPoint;
   }
   if (row.unitPrice !== "" && (!/^\d+(\.\d{1,2})?$/.test(row.unitPrice) || Number(row.unitPrice) > MAX_UNIT_PRICE)) {
     fields.unitPrice = STOCK_TEXT.invalidUnitPrice;
@@ -97,6 +105,7 @@ export function MaterialFormDialog({ material, categories, onClose }: {
           unit: row.unit.trim(),
           model: row.model.trim() || null,
           unitPrice: row.unitPrice === "" ? null : Number(row.unitPrice),
+          reorderPoint: Number(row.reorderPoint),
           ...((!material || openingQuantity !== (material.openingQuantity ?? 0)) && { openingQuantity }),
         };
         try {
@@ -239,7 +248,7 @@ function MaterialFormRow({ row, index, categories, existingImage, openingQuantit
 
   const fields = error?.fields;
   return (
-    <fieldset disabled={disabled} className="grid min-w-0 grid-cols-2 items-start gap-2 rounded-md border border-line p-3 sm:grid-cols-4 lg:grid-cols-[4.5rem_minmax(5rem,0.8fr)_minmax(8rem,1.5fr)_minmax(7rem,1fr)_minmax(4rem,0.6fr)_minmax(5rem,0.9fr)_6rem_7.75rem_2rem] [&>[data-slot=field]]:min-w-0">
+    <fieldset disabled={disabled} className="grid min-w-0 grid-cols-2 items-start gap-2 rounded-md border border-line p-3 sm:grid-cols-4 lg:grid-cols-[4.5rem_minmax(4.5rem,0.8fr)_minmax(7rem,1.5fr)_minmax(6.5rem,1fr)_minmax(3.5rem,0.6fr)_minmax(4.5rem,0.9fr)_5.5rem_7rem_6.5rem_2rem] [&>[data-slot=field]]:min-w-0">
       <legend className="sr-only">{STOCK_TEXT.materialRow(index)}</legend>
       <div className="grid min-w-0 gap-1">
         <span className="text-sm font-semibold">{STOCK_TEXT.materialImageLabel}</span>
@@ -262,6 +271,7 @@ function MaterialFormRow({ row, index, categories, existingImage, openingQuantit
       <TextField label={COMMON_TEXT.unit} value={row.unit} maxLength={50} aria-required="true" error={fields?.unit} onChange={(event) => onChange({ unit: event.target.value })} />
       <TextField label={STOCK_TEXT.materialModel} value={row.model} maxLength={180} error={fields?.model} onChange={(event) => onChange({ model: event.target.value })} />
       <TextField label={STOCK_TEXT.openingQuantity} type="number" inputMode="numeric" className="no-number-spinner" min={0} step={1} max={MAX_OPENING_QUANTITY} value={row.openingQuantity} title={openingQuantityHint} error={fields?.openingQuantity} onChange={(event) => onChange({ openingQuantity: event.target.value })} />
+      <TextField label={STOCK_TEXT.reorderPoint} type="number" inputMode="numeric" className="no-number-spinner" min={0} step={1} max={MAX_REORDER_POINT} value={row.reorderPoint} hint={STOCK_TEXT.reorderPointHint} error={fields?.reorderPoint} onChange={(event) => onChange({ reorderPoint: event.target.value })} />
       <TextField label={STOCK_TEXT.unitPrice} inputMode="decimal" className="tabular-nums" value={formatPrice(row.unitPrice)} error={fields?.unitPrice} onChange={changePrice} />
       {onRemove && <Button variant="ghost" size="icon" className="size-8 justify-self-end self-end text-danger-700 lg:mt-7 lg:self-start" onClick={onRemove} aria-label={STOCK_TEXT.removeMaterialRow(index)}><Trash2 aria-hidden /></Button>}
       {error?.message && <Alert variant="destructive" className="col-span-full">{error.message}</Alert>}

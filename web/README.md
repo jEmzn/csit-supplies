@@ -146,7 +146,7 @@ All interactive/key elements have a stable `data-testid` (and visible Thai label
 
 | Area | Selectors |
 |---|---|
-| Login (S-01) | `login-email`, `login-password`, `login-submit`, `login-error`, `demo-account-{requester1,requester2,officer,courier1,courier2}` (fill the form) |
+| Login (S-01) | `login-email`, `login-password`, `login-submit`, `login-error`, `demo-account-{requester1,requester2,officer,courier1,courier2,head}` (fill the form) |
 | Shell | `main-nav`, `officer-sidebar`, `nav-new-requisition`, `nav-item-status`, `nav-officer-report`, `nav-officer-requisitions`, `nav-officer-purchases`, `nav-officer-stock`, `nav-officer-signatures`, `nav-courier-deliveries`, `nav-courier-history` (phone menu of the requester: same id + `-mobile`), `user-menu-toggle`, `user-name`, `logout`, `menu-toggle`, `mobile-nav`, `mobile-logout` |
 | Bell (C-01) | `notification-bell`, `notification-badge`, `notification-panel`, `notification-item` (`data-read`), `notification-empty` |
 | Confirm modal | `confirm-modal`, `confirm-modal-confirm`, `confirm-modal-cancel` |

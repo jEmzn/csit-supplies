@@ -60,7 +60,7 @@
 | GET | `/requisitions/{id}` | OFFICER / เจ้าของ | F1, F4, F5 | รายละเอียดใบเบิก |
 | PATCH | `/requisitions/{id}/location` | OFFICER | F4 | แก้สถานที่ใช้งาน (เฉพาะ `ROOM_ACTIVITY` ใบราชการตอบ 400) |
 | POST | `/requisitions/{id}/cancel` | REQUESTER (เจ้าของ) | F5 | ยกเลิก (`PENDING → CANCELLED`) |
-| POST | `/requisitions/{id}/acknowledge` | OFFICER | F4 | รับทราบ + จ่ายจริง (`PENDING → ACKNOWLEDGED`) |
+| POST | `/requisitions/{id}/acknowledge` | OFFICER | F4 | รับทราบ + จ่ายจริง + แหล่งเงิน (`fundSource` บังคับ) (`PENDING → ACKNOWLEDGED`) |
 | POST | `/requisitions/{id}/prepare` | OFFICER | F4 | จัดเตรียมเสร็จสิ้น (`ACKNOWLEDGED → PREPARED`) |
 | GET, POST | `/requisitions/{id}/pdf` | OFFICER | PDF | ดูตัวอย่าง (GET) และบันทึก (POST) ใบเบิก PDF ตั้งแต่ `PREPARED` ขึ้นไป |
 | GET | `/requisition-signatures` | OFFICER | PDF | ลายเซ็นที่ตั้งไว้ |
@@ -76,7 +76,11 @@
 | GET | `/stock-receipts?materialId` | OFFICER | F6 | ประวัติรับเข้า |
 | GET | `/notifications?unread` | ทุก role | ทุก flow | แจ้งเตือน + `unreadCount` |
 | POST | `/notifications/{id}/read` | เจ้าของ | ทุก flow | อ่านแล้ว (204) |
-| GET | `/reports/monthly?year&month` | OFFICER | F3 | รายงานรายเดือน |
+| GET | `/reports/monthly?year&month` | OFFICER, HEAD | F3 | รายงานรายเดือน |
+| GET | `/reports/yearly` | OFFICER, HEAD | – | รายงานรายปีงบประมาณ |
+| GET | `/reports/breakdown` และ `/reports/breakdown/requesters/{requesterId}` | OFFICER, HEAD | – | มูลค่าการเบิกแยกตามผู้เบิก หมวดหมู่ สถานที่ และแหล่งเงิน |
+| GET | `/dashboard` | HEAD | – | ภาพรวมของหัวหน้าภาควิชา |
+| PUT | `/dashboard/budget/{fiscalYear}` | HEAD | – | ตั้งงบประมาณแยก 2 แหล่งเงิน (`null` = ยังไม่ทราบ) |
 | GET | `/deliveries?scope=queue\|mine\|history` | COURIER | UC-10 | คิวงานจัดส่ง / งานของฉัน / ประวัติ |
 | GET | `/deliveries/{id}` | COURIER | UC-10 | รายละเอียดงาน (งานในคิว หรือของตัวเอง) |
 | POST | `/deliveries/{id}/accept` | COURIER | UC-10 | รับงาน (`PREPARED → ASSIGNED`) |
@@ -178,7 +182,7 @@ Response 201: `Requisition` ตัวเต็ม · 409:
 
 ### `POST /requisitions/{id}/acknowledge`
 ```json
-{ "items": [ { "materialId": 1, "issuedQty": 2 }, { "materialId": 4, "issuedQty": 1 } ] }
+{ "fundSource": "STATE_BUDGET", "items": [ { "materialId": 1, "issuedQty": 2 }, { "materialId": 4, "issuedQty": 1 } ] }
 ```
 BE:
 1. ใบต้องเป็น `PENDING` ไม่งั้นตอบ 409 `INVALID_STATUS_TRANSITION` (เช่น ผู้เบิกยกเลิกไปแล้ว หรือเจ้าหน้าที่อีกคนรับทราบไปแล้ว)

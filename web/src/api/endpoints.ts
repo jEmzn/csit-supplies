@@ -5,8 +5,10 @@ import type {
   CreateMaterialRequest,
   CreatePurchaseRequestRequest,
   CreateRequisitionRequest,
+  Budget,
   CreateStockReceiptRequest,
   DeliveryJobPage,
+  DashboardSummary,
   LoginResponse,
   Material,
   MaterialPage,
@@ -19,6 +21,8 @@ import type {
   RequisitionSignatureSettings,
   RequisitionStatus,
   RequisitionSummaryPage,
+  ReportBreakdown,
+  RequesterBreakdown,
   Room,
   StockReceipt,
   StockReceiptPage,
@@ -26,6 +30,7 @@ import type {
   UpdateProfileRequest,
   UpdateRequisitionLocationRequest,
   User,
+  YearlyReport,
 } from "./types";
 
 export interface MaterialQuery {
@@ -173,6 +178,19 @@ export const api = {
   /* reports */
   monthlyReport: (year: number, month: number) =>
     apiFetch<MonthlyReport>("/reports/monthly", { query: { year, month } }),
+  yearlyReport: (fiscalYear: number) =>
+    apiFetch<YearlyReport>("/reports/yearly", { query: { fiscalYear } }),
+  reportBreakdown: (fiscalYear: number, month?: number | null) =>
+    apiFetch<ReportBreakdown>("/reports/breakdown", { query: { fiscalYear, month: month ?? undefined } }),
+  requesterBreakdown: (requesterId: number, fiscalYear: number, month?: number | null) =>
+    apiFetch<RequesterBreakdown>(`/reports/breakdown/requesters/${requesterId}`, {
+      query: { fiscalYear, month: month ?? undefined },
+    }),
+
+  /* dashboard (หัวหน้าภาควิชา) */
+  dashboard: () => apiFetch<DashboardSummary>("/dashboard"),
+  setBudget: (fiscalYear: number, body: { stateBudget: number | null; revenue: number | null }) =>
+    apiFetch<Budget>(`/dashboard/budget/${fiscalYear}`, { method: "PUT", body }),
 
   /* deliveries (UC-10, courier) */
   deliveries: (scope: DeliveryScope, page = 1, pageSize = 50) =>

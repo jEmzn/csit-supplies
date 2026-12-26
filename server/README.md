@@ -27,6 +27,7 @@ Production-style run: `npm run build && npm run start`.
 | `officer@demo.local` | OFFICER | คุณมานี มีของ |
 | `courier1@demo.local` | COURIER | คุณสมศักดิ์ ส่งไว |
 | `courier2@demo.local` | COURIER | คุณวันดี ถึงที่ |
+| `head@demo.local` | HEAD | ผศ.ดร.วิชัย นำทีม |
 
 Run `npm run db:reset` before every demo. It restores the data in 04-data-model §4. After it runs, ST-001 is 30/28, PP-001 is 0/0, and the next requisition number is `REQ-202612-0002`.
 
