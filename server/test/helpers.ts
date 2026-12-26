@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { seedDatabase } from '../prisma/seed-data';
@@ -59,6 +60,7 @@ export interface TestContext {
   as: (who: AccountKey) => {
     get: (url: string) => request.Test;
     post: (url: string, body?: object) => request.Test;
+    createRequisition: (body: object, signature?: Buffer | null) => request.Test;
     patch: (url: string, body?: object) => request.Test;
   };
   stockOf: (materialId: number) => Promise<{ balance: number; available: number }>;
@@ -76,6 +78,9 @@ export async function createTestContext(): Promise<TestContext> {
   await seedDatabase(prisma);
 
   const server = app.getHttpServer() as App;
+  const testSignature = await sharp({
+    create: { width: 96, height: 36, channels: 3, background: '#242667' },
+  }).png().toBuffer();
   const tokens = {} as Record<AccountKey, string>;
   for (const key of Object.keys(ACCOUNTS) as AccountKey[]) {
     const { email, password } = ACCOUNTS[key];
@@ -93,6 +98,11 @@ export async function createTestContext(): Promise<TestContext> {
       post: (url: string, body?: object) => {
         const r = request(server).post(`${API}${url}`).set(auth);
         return body === undefined ? r : r.send(body);
+      },
+      createRequisition: (body: object, signature: Buffer | null = testSignature) => {
+        const r = request(server).post(`${API}/requisitions`).set(auth)
+          .field('requisition', JSON.stringify(body));
+        return signature ? r.attach('signature', signature, 'test-signature.png') : r;
       },
       patch: (url: string, body?: object) => {
         const r = request(server).patch(`${API}${url}`).set(auth);

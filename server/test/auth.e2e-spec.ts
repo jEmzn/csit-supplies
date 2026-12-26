@@ -128,12 +128,39 @@ describe('Auth, guards, errors, CORS, static (e2e)', () => {
       ['officer', 'post', '/requisitions/6/cancel'],
       ['officer', 'post', '/purchase-requests'],
       ['officer', 'get', '/purchase-requests/mine'],
+      ['officer', 'patch', '/auth/me'],
     ] as const)('%s %s %s -> 403', async (who, method, path) => {
       const res = await ctx
         .as(who)
         [method](path, method === 'get' ? undefined : {})
         .expect(403);
       expect(res.body).toEqual({ error: { code: 'FORBIDDEN', message: 'คุณไม่มีสิทธิ์ใช้งานส่วนนี้' } });
+    });
+  });
+
+  describe('PATCH /auth/me', () => {
+    it('saves only the signed-in requester profile and permits clearing the position', async () => {
+      const requester = ctx.as('requester1');
+      const original = (await requester.get('/auth/me').expect(200)).body;
+      try {
+        const saved = await requester.patch('/auth/me', { name: '  สมชาย ใจดี  ' }).expect(200);
+        expect(saved.body).toEqual({ ...original, name: 'สมชาย ใจดี' });
+        await requester.patch('/auth/me', { position: null }).expect(200);
+        const current = await requester.get('/auth/me').expect(200);
+        expect(current.body).toEqual({ ...saved.body, position: null });
+        const other = await ctx.as('requester2').get('/auth/me').expect(200);
+        expect(other.body.name).toBe(ACCOUNTS.requester2.name);
+      } finally {
+        await requester.patch('/auth/me', { name: original.name, position: original.position }).expect(200);
+      }
+    });
+
+    it('rejects invalid names, empty updates, and identity changes', async () => {
+      for (const body of [{ name: ' ' }, {}, { name: 'สมชาย', role: 'OFFICER' }, { id: 2, name: 'สมชาย' }]) {
+        const res = await ctx.as('requester1').patch('/auth/me', body).expect(400);
+        expectError(res.body, 'VALIDATION_ERROR');
+      }
+      await ctx.http().patch(`${API}/auth/me`).send({ name: 'สมชาย' }).expect(401);
     });
   });
 

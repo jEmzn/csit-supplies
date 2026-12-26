@@ -86,8 +86,26 @@ export async function openReview(page: Page) {
   await expect(page).toHaveURL(/\/requisitions\/new\/review/);
 }
 
-/** Submit the reviewed draft and return the requisition number from its detail page. */
+export async function signReview(page: Page) {
+  await page.getByRole('button', { name: 'เซ็นลายเซ็น', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'เซ็นลายเซ็น' });
+  const pad = dialog.getByRole('img', { name: 'ช่องเซ็นลายเซ็น' });
+  await pad.scrollIntoViewIfNeeded();
+  const box = (await pad.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.65);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.28, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.58, box.y + box.height * 0.62, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.76, box.y + box.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'ใช้ลายเซ็น' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('review-signature-warning')).toHaveCount(0);
+}
+
+/** Sign and submit the reviewed draft, then return the requisition number. */
 export async function submitReview(page: Page) {
+  if (await page.getByTestId('review-signature-warning').count()) await signReview(page);
   await page.getByTestId('review-submit').click();
   await expect(page).toHaveURL(/\/requisitions\/\d+$/);
   const number = (await page.getByTestId('req-number').textContent())!.match(/REQ-\d{6}-\d{4}/)![0];

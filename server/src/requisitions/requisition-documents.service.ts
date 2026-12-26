@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { RequisitionDocumentSignatures } from '@prisma/client';
-import sharp from 'sharp';
 import type { AuthUser } from '../auth/auth.types';
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-codes';
@@ -10,10 +9,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { requisitionInclude, toRequisitionDto, type RequisitionDto } from './requisition.mapper';
 import { renderRequisitionPdf, signatureDataUrl } from './requisition-pdf';
 import { PREPARED_OR_LATER } from './requisition-status';
+import { normalizeSignature } from './requisition-signature';
 
 const APPROVER_ID = 1;
 
-function documentRevision(requisition: RequisitionDto, signatures: RequisitionDocumentSignatures) {
+function documentRevision(
+  requisition: RequisitionDto,
+  signatures: RequisitionDocumentSignatures,
+  requesterSignature?: Uint8Array,
+) {
   // delivery progress (status / courier / evidence) is not printed, so it must not change the revision
   const { status: _status, delivery: _delivery, ...printed } = requisition;
   return createHash('sha256')
@@ -24,6 +28,7 @@ function documentRevision(requisition: RequisitionDto, signatures: RequisitionDo
         signatureDataUrl(signatures.approverSignatureImage),
         signatures.officerName,
         signatureDataUrl(signatures.officerSignatureImage),
+        requesterSignature ? signatureDataUrl(requesterSignature) : null,
       ]),
     )
     .digest('hex');
@@ -36,25 +41,6 @@ function requireRevision(expected: string | undefined, current: string) {
       ErrorCode.INVALID_STATUS_TRANSITION,
       'ข้อมูลใบเบิกหรือลายเซ็นมีการเปลี่ยนแปลง กรุณาเปิดตัวอย่างใหม่ก่อนบันทึก',
     );
-  }
-}
-
-async function normalizeSignature(buffer?: Buffer): Promise<Uint8Array<ArrayBuffer>> {
-  const invalid = () => AppException.field('signature', 'กรุณาเลือกไฟล์ลายเซ็น PNG หรือ JPEG ที่เปิดได้');
-  if (!buffer?.length) throw invalid();
-
-  try {
-    const image = sharp(buffer, { failOn: 'error', limitInputPixels: 16_000_000 });
-    const { format, pages } = await image.metadata();
-    if ((format !== 'png' && format !== 'jpeg') || (pages ?? 1) > 1) throw invalid();
-    const png = await image
-      .rotate()
-      .resize(720, 300, { fit: 'inside', withoutEnlargement: true })
-      .png()
-      .toBuffer();
-    return Uint8Array.from(png);
-  } catch {
-    throw invalid();
   }
 }
 
@@ -97,7 +83,7 @@ export class RequisitionDocumentsService {
   async getPdf(id: number, options?: { revision?: string }) {
     const requisition = await this.prisma.requisition.findUnique({
       where: { id },
-      include: { ...requisitionInclude, documentSignatures: true },
+      include: { ...requisitionInclude, documentSignatures: true, requesterSignature: true },
     });
     if (!requisition) throw AppException.notFound();
     // PREPARED and every later delivery stage keep the prepared document available
@@ -109,18 +95,19 @@ export class RequisitionDocumentsService {
     const signatures =
       requisition.documentSignatures ??
       (await this.currentSignatures(id, requisition.preparedById));
-    const revision = documentRevision(data, signatures);
+    const requesterSignature = requisition.requesterSignature?.image;
+    const revision = documentRevision(data, signatures, requesterSignature);
     requireRevision(options?.revision, revision);
-    const pdf = await renderRequisitionPdf(data, requisition.preparedAt, signatures);
+    const pdf = await renderRequisitionPdf(data, requisition.preparedAt, signatures, requesterSignature);
 
     if (options && !requisition.documentSignatures) {
       const saved = await this.saveDocumentSignatures(signatures);
       if (saved !== signatures) {
-        const savedRevision = documentRevision(data, saved);
+        const savedRevision = documentRevision(data, saved, requesterSignature);
         requireRevision(options.revision, savedRevision);
         return {
           number: requisition.number,
-          pdf: await renderRequisitionPdf(data, requisition.preparedAt, saved),
+          pdf: await renderRequisitionPdf(data, requisition.preparedAt, saved, requesterSignature),
           revision: savedRevision,
         };
       }

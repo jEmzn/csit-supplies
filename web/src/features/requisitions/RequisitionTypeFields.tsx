@@ -86,7 +86,7 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
   return (
     <div className="grid min-w-0 gap-3">
       {showType && <fieldset
-        className={cn("min-w-0", asCards && "grid gap-3")}
+        className={cn("min-w-0", asCards && "grid gap-2")}
         aria-describedby={errors.type ? `${typeGroup}-error` : undefined}
       >
         <legend className="sr-only">{COMMON_TEXT.requisitionType}</legend>
@@ -97,13 +97,13 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
             <div
               key={type}
               className={asCards ? cn(
-                "relative rounded-lg border p-3 transition-colors",
+                "relative rounded-md border p-2 transition-colors",
                 selected ? "border-primary-500 bg-primary-50" : "border-line bg-surface hover:border-primary-300",
               ) : undefined}
               data-testid={asCards ? `review-type-card-${type}` : undefined}
             >
               <label className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-1 text-sm", asCards
-                ? "font-semibold text-primary after:absolute after:inset-0 after:rounded-lg has-[:focus-visible]:after:outline-2 has-[:focus-visible]:after:outline-offset-2 has-[:focus-visible]:after:outline-accent-500"
+                ? "font-semibold text-primary after:absolute after:inset-0 after:rounded-md has-[:focus-visible]:after:outline-2 has-[:focus-visible]:after:outline-offset-2 has-[:focus-visible]:after:outline-accent-500"
                 : "hover:bg-primary-50")}>
                 <input
                   type="radio"
@@ -117,7 +117,7 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
                 {REQUISITION_TYPE_LABEL[type]}
                 {asCards && <Check aria-hidden className={cn("ms-auto size-4 shrink-0", !selected && "invisible")} />}
               </label>
-              {asCards && type === "ROOM_ACTIVITY" && <div className="pointer-events-none relative z-10 mt-2 grid gap-3 [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_label]:pointer-events-auto">{locationFields}</div>}
+              {asCards && type === "ROOM_ACTIVITY" && <div className="pointer-events-none relative z-10 mt-1 grid gap-2 [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_label]:pointer-events-auto">{locationFields}</div>}
             </div>
           );
         })}

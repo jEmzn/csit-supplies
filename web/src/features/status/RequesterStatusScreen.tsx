@@ -12,7 +12,6 @@ import { requesterStatusPath } from "@/lib/nav";
 import { MyRequisitionsScreen } from "@/features/requisitions/MyRequisitionsScreen";
 import { MyPurchaseRequestsScreen } from "@/features/purchase/MyPurchaseRequestsScreen";
 import { CardSection, PageHeader } from "@/components/patterns/PageSections";
-import { RequesterNavigation } from "@/components/layout/RequesterNavigation";
 import { SelectField } from "@/components/patterns/FormFields";
 import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { Input } from "@/components/ui/shadcn/input";
@@ -62,31 +61,28 @@ export function RequesterStatusScreen() {
         }}
         className="flex min-w-0 flex-1 flex-col gap-3 max-md:[&_.table-viewport]:min-h-0 max-md:[&_.table-viewport]:flex-none max-md:[&_.table-viewport]:overflow-visible md:grid md:min-h-0 md:grid-cols-[var(--requester-sidebar-width)_minmax(0,1fr)] md:gap-5"
       >
-        <div className="flex min-w-0 flex-col gap-3 self-start max-md:w-full">
-          <RequesterNavigation />
-          <CardSection className="p-3 sm:p-4">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-1">
-              <label className="relative">
-                <span className="sr-only">{text.search}</span>
-                <Search aria-hidden className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted" />
-                <Input type="search" className="pl-9 text-sm" placeholder={tab === "requisitions" ? text.searchRequisition : text.searchPurchase} value={active.search} onChange={(event) => update({ search: event.target.value })} />
-              </label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant={active.status || active.month ? "secondary" : "outline"} size="icon" className="md:hidden" aria-label={text.filters} title={text.filters}>
-                    <SlidersHorizontal aria-hidden />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" aria-label={text.filters} className="grid w-60 gap-3 md:hidden">
-                  <HistoryFilterFields filters={active} statuses={statuses} statusLabel={statusLabel} update={update} />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="mt-3 hidden gap-3 md:grid">
-              <HistoryFilterFields filters={active} statuses={statuses} statusLabel={statusLabel} update={update} />
-            </div>
-          </CardSection>
-        </div>
+        <CardSection className="min-w-0 self-start p-3 max-md:w-full sm:p-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-1">
+            <label className="relative">
+              <span className="sr-only">{text.search}</span>
+              <Search aria-hidden className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted" />
+              <Input type="search" className="pl-9 text-sm" placeholder={tab === "requisitions" ? text.searchRequisition : text.searchPurchase} value={active.search} onChange={(event) => update({ search: event.target.value })} />
+            </label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant={active.status || active.month ? "secondary" : "outline"} size="icon" className="md:hidden" aria-label={text.filters} title={text.filters}>
+                  <SlidersHorizontal aria-hidden />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" aria-label={text.filters} className="grid w-60 gap-3 md:hidden">
+                <HistoryFilterFields filters={active} statuses={statuses} statusLabel={statusLabel} update={update} />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="mt-3 hidden gap-3 md:grid">
+            <HistoryFilterFields filters={active} statuses={statuses} statusLabel={statusLabel} update={update} />
+          </div>
+        </CardSection>
         <CardSection className="flex min-w-0 flex-1 flex-col gap-4 md:min-h-0">
           <TabsList aria-label={COMMON_TEXT.itemStatus} className="mx-0 flex w-full shrink-0 rounded-lg border border-line bg-primary-50 p-1">
             <TabsTrigger value="requisitions" className={VIEW_TRIGGER}>{COMMON_TEXT.myRequisitions}</TabsTrigger>

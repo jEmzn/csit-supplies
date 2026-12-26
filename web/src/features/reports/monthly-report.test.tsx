@@ -39,11 +39,13 @@ describe("MonthlyReportView (S-09)", () => {
     const rows = screen.getAllByTestId("summary-row");
     expect(rows.map((row) => row.getAttribute("data-code"))).toEqual(["PP-001", "ST-001", "PP-002"]);
     expect(within(rows[1]).getByTestId("carried-over")).toHaveTextContent("36");
+    expect(within(rows[1]).getByTestId("carried-over")).toHaveAttribute("data-label", "ยอดตั้งต้น");
     expect(within(rows[1]).getByTestId("issued")).toHaveTextContent("6");
     expect(within(rows[1]).getByTestId("closing")).toHaveTextContent("30");
+    expect(within(rows[1]).getByTestId("closing")).toHaveAttribute("data-label", "ยอดคงเหลือ");
     expect(screen.getByText("สรุปยอดวัสดุ พฤศจิกายน 2569")).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
-      "รหัสวัสดุ", "ชื่อวัสดุ", "หน่วยนับ", "ยอดคงเหลือ", "รับเข้า", "ยอดจ่ายจริง", "ยอดคงเหลือ",
+      "รหัสวัสดุ", "ชื่อวัสดุ", "หน่วยนับ", "ยอดตั้งต้น", "รับเข้า", "ยอดจ่ายจริง", "ยอดคงเหลือ",
     ]);
   });
 

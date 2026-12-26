@@ -13,12 +13,13 @@ import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
 import { REQUESTER_STATUS_PATH } from "@/lib/nav";
 import { Button } from "@/components/ui/shadcn/button";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
-import { PageBackLink } from "@/components/patterns/PageSections";
-import { RequestDetailLayout } from "@/components/patterns/RequestDetailLayout";
+import { RequestDetailFallback, RequestDetailLayout } from "@/components/patterns/RequestDetailLayout";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { requisitionInfoItems, RequisitionTimeline } from "./RequisitionParts";
+
+const back = { href: REQUESTER_STATUS_PATH, label: REQUISITIONS_TEXT.backToMyRequisitions };
 
 /** S-04 รายละเอียดใบเบิกวัสดุของฉัน: timeline, ขอ/จ่ายจริง, ปุ่มยกเลิก (เฉพาะ PENDING) */
 export function MyRequisitionDetailScreen() {
@@ -54,14 +55,11 @@ export function MyRequisitionDetailScreen() {
     },
   });
 
-  const backLink = <PageBackLink href={REQUESTER_STATUS_PATH} label={REQUISITIONS_TEXT.backToMyRequisitions} />;
-
   if (q.isError || !q.data) {
     return (
-      <div className="space-y-3">
-        {backLink}
+      <RequestDetailFallback title={REQUISITIONS_TEXT.requisitionInfo} back={back}>
         {q.isLoading ? <LoadingState /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-      </div>
+      </RequestDetailFallback>
     );
   }
   const r = q.data;
@@ -73,16 +71,11 @@ export function MyRequisitionDetailScreen() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 lg:min-h-0">
-      <header className="flex shrink-0 flex-wrap items-center gap-2">
-        {backLink}
-        <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">
-          <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
-          <span data-testid="req-number">{r.number}</span>
-        </h1>
-      </header>
-
       <RequestDetailLayout
-        infoTitle={REQUISITIONS_TEXT.requisitionInfo}
+        heading={{
+          title: REQUISITIONS_TEXT.requisitionInfo,
+          back,
+        }}
         status={{ code: r.status, label: requisitionStatusText(r.status, r.fulfillmentMethod) }}
         info={[
           ...requisitionInfoItems(r, { compact: true }),

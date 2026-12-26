@@ -42,7 +42,7 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
 
   return (
     <>
-      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
         <TextField label={STOCK_TEXT.search} type="search" placeholder={COMMON_TEXT.searchByNameOrCode} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="stock-search" id="stock-search" wrapperClassName="col-span-2 min-w-0 sm:col-span-1" />
         <SelectField label={COMMON_TEXT.category} value={categoryId} onValueChange={(value) => setCategoryId(value)} data-testid="stock-category" id="stock-category" wrapperClassName="min-w-0">
           <option value="">{STOCK_TEXT.allCategories}</option>
@@ -54,7 +54,7 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
         </SelectField>
         {receiveAction}
       </div>
-      <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="mt-2 flex min-h-0 min-w-0 flex-1 flex-col">
         {list.isLoading ? (
           <LoadingState />
         ) : list.isError ? (
@@ -137,7 +137,7 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
   });
   return (
     <>
-      <div className="flex shrink-0 items-end justify-between gap-3">
+      <div className="flex shrink-0 items-end justify-between gap-2">
         <SelectField
           label={STOCK_TEXT.filterByMaterial}
           value={materialId}
@@ -158,7 +158,7 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
         </SelectField>
         {receiveAction}
       </div>
-      <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="mt-2 flex min-h-0 min-w-0 flex-1 flex-col">
         {q.isLoading ? (
           <LoadingState />
         ) : q.isError ? (
@@ -233,7 +233,7 @@ export function StockScreen() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader title={COMMON_TEXT.stock} />
-      <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col p-2.5 sm:p-3">
         <Tabs
           items={[
             { value: "balance" as const, label: COMMON_TEXT.stock, testId: "tab-balance" },
@@ -248,7 +248,7 @@ export function StockScreen() {
             </Button>
           )}
         >
-          <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="mt-2 flex min-h-0 min-w-0 flex-1 flex-col">
             {tab === "balance" ? (
               <BalanceTab categories={categories.data ?? []} onManage={setMaterialDialog} onReceive={(id) => setReceiveFor({ open: true, materialId: id })} receiveAction={receiveAction} />
             ) : (

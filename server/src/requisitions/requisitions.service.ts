@@ -53,7 +53,11 @@ export class RequisitionsService {
    * 3. inside one transaction: re-check `available` (BR-6) -> 409 listing every short item
    * 4. number REQ-YYYYMM-NNNN (BR-7), status PENDING (BR-8), notify all officers, commit
    */
-  async create(user: AuthUser, input: CreateRequisitionInput): Promise<RequisitionDto> {
+  async create(
+    user: AuthUser,
+    input: CreateRequisitionInput,
+    signatureImage: Uint8Array<ArrayBuffer>,
+  ): Promise<RequisitionDto> {
     const materialIds = input.items.map((i) => i.materialId);
     const id = await this.stock.runExclusive(() =>
       this.prisma.$transaction(async (tx) => {
@@ -97,6 +101,7 @@ export class RequisitionsService {
           location,
           delivery,
           purpose: input.purpose,
+          signatureImage,
           items: input.items.map((i) => ({
             materialId: i.materialId,
             requestedQty: i.requestedQty,
@@ -124,6 +129,7 @@ export class RequisitionsService {
       /** Defaults to PICKUP (e.g. the requisition created from a purchase request). */
       delivery?: ResolvedDelivery;
       purpose: string | null;
+      signatureImage?: Uint8Array<ArrayBuffer>;
       items: { materialId: number; requestedQty: number; materialName: string; unit: string }[];
     },
   ): Promise<{ id: number; number: string }> {
@@ -143,6 +149,9 @@ export class RequisitionsService {
         ...data.location,
         ...(data.delivery ?? PICKUP_DELIVERY),
         purpose: data.purpose,
+        requesterSignature: data.signatureImage
+          ? { create: { image: data.signatureImage } }
+          : undefined,
         status: 'PENDING',
         requestedAt,
         items: {

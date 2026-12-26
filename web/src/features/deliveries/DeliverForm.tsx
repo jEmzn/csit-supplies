@@ -60,7 +60,7 @@ export function DeliverForm({ method, submitting, onSubmit }: {
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-3" data-testid="deliver-form">
-      <div className="grid gap-0.5 rounded-lg border border-primary-500 bg-primary-50 p-3 text-sm" data-testid="deliver-method">
+      <div className="grid gap-0.5 rounded-md border border-primary-500 bg-primary-50 p-2 text-sm" data-testid="deliver-method">
         <span className="text-[0.8125rem] text-muted">{DELIVERIES_TEXT.deliverMethod}</span>
         <span className="font-semibold text-primary">{HANDOVER_METHOD_LABEL[method]}</span>
         <span className="text-[0.8125rem] leading-snug text-muted">{dropOff ? DELIVERIES_TEXT.deliverDropOffHint : DELIVERIES_TEXT.deliverHandOverHint}</span>

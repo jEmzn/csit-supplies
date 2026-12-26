@@ -33,7 +33,7 @@ export function OfficerSidebar({ counts, collapsed, onToggle }: {
     >
       <nav
         aria-label={LAYOUT_TEXT.mainMenu}
-        className={cn("py-4", collapsed ? "px-2" : "px-3 xl:px-4")}
+        className={cn("py-3", collapsed ? "px-2" : "px-3")}
         data-testid="main-nav"
       >
         <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-between gap-2 px-1")}>
@@ -51,7 +51,7 @@ export function OfficerSidebar({ counts, collapsed, onToggle }: {
             {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
           </Button>
         </div>
-        <Separator className="mb-3 mt-2" />
+        <Separator className="my-2" />
         <ul id="officer-menu-items" className="grid gap-1">
           {MENU_BY_ROLE.OFFICER.map((item) => {
             const active = isMenuActive(item, pathname);

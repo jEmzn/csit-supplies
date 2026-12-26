@@ -3,25 +3,47 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackageCheck, Truck, Undo2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { api, type DeliverRequest } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
 import type { Requisition } from "@/api/types";
 import { COMMON_TEXT } from "@/constants/common";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
+import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
-import { CardSection, PageBackLink } from "@/components/patterns/PageSections";
-import { StatusBadge } from "@/components/patterns/StatusBadge";
+import { CardSection } from "@/components/patterns/PageSections";
+import { RequestDetailFallback, RequestDetailLayout } from "@/components/patterns/RequestDetailLayout";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
+import { cn } from "@/lib/cn";
 import { formatThaiDate, todayBangkok } from "@/lib/date";
+import { requisitionStatusText } from "@/lib/labels";
 import { COURIER_DELIVERIES_PATH } from "@/lib/nav";
 import { useToast } from "@/providers/ToastProvider";
 import { RequisitionTimeline } from "@/features/requisitions/RequisitionParts";
 import { DeliverForm } from "./DeliverForm";
-import { DeliveryDetailsCard } from "./DeliveryParts";
+import { deliveryInfoItems } from "./DeliveryParts";
 import { DeliveryPhotos } from "./DeliveryPhotos";
+
+const back = { href: COURIER_DELIVERIES_PATH, label: DELIVERIES_TEXT.backToQueue };
+const PHONE_QUERY = "(max-width: 47.999rem)";
+
+function subscribePhone(onChange: () => void) {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** Phones get the step actions in a sticky bottom bar (one-handed use). */
+function useIsPhone() {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
 
 type Action = "accept" | "release" | "start";
 
@@ -43,6 +65,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
   const toast = useToast();
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const isPhone = useIsPhone();
   const d = r.delivery!;
   const notYetDue = d.date > todayBangkok();
 
@@ -89,57 +112,73 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
     },
   });
 
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <header className="flex shrink-0 flex-wrap items-center gap-2">
-        <PageBackLink href={COURIER_DELIVERIES_PATH} label={DELIVERIES_TEXT.backToQueue} />
-        <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">
-          <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
-          <span data-testid="req-number">{r.number}</span>
-        </h1>
-        <StatusBadge status={r.status} fulfillmentMethod="DELIVERY" />
-      </header>
+  const actionSize = isPhone ? "default" : "sm";
+  const actions = (r.status === "PREPARED" || r.status === "ASSIGNED") && (
+    <>
+      {r.status === "PREPARED" && (
+        <Button variant="accent" size={actionSize} onClick={() => setConfirm("accept")} data-testid="accept-delivery"><PackageCheck aria-hidden />{DELIVERIES_TEXT.accept}</Button>
+      )}
+      {r.status === "ASSIGNED" && (
+        <>
+          <Button variant="accent" size={actionSize} onClick={() => setConfirm("start")} disabled={notYetDue} data-testid="start-delivery"><Truck aria-hidden />{DELIVERIES_TEXT.start}</Button>
+          <Button variant="outline" size={actionSize} onClick={() => setConfirm("release")} data-testid="release-delivery"><Undo2 aria-hidden />{DELIVERIES_TEXT.release}</Button>
+          {notYetDue && <p className="text-sm text-muted md:self-center" data-testid="not-yet-due">{DELIVERIES_TEXT.notYetDue(formatThaiDate(d.date))}</p>}
+        </>
+      )}
+    </>
+  );
 
+  return (
+    // the deliver form sits below the layout, so the page scrolls instead of fitting the viewport
+    <div className={cn("flex min-w-0 flex-1 flex-col gap-3 sm:gap-4", r.status !== "OUT_FOR_DELIVERY" && "lg:min-h-0")} data-testid="delivery-details">
       {notice && <Alert variant="destructive" data-testid="status-notice">{notice}</Alert>}
 
-      <DeliveryDetailsCard delivery={d}>
-        <p className="text-sm"><span className="text-muted">{DELIVERIES_TEXT.requester}: </span><span className="font-medium" data-testid="delivery-requester">{r.requester.name}</span></p>
-        <DeliveryPhotos photos={d.photos} />
-      </DeliveryDetailsCard>
-
-      <CardSection title={DELIVERIES_TEXT.materialsToDeliver} className="p-3 sm:p-4">
-        <ul className="divide-y divide-line text-sm" data-testid="delivery-items">
-          {r.items.map((item) => (
-            <li key={item.materialId} className="flex justify-between gap-3 py-2">
-              <span className="min-w-0 wrap-break-word">{item.materialName}<span className="block text-muted">{item.materialCode}</span></span>
-              <span className="whitespace-nowrap font-semibold">{item.issuedQty ?? item.requestedQty} {item.unit}</span>
-            </li>
-          ))}
-        </ul>
-      </CardSection>
-
-      <CardSection className="p-3 sm:p-4">
-        <RequisitionTimeline requisition={r} />
-      </CardSection>
+      <RequestDetailLayout
+        heading={{ title: REQUISITIONS_TEXT.requisitionInfo, back }}
+        status={{ code: r.status, label: requisitionStatusText(r.status, "DELIVERY") }}
+        info={[
+          { label: COMMON_TEXT.requisitionNumber, value: r.number, testId: "req-number" },
+          { label: DELIVERIES_TEXT.requester, value: r.requester.name, testId: "delivery-requester" },
+          ...deliveryInfoItems(d).map((item) => ({ ...item, className: "col-span-full" })),
+        ]}
+        tracking={
+          <>
+            <RequisitionTimeline requisition={r} />
+            {d.photos.length > 0 && <div className="mt-3"><DeliveryPhotos photos={d.photos} /></div>}
+          </>
+        }
+        trackingAction={!isPhone && actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+        itemsLabel={DELIVERIES_TEXT.materialsToDeliver}
+      >
+        <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2" data-testid="delivery-items">
+          <thead>
+            <tr>
+              <th className="w-px">{COMMON_TEXT.code}</th>
+              <th>{COMMON_TEXT.material}</th>
+              <th className="num w-px">{DELIVERIES_TEXT.issuedQty}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.items.map((item) => (
+              <tr key={item.materialId}>
+                <td className="whitespace-nowrap" data-label={COMMON_TEXT.code}>{item.materialCode ?? COMMON_TEXT.unavailable}</td>
+                <td data-label={COMMON_TEXT.material}><span className="font-semibold wrap-break-word">{item.materialName}</span></td>
+                <td className="num whitespace-nowrap" data-label={DELIVERIES_TEXT.issuedQty}>{item.issuedQty ?? item.requestedQty} {item.unit}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </RequestDetailLayout>
 
       {r.status === "OUT_FOR_DELIVERY" && (
-        <CardSection title={DELIVERIES_TEXT.deliverFormTitle} className="p-3 sm:p-4">
+        <CardSection title={DELIVERIES_TEXT.deliverFormTitle} className="shrink-0 p-3 sm:p-4">
           <DeliverForm method={d.handoverMethod} submitting={deliver.isPending} onSubmit={(body) => deliver.mutate(body)} />
         </CardSection>
       )}
 
-      {(r.status === "PREPARED" || r.status === "ASSIGNED") && (
-        <div className="sticky bottom-0 z-10 -mx-(--app-page-gutter) mt-auto grid gap-2 border-t border-line bg-canvas px-(--app-page-gutter) py-2 md:static md:mx-0 md:flex md:border-0 md:bg-transparent md:p-0">
-          {r.status === "PREPARED" && (
-            <Button variant="accent" onClick={() => setConfirm("accept")} data-testid="accept-delivery"><PackageCheck aria-hidden />{DELIVERIES_TEXT.accept}</Button>
-          )}
-          {r.status === "ASSIGNED" && (
-            <>
-              <Button variant="accent" onClick={() => setConfirm("start")} disabled={notYetDue} data-testid="start-delivery"><Truck aria-hidden />{DELIVERIES_TEXT.start}</Button>
-              <Button variant="outline" onClick={() => setConfirm("release")} data-testid="release-delivery"><Undo2 aria-hidden />{DELIVERIES_TEXT.release}</Button>
-              {notYetDue && <p className="text-sm text-muted md:self-center" data-testid="not-yet-due">{DELIVERIES_TEXT.notYetDue(formatThaiDate(d.date))}</p>}
-            </>
-          )}
+      {isPhone && actions && (
+        <div className="sticky bottom-0 z-10 -mx-(--app-page-gutter) mt-auto grid gap-2 border-t border-line bg-canvas px-(--app-page-gutter) py-2">
+          {actions}
         </div>
       )}
 
@@ -165,10 +204,9 @@ export function CourierDeliveryDetailScreen() {
   const q = useQuery({ queryKey: ["deliveries", "detail", id], queryFn: () => api.delivery(id), enabled: Number.isFinite(id) });
   if (q.isLoading || q.isError || !q.data) {
     return (
-      <div className="space-y-3">
-        <PageBackLink href={COURIER_DELIVERIES_PATH} label={DELIVERIES_TEXT.backToQueue} />
+      <RequestDetailFallback title={REQUISITIONS_TEXT.requisitionInfo} back={back}>
         {q.isLoading ? <LoadingState /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-      </div>
+      </RequestDetailFallback>
     );
   }
   return <CourierDeliveryBody key={q.data.id} requisition={q.data} />;

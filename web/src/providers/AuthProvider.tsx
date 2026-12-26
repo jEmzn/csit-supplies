@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { clearToken, getToken, setToken, setUnauthorizedHandler } from "@/api/client";
-import type { User } from "@/api/types";
+import type { UpdateProfileRequest, User } from "@/api/types";
 import { DRAFT_STORAGE_KEY } from "./DraftProvider";
 
 export type AuthStatus = "loading" | "authed" | "anon";
@@ -15,6 +15,7 @@ export interface AuthContextValue {
   user: User | null;
   status: AuthStatus;
   login: (email: string, password: string) => Promise<User>;
+  updateProfile: (body: UpdateProfileRequest) => Promise<User>;
   logout: () => void;
 }
 
@@ -85,7 +86,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace("/login");
   }, [reset, router]);
 
-  const value = useMemo(() => ({ user, status, login, logout }), [user, status, login, logout]);
+  const updateProfile = useCallback(async (body: UpdateProfileRequest) => {
+    const token = getToken();
+    const updatedUser = await api.updateProfile(body);
+    if (token === getToken()) {
+      setUser((current) => current?.id === updatedUser.id ? updatedUser : current);
+      void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
+      void queryClient.invalidateQueries({ queryKey: ["purchase-requests"] });
+    }
+    return updatedUser;
+  }, [queryClient]);
+
+  const value = useMemo(() => ({ user, status, login, updateProfile, logout }), [user, status, login, updateProfile, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

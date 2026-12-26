@@ -1,5 +1,6 @@
 import { COMMON_TEXT } from "@/constants/common";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
+import { LAYOUT_TEXT } from "@/constants/layout";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import type { Notification, Role } from "@/api/types";
 
@@ -11,6 +12,7 @@ export const HOME_BY_ROLE: Record<Role, string> = {
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
 export const REQUESTER_STATUS_PATH = "/requisitions/status";
+export const REQUESTER_PROFILE_PATH = "/profile";
 export const REQUISITION_SIGNATURES_PATH = "/officer/requisition-signatures";
 export const COURIER_DELIVERIES_PATH = "/courier/deliveries";
 export const COURIER_HISTORY_PATH = "/courier/deliveries/history";
@@ -40,6 +42,7 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
   REQUESTER: [
     { href: "/requisitions/new", label: COMMON_TEXT.newRequisition, testId: "nav-new-requisition", match: ["/requisitions/new"] },
     { href: REQUESTER_STATUS_PATH, label: COMMON_TEXT.itemStatus, testId: "nav-item-status", match: ["/requisitions", "/purchase-requests"], exclude: ["/requisitions/new", "/purchase-requests/new"] },
+    { href: REQUESTER_PROFILE_PATH, label: LAYOUT_TEXT.profile, testId: "nav-profile" },
   ],
   OFFICER: [
     { href: "/officer/reports/monthly", label: COMMON_TEXT.monthlyReport, testId: "nav-officer-report" },

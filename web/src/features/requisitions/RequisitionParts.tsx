@@ -29,6 +29,7 @@ export function requisitionInfoItems(r: Requisition, { officer, locationEditor, 
   const type = { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(r.type), testId: "req-type", className: fullWidth };
 
   return [
+    { label: COMMON_TEXT.requisitionNumber, value: r.number, testId: "req-number" },
     { label: COMMON_TEXT.requester, value: r.requester.name, testId: "req-requester" },
     { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at", className: location.length ? undefined : fullWidth },
     ...(compact ? [...location, type] : [type, ...location]),
@@ -53,17 +54,18 @@ export function requisitionInfoItems(r: Requisition, { officer, locationEditor, 
   ];
 }
 
-export function RequisitionStatusCard({ requisition: r, officerActions, locationEditor }: StatusCardProps) {
+export function RequisitionStatusCard({ requisition: r, officerActions, locationEditor, heading }: StatusCardProps & { heading: ReactNode }) {
   return (
-    <CardSection className="grid shrink-0 gap-3 p-3 sm:p-4">
-      <section aria-label={REQUISITIONS_TEXT.requisitionInfo} className="min-w-0">
+    <CardSection className="grid shrink-0 gap-2 p-2.5 sm:p-3">
+      <section aria-label={REQUISITIONS_TEXT.requisitionInfo} className="grid min-w-0 gap-2">
+        {heading}
         <DetailList
           className="grid-cols-2 gap-x-4 gap-y-2 text-sm xl:grid-cols-4 [&_dd]:wrap-break-word"
           items={requisitionInfoItems(r, { officer: Boolean(officerActions), locationEditor })}
         />
       </section>
-      <section className="min-w-0 border-t border-line pt-3">
-        <h2 className="mb-3 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
+      <section className="min-w-0 border-t border-line pt-2">
+        <h2 className="mb-2 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
         <RequisitionTimeline requisition={r} officerActions={officerActions} />
       </section>
     </CardSection>

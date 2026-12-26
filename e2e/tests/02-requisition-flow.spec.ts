@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   addToCart, card, chooseRoom, confirmModal, findMaterial, login, loginInNewContext,
-  openNotification, openReview, submitReview, USERS,
+  openNotification, openReview, signReview, submitReview, USERS,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -15,13 +15,17 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('requisition-type-fields')).toHaveCount(0);
     const search = page.getByTestId('material-search');
-    await expect(page.getByRole('heading', { name: 'รายการวัสดุ' }).locator('..').getByTestId('material-search')).toBeVisible();
+    await expect(page.getByTestId('material-list-header').getByTestId('material-search')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'รายการวัสดุ', exact: true })).toHaveCount(0);
     await expect(search).toHaveClass(/rounded-full/);
     expect((await search.boundingBox())!.width).toBeGreaterThan(256);
-    await expect(page.getByTestId('cart-empty')).toHaveText('ยังไม่มีรายการ');
-    await expect(page.locator('main').getByTestId('main-nav').getByTestId('nav-new-requisition')).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByTestId('requester-header-nav')).toBeHidden();
-    await expect(page.locator('header')).toHaveCSS('border-bottom-width', '4px');
+    await expect(page.getByTestId('cart-empty')).toHaveText('ยังไม่มีวัสดุในตะกร้า');
+    await expect(page.getByTestId('go-review')).toBeDisabled();
+    const headerNav = page.locator('header').getByTestId('requester-header-nav');
+    await expect(headerNav.getByTestId('nav-new-requisition')).toHaveAttribute('aria-current', 'page');
+    await expect(headerNav.getByTestId('nav-item-status')).toHaveText('ประวัติ');
+    await expect(headerNav.getByTestId('nav-profile')).toHaveAttribute('href', '/profile');
+    await expect(page.locator('header')).toHaveCSS('border-bottom-width', '0px');
     const desktopFilters = page.getByTestId('desktop-material-filters');
     await expect(desktopFilters.getByRole('checkbox').first()).toBeVisible();
     await expect(desktopFilters.getByRole('radio', { name: 'ชื่อ ก–ฮ' })).toBeChecked();
@@ -42,29 +46,41 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
       const stickySearch = Math.abs(positions()[2] - after[2]) <= 1;
       const header = main.querySelector('[data-testid="material-list-header"]')!;
       const headerTop = header.getBoundingClientRect().top;
-      const backdrop = header.parentElement!;
-      const roundedHeader = parseFloat(getComputedStyle(header).borderTopLeftRadius) > 0;
-      const cleanBackdrop = getComputedStyle(backdrop).backgroundColor === getComputedStyle(document.body).backgroundColor
-        && getComputedStyle(backdrop.parentElement!).boxShadow === 'none';
-      const navigationTop = main.querySelector('[data-testid="main-nav"]')!.getBoundingClientRect().top;
+      const filterTop = main.querySelector('[data-testid="desktop-material-filters"]')!.closest('[data-slot="card"]')!.getBoundingClientRect().top;
       const cartTop = main.querySelector('[data-testid="cart"]')!.getBoundingClientRect().top;
-      const alignedHeader = Math.abs(headerTop - navigationTop) <= 1 && Math.abs(headerTop - cartTop) <= 1;
+      const alignedHeader = Math.abs(headerTop - filterTop) <= 1 && Math.abs(headerTop - cartTop) <= 1;
+      const catalogue = main.querySelector('[data-testid="material-list"]')!;
+      const cleanBackdrop = getComputedStyle(header).backgroundColor === getComputedStyle(document.body).backgroundColor
+        && !header.closest('[data-slot="card"]') && !catalogue.closest('[data-slot="card"]');
+      const search = main.querySelector('[data-testid="material-search"]')!.getBoundingClientRect();
+      const purchase = main.querySelector('[data-testid="open-purchase-request"]')!.getBoundingClientRect();
+      const views = main.querySelector('[role="group"][aria-label="มุมมองรายการวัสดุ"]')!.getBoundingClientRect();
+      const toolbar = header.getBoundingClientRect();
+      const searchFillsRow = Math.abs(search.left - toolbar.left) <= 1
+        && Math.abs(views.right - toolbar.right) <= 1 && views.left >= purchase.right
+        && Math.abs(purchase.left - search.right - parseFloat(getComputedStyle(header).columnGap)) <= 1;
       workspace.scrollTop = workspace.scrollHeight;
       const footerAtEnd = footer.getBoundingClientRect().bottom <= workspace.getBoundingClientRect().bottom + 1;
       workspace.scrollTop = 0;
-      return { distance, deltas, stickySearch, alignedHeader, roundedHeader, cleanBackdrop, footerBelowViewport, footerAtEnd };
+      return { distance, deltas, stickySearch, alignedHeader, cleanBackdrop, searchFillsRow, footerBelowViewport, footerAtEnd };
     });
     expect(scroll.distance).toBeGreaterThan(0);
     for (const delta of scroll.deltas.slice(0, 2)) expect(Math.abs(delta)).toBeLessThanOrEqual(1);
     expect(scroll.stickySearch).toBe(true);
     expect(scroll.alignedHeader).toBe(true);
-    expect(scroll.roundedHeader).toBe(true);
     expect(scroll.cleanBackdrop).toBe(true);
+    expect(scroll.searchFillsRow).toBe(true);
     expect(scroll.deltas[3]).toBeLessThan(0);
     expect(scroll.footerBelowViewport).toBe(true);
     expect(scroll.footerAtEnd).toBe(true);
 
     const cards = page.getByTestId('material-card');
+    const list = page.getByTestId('material-list');
+    await page.getByRole('button', { name: 'แสดงแบบรายการ' }).click();
+    await expect(list).toHaveAttribute('data-view', 'list');
+    await page.getByRole('button', { name: 'แสดงแบบการ์ด' }).click();
+    await expect(list).toHaveAttribute('data-view', 'grid');
+    await expect(cards.first()).toHaveCSS('border-top-left-radius', '8px');
     await expect(cards.last().getByTestId('out-of-stock-badge')).toBeVisible();
     const stationery = desktopFilters.getByRole('checkbox', { name: 'เครื่องเขียน' });
     const paper = desktopFilters.getByRole('checkbox', { name: 'กระดาษ' });
@@ -114,6 +130,9 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
     await expect(quantityControl).toHaveCSS('border-top-width', '1px');
     await expect(quantityControl.getByRole('button')).toHaveCount(2);
     await page.getByTestId('review-type-card-ROOM_ACTIVITY').click({ position: { x: 6, y: 6 } });
+    await expect(submit).toBeDisabled();
+    await expect(page.getByTestId('review-signature-warning')).toBeVisible();
+    await signReview(page);
     await expect(submit).toBeEnabled();
     await expect(page.getByTestId('review-location').getByRole('img', { name: 'กรุณาเลือกสถานที่ใช้งาน' })).toBeVisible();
     await submit.click();
@@ -259,8 +278,7 @@ test.describe('F1 submit → F4 acknowledge/prepare → F5 cancel', () => {
       await openReview(u.page);
       await chooseRoom(u.page);
     }
-    await a.page.getByTestId('review-submit').click();
-    await expect(a.page).toHaveURL(/\/requisitions\/\d+$/);
+    await submitReview(a.page);
 
     await b.page.reload();
     await expect(b.page.locator('[data-testid="review-row"][data-conflict="true"]')).toBeVisible();

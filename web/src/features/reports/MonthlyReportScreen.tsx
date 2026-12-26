@@ -79,10 +79,10 @@ export function MonthlyReportScreen() {
   );
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 sm:gap-4">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       <PageHeader title={COMMON_TEXT.monthlyReport} />
       {!expanded && (
-        <div className="flex shrink-0 flex-col gap-2 @min-[45rem]/officer:flex-row @min-[45rem]/officer:items-stretch @min-[45rem]/officer:gap-3">
+        <div className="flex shrink-0 flex-col gap-2 @min-[45rem]/officer:flex-row @min-[45rem]/officer:items-stretch">
           <MonthlyReportStats report={q.data} />
           {periodPicker}
         </div>
@@ -108,7 +108,7 @@ export function MonthlyReportScreen() {
       )}
 
       {!chartExpanded && (
-        <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden p-2.5 sm:p-3">
+        <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden p-2 sm:p-2">
           <Tabs
             id="monthly-report-table"
             value={mode}

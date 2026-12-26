@@ -6,11 +6,14 @@ import { api, type DeliveryScope } from "@/api/endpoints";
 import type { DeliveryDue, DeliveryJob } from "@/api/types";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
-import { Tabs } from "@/components/patterns/FilterTabs";
-import { PageHeader } from "@/components/patterns/PageSections";
+import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 import { DeliveryJobCard } from "./DeliveryJobCard";
 
 const REFRESH_MS = 30_000;
+// same card and tab style as the requester status screen
+const VIEW_CARD = "flex min-w-0 shrink-0 grow flex-col gap-4";
+const VIEW_TRIGGER = "min-h-10 min-w-0 flex-1 rounded-md border-0 px-1.5 py-1.5 text-center text-sm leading-tight text-balance whitespace-normal data-[state=active]:bg-primary-800 data-[state=active]:text-white";
 const DUE_GROUPS: { due: DeliveryDue; title: string }[] = [
   { due: "OVERDUE", title: DELIVERIES_TEXT.dueOverdue },
   { due: "TODAY", title: DELIVERIES_TEXT.dueToday },
@@ -41,7 +44,7 @@ function JobList({ scope }: { scope: Exclude<DeliveryScope, "history"> }) {
       : <EmptyState title={DELIVERIES_TEXT.emptyMine} description={DELIVERIES_TEXT.emptyMineDetails} testId="deliveries-empty" />;
   }
   return (
-    <div className="grid gap-4 py-3">
+    <div className="grid gap-4">
       {groupByDue(q.data.items).map((group) => (
         <section key={group.due} aria-label={group.title} data-testid={`due-${group.due}`}>
           <h2 className="mb-2 text-sm font-semibold text-primary">{group.title} ({group.jobs.length})</h2>
@@ -61,20 +64,25 @@ export function CourierDeliveriesScreen() {
   const mine = useDeliveries("mine");
   const count = (n?: number) => (n ? ` (${n})` : "");
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <>
       <PageHeader title={DELIVERIES_TEXT.queueTitle} />
       <Tabs
-        label={DELIVERIES_TEXT.tabsLabel}
         value={tab}
-        onChange={setTab}
-        items={[
-          { value: "queue", label: `${DELIVERIES_TEXT.tabQueue}${count(queue.data?.total)}`, testId: "tab-queue" },
-          { value: "mine", label: `${DELIVERIES_TEXT.tabMine}${count(mine.data?.total)}`, testId: "tab-mine" },
-        ]}
+        onValueChange={(value) => {
+          if (value === "queue" || value === "mine") setTab(value);
+        }}
+        className="flex min-w-0 flex-1 flex-col"
       >
-        <JobList scope={tab} />
+        <CardSection className={VIEW_CARD}>
+          <TabsList aria-label={DELIVERIES_TEXT.tabsLabel} className="mx-0 flex w-full shrink-0 rounded-lg border border-line bg-primary-50 p-1">
+            <TabsTrigger value="queue" className={VIEW_TRIGGER} data-testid="tab-queue">{`${DELIVERIES_TEXT.tabQueue}${count(queue.data?.total)}`}</TabsTrigger>
+            <TabsTrigger value="mine" className={VIEW_TRIGGER} data-testid="tab-mine">{`${DELIVERIES_TEXT.tabMine}${count(mine.data?.total)}`}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="queue">{tab === "queue" && <JobList scope="queue" />}</TabsContent>
+          <TabsContent value="mine">{tab === "mine" && <JobList scope="mine" />}</TabsContent>
+        </CardSection>
       </Tabs>
-    </div>
+    </>
   );
 }
 
@@ -82,15 +90,17 @@ export function CourierDeliveriesScreen() {
 export function CourierHistoryScreen() {
   const q = useDeliveries("history");
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3">
+    <>
       <PageHeader title={DELIVERIES_TEXT.historyTitle} />
-      {q.isLoading ? <LoadingState /> : q.isError || !q.data ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data.items.length === 0 ? (
-        <EmptyState title={DELIVERIES_TEXT.emptyHistory} testId="deliveries-empty" />
-      ) : (
-        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3" data-testid="delivery-history">
-          {q.data.items.map((job) => <DeliveryJobCard key={job.id} job={job} />)}
-        </ul>
-      )}
-    </div>
+      <CardSection className={VIEW_CARD}>
+        {q.isLoading ? <LoadingState /> : q.isError || !q.data ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data.items.length === 0 ? (
+          <EmptyState title={DELIVERIES_TEXT.emptyHistory} testId="deliveries-empty" />
+        ) : (
+          <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3" data-testid="delivery-history">
+            {q.data.items.map((job) => <DeliveryJobCard key={job.id} job={job} />)}
+          </ul>
+        )}
+      </CardSection>
+    </>
   );
 }

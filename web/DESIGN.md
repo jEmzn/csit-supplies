@@ -2,7 +2,7 @@
 
 > **Inspired by** the visual identity of the CSIT department website (https://csit.nu.ac.th/), **not a copy of it.**
 > The app header uses the CSIT logo provided in `public/CSIT-logo.png` next to "ระบบจัดการวัสดุ".
-> The sign-in page uses the text wordmark. No emoji are used anywhere in the UI.
+> The sign-in page uses the text wordmark; the browser tab uses `src/app/icon.png`. No emoji are used anywhere in the UI.
 
 ## 1. Where the theme comes from
 
@@ -12,8 +12,8 @@ site's own stylesheets (`news-hunt/css/colors/default.css`, `newsup/style.css`) 
 | Observation on csit.nu.ac.th | Value | How we use it |
 |---|---|---|
 | Header strip, nav dropdown, buttons, category chips | deep indigo/violet `#26164f` | Primary brand colour (`primary-800`) |
-| Accent / highlights, hover states (most frequent colour after white) | warm orange `#fd9543` | Accent (`accent-500`), active-nav underline, CTA buttons |
-| Search-button hover | navy `#002954` | Secondary colour (`navy-800`) |
+| Accent / highlights, hover states (most frequent colour after white) | warm orange `#fd9543` | Accent (`accent-500`): active-nav underline, CTA buttons, focus outline |
+| Search-button hover | navy `#002954` | Secondary colour (`navy-800`), defined but not used yet |
 | Footer / darker surfaces | very dark navy `#01012f` | Reference for the darkest shade (`primary-900` `#1a0f38`) |
 | Fonts: Montserrat (headings), Work Sans (body) — Latin only | — | Not usable for Thai, so we pick a Thai-friendly face with the same formal-but-friendly tone (see Typography) |
 | Layout: thin top bar, then logo + multi-level horizontal nav, news cards with category label + bold heading, "skip to content" link | — | Header band + horizontal menu on desktop, card-based content, skip link |
@@ -25,12 +25,12 @@ Naresuan University's indigo + orange pairing was confirmed from the site, not a
 
 1. **Clarity over decoration.** This is a working tool for teachers and a store officer. Numbers (balance, available,
    quantities) and statuses must be readable at a glance.
-2. **Show both numbers, always.** Every material shows *ยอดคงเหลือ* (balance) next to *ยอดที่เบิกได้* (available) — the team decision of 6/12/69.
+2. **Show both numbers, always.** Every material shows its balance (*คงเหลือ*) and its available quantity (*เบิกได้*, or *ยอดที่เบิกได้* in messages) — the team decision of 6/12/69.
 3. **Thai first, no leaking enums.** Every enum is mapped to a Thai label in one file (`src/constants/status-labels.ts`). Dates are Buddhist-era (`6 ธ.ค. 2569`).
-4. **Mobile is a first-class target** (360 px and up). Tables become stacked cards; the cart becomes a bottom sheet; touch targets are at least 44 px.
-5. **Never trap the user.** Destructive or state-changing actions go through an in-app confirm modal (never `alert`/`confirm`); errors are shown next to the thing that is wrong, in Thai, using the server's message.
+4. **Mobile is a first-class target** (360 px and up). Tables become stacked cards; the cart becomes a bottom sheet; main controls are at least 44 px high (see §9 for the compact exceptions).
+5. **Never trap the user.** Destructive actions, and actions that cut stock or finish a request, go through an in-app confirm modal (never `alert`/`confirm`); errors are shown next to the thing that is wrong, in Thai, using the server's message.
 6. **Accessible by default.** WCAG 2.1 AA contrast, visible focus, labelled controls, keyboard-operable dialogs, `aria-live` for toasts.
-7. **One source of tokens.** Colours/spacing live in `src/styles/tokens.css` (`@theme`) so Tailwind classes and this document cannot drift.
+7. **One source of tokens.** Colours, radii and shadows live in `src/styles/tokens.css` (`@theme`), shell sizes in `src/app/globals.css`, so Tailwind classes and this document cannot drift.
 
 ## 3. Colour tokens
 
@@ -40,17 +40,17 @@ Defined in `src/styles/tokens.css` under `@theme` and imported by `src/app/globa
 
 | Token | Hex | Usage | Contrast notes |
 |---|---|---|---|
-| `primary-900` | `#1a0f38` | Text on orange, modal backdrop (60 %), pressed primary | on `#fd9543`: **8.17:1** |
-| `primary-800` | `#26164f` | **Header band, primary buttons, headings, active tab text** (the site's indigo) | white on it: **16.0:1** |
-| `primary-700` | `#3a2776` | Primary hover, links | white on it: 12.1:1 |
-| `primary-600` / `-500` | `#4a3590` / `#5b44a8` | Reserved (focus rings on dark, charts) | white on `-600`: 9.5:1 |
-| `primary-300` / `-200` | `#b9a9de` / `#d9d0ee` | Disabled primary, light borders on dark, secondary text on header (`-200`: 10.8:1 on `-800`) | `-300` used only for disabled/decor |
-| `primary-100` / `-50` | `#ece8f7` / `#f6f4fb` | Hover/selected backgrounds, table header, empty-state background | — |
-| `navy-800` / `-700` | `#002954` / `#0a3a6b` | Secondary (reserved for secondary emphasis, e.g. charts) | white on `-800`: 15:1 |
+| `primary-900` | `#1a0f38` | Text on orange, modal and drawer backdrop (60 %) | on `#fd9543`: **8.17:1** |
+| `primary-800` | `#26164f` | **Header band, navigation drawer, primary buttons, headings, active tab text** (the site's indigo). Primary button hover is this colour at 90 % | white on it: **16.0:1**; at 90 % on white: 12.1:1 |
+| `primary-700` | `#3a2776` | Links in tables, category name and icons, active chart bar | white on it: 12.1:1; on `primary-50`: 11.1:1 |
+| `primary-600` / `-500` | `#4a3590` / `#5b44a8` | `-500`: chart bars, selected choice-card border, field focus edge, moving line in the timeline. `-600`: reserved | white on `-600`: 9.5:1, on `-500`: 7.4:1 |
+| `primary-300` / `-200` | `#b9a9de` / `#d9d0ee` | `-300`: hover and dashed borders, image placeholder icon. `-200`: inactive menu links, role and department name on the header and drawer | `-200` on `-800`: 10.8:1; `-300` is decorative only |
+| `primary-100` / `-50` | `#ece8f7` / `#f6f4fb` | Hover/selected backgrounds, table header, detail-card header, segmented tabs, empty-state background | `muted` on `-50`: 6.4:1 |
+| `navy-800` / `-700` | `#002954` / `#0a3a6b` | Secondary (reserved, no current use) | white on `-800`: 14.5:1 |
 | `accent-500` | `#fd9543` | **CTA buttons (accent), active-nav underline, notification badge, focus outline** (the site's orange) | **Never as text on white (2.2:1).** Text on it must be `primary-900`/`-800` (7.3–8.2:1) |
-| `accent-600` | `#f07a1a` | Accent hover/pressed | use with `primary-900` text |
-| `accent-700` | `#b4540a` | Orange *text/border* on white (e.g. "แจ้งจัดซื้อเพิ่ม" link) | on white: **4.98:1** |
-| `accent-100` / `-300` | `#ffe9d6` / `#fdb97f` | Unread-notification tint, "pay less than requested" row tint | decorative |
+| `accent-600` | `#f07a1a` | Accent hover, unread dot in the notification list | `primary-900` on it: 6.4:1 |
+| `accent-700` | `#b4540a` | Orange *text* on white ("ดูตะกร้า" / "ซ่อน" on the phone cart bar) | on white: **4.98:1** |
+| `accent-100` / `-300` | `#ffe9d6` / `#fdb97f` | `-100`: unread-notification tint, report stat icon. `-300`: reserved | decorative |
 
 ### 3.2 Neutrals and semantic
 
@@ -62,12 +62,12 @@ Defined in `src/styles/tokens.css` under `@theme` and imported by `src/app/globa
 | `surface` | `#ffffff` | Cards, inputs, modals | — |
 | `canvas` | `#f6f5fa` | Page background | — |
 | `danger-600` / `-700` / `-50` | `#b91c1c` / `#991b1b` / `#fdecec` | Errors, destructive buttons, out-of-stock | white on `-600`: 6.5:1; `-700` on `-50`: 7.3:1 |
-| `success-700` / `-50` | `#166534` / `#e7f6ec` | "Available" number, success alerts | 6.4:1 |
-| `warning-700` / `-50` | `#8a5300` / `#fff6dd` | Warnings | — |
+| `success-700` / `-50` | `#166534` / `#e7f6ec` | "เบิกได้" number, completed timeline steps, success alerts | on white 7.1:1, on `-50` 6.4:1 |
+| `warning-700` / `-50` | `#8a5300` / `#fff6dd` | Missing-value icon on the review page, low-stock numbers in the report | 5.9:1 |
 
 ### 3.3 Status badges (C-02) — fixed by 01-domain.md
 
-Badges are pills with a 1 px border and **always carry Thai text** (colour is never the only signal).
+Badges are pills with a 1 px border and **always carry Thai text** (colour is never the only signal). They are used in lists and in the officer's purchase request detail. The requester's detail pages show the status as an icon and `primary-800` text instead (see `RequestDetailLayout` in §7).
 
 | Status | Label | Background | Text | Border | Text contrast |
 |---|---|---|---|---|---|
@@ -83,27 +83,40 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 * **Font: Sarabun** (Google Fonts, via `next/font/google`, subsets `thai` + `latin`, weights 400/500/600/700/800), exposed as `--font-sarabun` → `--font-sans` with fallbacks `Noto Sans Thai`, system UI.
   Sarabun was designed for Thai government/academic documents: formal and clear, with a tone close to the site's Montserrat/Work Sans pairing, and it renders Thai tone marks without clipping at small sizes.
 * Base size 16 px, line-height 1.6 (Thai needs generous leading for stacked tone marks). Inputs are ≥ 16 px (prevents iOS zoom).
-* Scale: page title `text-2xl` bold `primary-800` · card title `text-lg` bold · body `text-base` · caption/table header `text-sm`/`0.8125rem` `muted`.
+* Scale: visible page title (sign-in, profile, 404) `text-2xl` bold `primary-800` (profile: `text-xl` on phones) · card title `text-lg` bold · detail-page heading `text-base` bold with the reference number in `text-sm` · body `text-base`, tables and detail lists on detail pages `text-sm` · caption/table header `text-xs`–`0.8125rem` `muted`.
 * Numbers in tables are right-aligned with tabular numerals.
 
 ## 5. Spacing, radius, shadow
 
-* Spacing: Tailwind 4-px scale. Page gutter `px-3` (mobile) / `px-4` (≥ sm); card padding `p-4` / `sm:p-5`; vertical rhythm between cards `gap-5`/`gap-6`.
-* Content max width `max-w-6xl` (1152 px), centred.
-* Radius: `sm 6px` (chips) · `md 10px` (buttons, inputs, badges are `full`) · `lg 14px` (cards, modals).
-* Shadow: `shadow-card` (very soft, 2-layer) for cards; `shadow-pop` for dropdowns, modals, the mobile cart sheet.
-* Motion: only colour transitions and a spinner; everything is disabled under `prefers-reduced-motion`.
+* Spacing: Tailwind 4-px scale. Page gutter `--app-page-gutter` = `clamp(1rem, 3vw, 3rem)` for the header, footer and requester pages; the officer workspace uses `p-2.5` / `sm:p-3`. Card padding defaults to `p-4` / `sm:p-5`; dense cards use `p-2`–`p-3`. Gap between cards: `gap-3` / `sm:gap-4` on requester detail pages, `gap-2.5` on the review page, `gap-2` on officer pages.
+* Content fills the available width. Only small forms are capped and centred: sign-in and 404 `max-w-md` (448 px), profile `max-w-xl` (576 px).
+* Radius: `sm 6px` for menu items and drawer links, `md 10px` for buttons, inputs and tables, `card 8px` for cards, `lg 14px` for dialogs, popovers and empty states. Badges, quantity steppers, toasts and the material search box use `full`.
+* Shadow: `shadow-card` (very soft, 2-layer) for cards; `shadow-pop` for dropdowns, popovers, dialogs, the drawer and the mobile cart sheet.
+* Motion:
+  * Colour transitions on hover, and a spinner while loading.
+  * Navigation drawer: slides in from the right in 300 ms (`cubic-bezier(0.22, 1, 0.36, 1)`) and out in 220 ms (`ease-in`), with the backdrop fading over the same time.
+  * Status timeline: the current step pulses, and a `primary-500` highlight travels along the line to the next step (1.8 s loop).
+  * Other dialogs, popovers and dropdowns open without animation.
+  * Under `prefers-reduced-motion` the drawer and timeline animations do not run, and every other animation or transition is cut to 0.01 ms.
 
 ## 6. Layout
 
-* **Header** (`AppShell`): fixed to the top of the viewport, with the wordmark, notifications, and an account menu. Signing out requires confirmation.
-* **Requester desktop** (≥ 768 px): horizontal navigation beneath the header and content centered within `max-w-6xl`. The active link is underlined in orange.
-* **Officer desktop** (≥ 768 px): a fixed left sidebar beneath the header and a workspace that fills the remaining width. A light indigo background marks the active link.
-* **Mobile (< 768 px)**: header shows wordmark, bell, hamburger. The hamburger opens a full-width panel with the menu, the user's name/role and a logout button. Menu closes on navigation.
-* Scrollbars are visually hidden throughout the app. The page and overflowing areas can still scroll.
+* **Shell** (`AppShell`): the app fills the viewport height (`100dvh`) and content scrolls inside it, below the header. "เบิกวัสดุ" scrolls as one page including the footer; so do "ประวัติ" and the review page below 768 px. On wider screens, lists and detail pages scroll inside their own panels.
+* **Header** (`AppHeader`): fixed, 68 px high, `primary-800`, no bottom border. Left: CSIT logo, plus the system and department names from 768 px. Right: notification bell, then the account menu or the hamburger. Signing out always requires confirmation ("ออกจากระบบ" / "อยู่ต่อ").
+* **Footer**: one centred `muted` line under requester and courier pages. Officer pages have no footer.
+
+| Role | Menu on wide screens | Below that breakpoint |
+|---|---|---|
+| Requester, courier | ≥ 1280 px (`xl`): links with icons centred in the header, 2 px orange underline on the active link | Hamburger opens the right-hand drawer |
+| Officer | ≥ 768 px (`md`): fixed left sidebar beneath the header, `primary-50` background on the active link | Hamburger opens the right-hand drawer |
+
+* **Officer sidebar**: 216 px wide (240 px from 1280 px). The button "ย่อแถบด้านข้าง" / "ขยายแถบด้านข้าง" collapses it to a 64 px icon rail, where labels become tooltips and counts sit on the icons. It opens expanded after a reload.
+* **Drawer**: `primary-800`, full height, at most 320 px wide and always leaving 32 px of the page visible. Top to bottom: "เมนูหลัก" with a close button, the user's name and role, the menu links (pending counts for the officer), then "ออกจากระบบ". The active link has a 15 % white background. It closes on navigation, Esc, a tap on the backdrop, or when the window grows past the breakpoint.
+* **Account menu**: shown where the drawer is not. The trigger shows the name, role and a user icon. The dropdown shows the name and role, the role's menu links (requester and courier only), and "ออกจากระบบ" in red.
+* Scrollbars are visually hidden, except for thin ones on the report chart and low-stock list. Every area can still scroll.
 * **Role menus** (FR-03):
-  * Requester: เบิกวัสดุ · รายการ
-  * Officer: รายงานวัสดุรายเดือน · ใบเบิกวัสดุ · คำขอจัดซื้อเพิ่ม (both with a pending count) · คลังวัสดุ · จัดการลายเซ็น
+  * Requester: เบิกวัสดุ · ประวัติ · โปรไฟล์
+  * Officer: รายงานวัสดุรายเดือน · ใบเบิกวัสดุ · คำขอจัดซื้อเพิ่ม (both with a count) · คลังวัสดุ · จัดการลายเซ็น
   * Courier: งานจัดส่ง · ประวัติงานจัดส่ง
 * **Route guard**: signed-out → `/login`; wrong role → that role's home page.
 * **Skip link** "ข้ามไปยังเนื้อหา" is the first focusable element.
@@ -111,52 +124,73 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 ## 7. Components (`src/components`, `src/components/ui`)
 
 Shared UI primitives live in `src/components/ui/shadcn` and use the CSIT tokens. Feature pages import the primitives directly or use the compositions in `src/components/patterns` for labeled fields, list pagination, localized feedback, and confirmation dialogs. Toasts use the shadcn Sonner component.
-Date and month fields open themed pickers and do not accept typed dates. Select fields open themed lists. App pages retain accessible headings and display their actions without a visible page title.
+Date and month fields open themed pickers and do not accept typed dates. Select fields open themed lists. List and work pages keep their `h1` for screen readers only and show their actions without a visible page title; detail pages, the review page and the profile page show theirs.
 
 | Component | Spec |
 |---|---|
-| **Button** | Min height 44 px (`sm`: 36 px), radius `md`, semibold. Variants: `primary` (indigo/white), `accent` (orange/`primary-900`, for the main CTA of a page), `secondary` (white, indigo border), `danger` (red, destructive), `ghost`. Disabled = muted colours + `cursor-not-allowed`; `loading` shows a spinner and sets `aria-busy`. |
+| **Button** | Min height 44 px (`sm`: 36 px, `lg`: 48 px, `icon`: 44 × 44 px), radius `md`, semibold. Variants: `default` (indigo/white), `accent` (orange/`primary-900`, for the main CTA of a page), `outline` (white, indigo border), `secondary` (`primary-50`), `destructive` (red), `ghost`, `link`. Disabled = 50 % opacity + `cursor-not-allowed`; `loading` shows a spinner and sets `aria-busy`. |
 | **Inputs** (`TextField`, `SelectField`, `TextAreaField`) | Visible label above the control (never placeholder-only), `*` for required (aria-hidden), min height 44 px, border `line` → `danger-600` when invalid, hint text, inline error `role="alert"` linked by `aria-describedby`; `data-testid="error-<id>"`. |
-| **Card / CardSection / PageHeader / DetailList** | White surface, `line` border, `shadow-card`, radius `lg`. `PageHeader` = h1 + optional subtitle + action buttons that wrap on mobile. |
-| **Material card** (S-02) | 128 px image area (placeholder SVG when `imageUrl` is null or fails), name (bold), `code · model · category`. Two stat tiles side by side: **ยอดคงเหลือ** (neutral grey tile) and **ยอดที่เบิกได้** (green tile; red when 0). Below: a "+" button that becomes − / quantity / + once the item is in the cart. Out of stock (`available = 0`): red "หมด" pill and a "แจ้งจัดซื้อเพิ่ม" button instead of "+". Inline error "ยอดที่เบิกได้ N หน่วย". |
-| **Cart** | ≥ lg: sticky right column. < lg: fixed bottom sheet with a 56 px summary bar ("ตะกร้าใบเบิกวัสดุ (n รายการ)") that expands to a scrollable list (max 70 vh). Lines: name, code, available, quantity input, "ลบ". |
+| **Card / CardSection / DetailList** | White surface, `line` border, `shadow-card`, radius `card`. `CardSection` = optional `h2` title + actions that wrap. `DetailList` = `dl` with a `muted` label above each value. |
+| **PageHeader / PageBackLink** | `PageHeader` = screen-reader-only `h1` + optional action buttons. `PageBackLink` = 32 px arrow button; its label is the tooltip and accessible name. |
+| **RequestDetailLayout** (S-04, S-06) | The heading sits **inside the info card**, on a `primary-50` strip: back arrow, title, and the request number where there is one. Below it, a detail list starting with สถานะ as an icon + text. ≥ 1024 px: info card on the left (27 %, 256–384 px); on the right "ติดตามสถานะ" with the timeline and the cancel button, then the items table; the info card and the table scroll inside their own panels. Below 1024 px the cards stack: info, tracking, items. While loading or on error, the same heading stays in a card above the message. |
+| **Material card** (S-02) | Card view: 4:3 image on top. List view: image on the left (80 px, 112 px from `sm`). A box icon replaces a missing or broken image. Then category and code, name (semibold), `model · คงเหลือ N หน่วย`, and under a divider **เบิกได้** as a large green number. Orange round "+" button that becomes a − / quantity / + pill once the item is in the cart; "−" at 1 removes it. Out of stock (`available = 0`): grey card and image, red "หมด" pill, red number, and a "แจ้งจัดซื้อเพิ่ม" button instead of "+". Inline error "ยอดที่เบิกได้ N หน่วย". |
+| **Cart** | ≥ 1024 px: sticky right column headed "ตะกร้าใบเบิกวัสดุ" with a count. Below: fixed bottom sheet with a 56 px bar ("ตะกร้า (n รายการ)", "ดูตะกร้า" / "ซ่อน") that expands to a scrollable list (max 70 % of the viewport). Lines: name, code, quantity with unit, bin button; quantities are changed on the material card or the review page. Footer: "รวมรายการวัสดุ" and the button "ตรวจทานใบเบิกวัสดุ" (disabled while empty). Empty: cart icon, "ยังไม่มีวัสดุในตะกร้า" and a hint. |
+| **Quantity stepper** | − / number / + in a white pill with 32 px buttons; border turns `danger-600` with the message below when invalid. Shared by the material card, review table and purchase request form. |
+| **MaterialThumbnail** | 40 px square (48 px from `sm`), radius `md`, `primary-50` with a box icon when there is no image. Used in the review and detail tables. |
 | **StatusBadge** (C-02) | See §3.3. `data-testid="status-badge"` + `data-status`. |
-| **Pill** | Small neutral/info/warn/danger/success chip ("มีในระบบ", "หมด"). |
-| **Notification bell** (C-01) | White bell icon button (44 px). Unread count in an orange circle (max "99+"). Opens a dropdown: 384 px wide on ≥ sm, full width under the header on phones, max height 70 vh. Item = small type label, message (bold if unread), relative time, orange dot when unread, tinted background when unread. Outside click / Esc closes. Polls every 30 s and on route change. |
-| **Tables** (`.rtable`) | ≥ 768 px: normal table with `primary-50` header, `line` row dividers, numeric columns right-aligned. < 768 px: each row becomes a bordered card; each cell shows its `data-label` caption on the left and the value on the right. Row backgrounds can be tinted (red for zero balance / conflicts, orange for "paying less"). |
-| **Tabs** | Horizontally scrollable strip, active tab has a 3 px orange underline; `role="tablist"`. |
-| **Modal / ConfirmModal** | Bottom sheet on phones, centred dialog (max 512 px) on ≥ sm. `role="dialog" aria-modal`, labelled by its title, focus moves in, Tab is trapped, Esc/backdrop closes (disabled while a request is running), focus returns to the trigger. Confirm modal: secondary "กลับ" + primary (or danger) confirm button. |
-| **Toast** | Fixed bottom, `aria-live="polite"`; success (green) / error (red, `role="alert"`) / info (blue); auto-dismiss after 5 s, dismissible. On phones it floats above the cart bar. |
+| **Pill** | Small neutral/info/warn/danger/success chip ("มีในระบบ", "หมด"), same shape as a badge. |
+| **Notification bell** (C-01) | White bell icon button (44 px). Unread count in an orange circle (max "99+"). Opens a dropdown: 384 px wide on ≥ sm, almost full width under the header on phones, max height 70 vh. Item = type label (bold if unread), request number · keyword, relative time; unread items have an orange dot and tint. Outside click / Esc closes. Polls every 30 s and on route change; a new request also shows a clickable toast. |
+| **Tables** (`.rtable`) | Rounded `line` border. ≥ 768 px: normal table with a `primary-50` header that stays visible while the table scrolls, `line` row dividers, numeric columns right-aligned. < 768 px: each row becomes a bordered card; each cell shows its `data-label` caption on the left and the value on the right. Rows that open a page have a `primary-50` hover and a real link in one cell. Row tints: red for zero balance (stock), grey for out of stock (review). |
+| **Tabs** | `role="tablist"`. Three looks: *status tabs* (S-07, S-08) in a card, each with an icon, label, count and a 3 px orange underline when active, with ยกเลิก and ทั้งหมด set apart by dividers; *segmented* in a `primary-50` box (S-04/S-06: active is `primary-800` with white text; S-09: active is white); *underlined strip* (S-10, UC-10) with a 3 px orange underline. |
+| **Modal / ConfirmModal** | Bottom sheet on phones (max 92 % of the viewport), centred dialog on ≥ sm: `sm` 448 px, `md` 512 px (default), `lg` 672 px, `xl` 896 px. `role="dialog" aria-modal`, labelled by its title, focus moves in, Tab is trapped, Esc/backdrop closes (disabled while a request is running), focus returns to the trigger. Confirm modal (`sm`): outline "กลับ" + primary (or red) confirm button. |
+| **Toast** | Small white pill with `muted` text and a close button, bottom centre, at most two at a time. All kinds look the same; errors use `role="alert"`, the rest `role="status"`. Auto-dismiss after 5 s (6.5 s for new-request toasts). Below 1024 px it floats above the cart bar. |
 | **Empty / error / loading states** | Dashed-border `primary-50` panel with a Thai title and optional hint/action; error panel (red) with "ลองใหม่"; spinner with text "กำลังโหลด...". 404 shows "ไม่พบข้อมูล". |
-| **Timeline** (S-04, S-07) | Horizontal steps: green = done, hollow = waiting ("รอดำเนินการ"), grey = cancelled; each step shows the Thai date-time and the person. |
+| **Timeline** (S-04, S-06, S-07, S-08, UC-10) | Horizontal dots joined by a line: green = done, indigo and pulsing = current, hollow = waiting, grey = cancelled. Each reached step shows the Thai date-time and, where recorded, the person; requesters see "รอดำเนินการ" on requisition steps still to come. Officer action buttons sit under the step they lead to. |
 
 ## 8. Page-by-page notes
 
 | Screen | Route | Layout notes |
 |---|---|---|
-| **S-01 Login** | `/login` | Indigo band with wordmark; centred white card (max 448 px): email, password, full-width primary button, server error below the form. Under it a dashed "บัญชีผู้ใช้งานสำหรับทดสอบ" box with 5 chips that fill the form (demo convenience). |
-| **S-02 Create requisition** | `/requisitions/new` | Search, category filter and sort, then a grid of material cards with pagination; out-of-stock materials come last. Cart on the right (desktop) / bottom sheet (phone). Type and location are chosen on the review page. |
-| **S-03 Review & submit** | `/requisitions/new/review` | Type, usage location, วิธีรับวัสดุ (มารับเอง / ให้จัดส่ง with place, date, slot, handover method, note), items table, buttons "กลับไปเลือกวัสดุ" and "ยืนยันส่งใบเบิกวัสดุ". Rows that are short show "จำนวนไม่เพียงพอ · เบิกได้ N หน่วย" or "รายการวัสดุหมด"; submit stays disabled until fixed. On 400: list of server messages. |
-| **S-04 My requisitions** | `/requisitions/status`, `/requisitions/{id}` | List: table (number link, date, location, item count, badge); empty state with CTA. Detail: info card + items table (requested vs issued, "รอรับทราบ" until acknowledged) + timeline + "การจัดส่ง" card for deliveries; danger "ยกเลิกใบเบิกวัสดุ" only when PENDING with confirm modal. |
-| **S-05 Purchase request form** | dialog on `/requisitions/new` | Two options (มีในระบบ / ไม่มีในระบบ), up to 50 materials in one request. Common: type and location, needed date (from today), reason. Submit opens a summary to confirm. Opening it from an out-of-stock card pre-selects the material. |
-| **S-06 My purchase requests** | `/requisitions/status?tab=purchases`, `/purchase-requests/{id}` | Table: material (+ มีในระบบ/ไม่มีในระบบ pill), quantity, date requested, date needed, status badge (DONE shows completion date). |
-| **S-07 Officer requisitions** | `/officer/requisitions`, `/officer/requisitions/{id}` | List: status tabs (ยังไม่ได้จัดเตรียม default) + 4 filters (month, requester, location, number) + table with requester column. Detail: orange primary action in the header depending on status ("รับทราบใบเบิก" / "จัดเตรียมเสร็จสิ้น" / none); items table with current balance, requested and issued (issued = requested, not editable); location editor; PDF preview and export from PREPARED on; confirm modals include a summary list. |
-| **S-08 Officer purchase requests** | `/officer/purchase-requests`, `/…/{id}` | Tabs per status + 4 filters. Detail actions: "เริ่มดำเนินการ" (PENDING), then "บันทึกรับเข้า" (in-system materials, opens S-10) and "ดำเนินการเสร็จสิ้น" (disabled, with the shortages listed, until stock covers the request). |
-| **S-09 Monthly report** | `/officer/reports/monthly` | Month picker card (◀ เดือนก่อน · เดือน · ปี (พ.ศ.) · เดือนถัดไป ▶; selects first on phones). Summary table (carried over / received / issued / closing). Requisition list below, or the empty state "ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก" (summary still shown). |
-| **S-10 Stock** | `/officer/stock` | Tabs คลังวัสดุ / ประวัติการรับเข้าวัสดุ. Balance table with search + category; per-row menu: เพิ่มยอดรับเข้า, แก้ไขวัสดุ, ลบวัสดุ; "เพิ่มวัสดุเข้าคลัง". Receive modal: material, quantity ≥ 1, date ≤ today. |
-| **Signatures** | `/officer/requisition-signatures` | Approver name + signature, and the officer's own signature (PNG/JPEG ≤ 2 MB), used on the requisition PDF. |
-| **UC-10 Courier jobs** | `/courier/deliveries`, `/…/{id}`, `/…/history` | Tabs คิวงาน / งานของฉัน, grouped by เลยกำหนด / ถึงกำหนดวันนี้ / ล่วงหน้า. Detail: รับงาน, คืนงาน, เริ่มจัดส่ง (disabled before the wanted date), then the "บันทึกการส่งมอบ" form (photo field only for วางไว้ ณ จุดที่ระบุ). |
+| **S-01 Login** | `/login` | Indigo band with wordmark and a 4 px orange line; centred white card (max 448 px): email, password, server error, full-width primary button. Under it a dashed "บัญชีผู้ใช้งานสำหรับทดสอบ" box with 5 chips that fill the form (demo convenience). |
+| **S-02 Create requisition** | `/requisitions/new` | ≥ 1280 px: category and sort filters on the left, catalogue, cart on the right. 1024–1279 px: catalogue and cart, filters behind the "กรอง" button. Smaller: catalogue with the cart as a bottom sheet. A sticky bar holds search, "แจ้งจัดซื้อเพิ่ม" and the card/list switch. Two cards per row, three when there is room; 24 per page. Several categories can be ticked, which adds a heading per category; sort by "ชื่อ ก–ฮ" or "ความถี่"; out-of-stock materials come last. Type and location are chosen on the review page. |
+| **S-03 Review & submit** | `/requisitions/new/review` | ≥ 768 px: items table on the left, a 256–336 px column on the right that scrolls by itself. Phones: stacked, table first. The back arrow "กลับไปเลือกวัสดุ" and the heading "รายการวัสดุ" are inside the table card; quantities can be changed and rows removed there. Column order, submit rules and the signature step: see §8.1. |
+| **S-04 My requisitions** | `/requisitions/status`, `/requisitions/{id}` | List ("ประวัติ"): search, status and month filters in a side card (a popover below 768 px), and a card with the tabs "ใบเบิกวัสดุของฉัน" / "คำขอจัดซื้อเพิ่มของฉัน" above the table (number link, date, location, item count, badge); empty state with CTA. Detail: `RequestDetailLayout`; info card includes totals and, for deliveries, the delivery details; items table shows requested vs issued ("รอรับทราบ" until acknowledged); evidence photos sit under the timeline. Red "ยกเลิกใบเบิกวัสดุ" in the tracking card only when PENDING, with confirm modal. |
+| **S-05 Purchase request form** | dialog on `/requisitions/new` | Choose "วัสดุที่มีในระบบ" (search) or "วัสดุที่ไม่มีในระบบ" (name, details, unit) to add materials, up to 50 in one request; each becomes a row with a stepper. An in-system quantity must exceed what can already be requisitioned. Then type and location, needed date (from today), reason. "ตรวจสอบและส่งคำขอจัดซื้อเพิ่ม" switches the same dialog to a summary with กลับ / ยืนยัน. Opened from an out-of-stock card, it is limited to that material. |
+| **S-06 My purchase requests** | `/requisitions/status?tab=purchases`, `/purchase-requests/{id}` | Table: number link, material (+ "(มีในระบบ)" / "(ไม่มีในระบบ)"), quantity, date requested, date needed, status badge (DONE shows completion date). Detail: `RequestDetailLayout`, with "ยกเลิกคำขอจัดซื้อเพิ่ม" only when PENDING. |
+| **S-07 Officer requisitions** | `/officer/requisitions`, `/officer/requisitions/{id}` | List: status tabs (ยังไม่ได้จัดเตรียม default) + 4 filters (month, requester, location, number) + table with requester column. Detail: one card with the heading, info (four columns from 1280 px) and timeline, then the items table. The orange action sits in the timeline step it leads to ("รับทราบใบเบิก" / "จัดเตรียมเสร็จสิ้น" / none). Items table: current balance, requested and issued (issued = requested, not editable). Pencil button edits the location in a popover; "ส่งออก PDF" in the heading from PREPARED on opens a preview dialog with "บันทึก PDF". Both actions use a confirm modal; the รับทราบ one lists the items. Deliveries add a "การจัดส่ง" card. |
+| **S-08 Officer purchase requests** | `/officer/purchase-requests`, `/…/{id}` | Status tabs + 4 filters (month, requester, location, material). Detail: same arrangement as S-07, with the status badge in the heading. Timeline actions: "เริ่มดำเนินการ" (PENDING, runs at once), then "ดำเนินการเสร็จสิ้น" (confirm modal; disabled, with the shortages listed above, until stock covers the request). In-system rows have a "บันทึกรับเข้า" link that opens S-10. |
+| **S-09 Monthly report** | `/officer/reports/monthly` | Top row: three figures (วัสดุใกล้หมด, ใบเบิกวัสดุที่จ่ายแล้ว, คำขอจัดซื้อเพิ่มที่เสร็จสิ้น) and a month button whose popover holds ◀ เดือน · ปี (พ.ศ.) ▶. Then the "ความต้องการวัสดุ" bar chart beside the low-stock list (balance of 5 or less). Below, tabs "สรุปยอด" (ยอดตั้งต้น / รับเข้า / ยอดจ่ายจริง / ยอดคงเหลือ) and "รายงานวัสดุตามใบเบิก", or the empty state "ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก". Chart and table can each be expanded to fill the page. |
+| **S-10 Stock** | `/officer/stock` | Tabs คลังวัสดุ / ประวัติการรับเข้าวัสดุ, with "เพิ่มวัสดุเข้าคลัง" beside them on the first tab and an orange "บันทึกรับเข้า" beside the filters. Balance table (balance, available, reserved) with search + category; per-row menu: เพิ่มยอดรับเข้า, แก้ไขวัสดุ, ลบวัสดุ. History can be filtered by material. Receive modal: material, quantity ≥ 1, date ≤ today. |
+| **Requester profile** | `/profile` | Visible title "โปรไฟล์" and one card (max 576 px): "ชื่อและนามสกุล" (required), "ตำแหน่ง", read-only "อีเมลสำหรับเข้าสู่ระบบ" on a `canvas` background. "บันทึกการเปลี่ยนแปลง" is enabled only after a change; success shows the toast "บันทึกโปรไฟล์แล้ว". |
+| **Signatures** (officer) | `/officer/requisition-signatures` | Two cards side by side when there is room: approver name + signature, and the officer's own signature. Each has a dashed upload area with preview (PNG/JPEG ≤ 2 MB); "บันทึกลายเซ็น" is enabled once a new image is chosen. Used on the requisition PDF together with the requester's signature (§8.1). |
+| **UC-10 Courier jobs** | `/courier/deliveries`, `/…/{id}`, `/…/history` | Same shell, cards and buttons as the requester pages. List: tabs คิวงาน / งานของฉัน, job cards grouped by เลยกำหนด / ถึงกำหนดวันนี้ / ล่วงหน้า. Detail: heading (back arrow, title, number) inside the info card like the other detail pages; รับงาน, then เริ่มจัดส่ง (disabled before the wanted date) and คืนงาน, each with a confirm modal; then the "บันทึกการส่งมอบ" form (photo field only for วางไว้ ณ จุดที่ระบุ). |
+
+### 8.1 Review page: right column and requester signature
+
+Cards in the right column, in this order:
+
+1. **ประเภทการเบิก** — two choice cards (`primary-500` border, `primary-50` background and a tick when selected). The first contains the location field; choosing a location selects that type.
+2. **วิธีรับวัสดุ** — the same choice cards for มารับเอง (default) and ให้จัดส่ง. Delivery opens สถานที่จัดส่ง (defaults to the usage location), วันที่ต้องการรับของ, ช่วงเวลา, วิธีส่งมอบ and หมายเหตุถึงผู้จัดส่ง.
+3. **ลายเซ็นผู้เบิก** — two rows, "เซ็นลายเซ็น" and "แนบรูปลายเซ็น":
+   * *Draw*: a full-screen dialog with a white 16:9 pad and the guide line "เซ็นตรงนี้". "ล้างลายเซ็น" and "ใช้ลายเซ็น" are disabled until something is drawn.
+   * *Attach*: PNG or JPEG up to 2 MB. An invalid or unreadable file shows an inline error.
+   * Once given, the rows are replaced by a preview with "ล้างลายเซ็น". The signature belongs to this requisition only: it is not stored on the profile, and leaving the page discards it.
+4. **สรุปใบเบิกวัสดุ** — requester, type, location, item count, total quantity, delivery details and signature ("มีลายเซ็นแล้ว"). Missing values show a warning icon whose label says what to do. The full-width orange "ยืนยันส่งใบเบิกวัสดุ" button is at the bottom of this card.
+
+Submit is **disabled** until there is a signature, a type is chosen, and every quantity is valid and in stock. A missing location or missing delivery details do not disable it: pressing it shows the field errors and moves focus to that card. There is no confirm modal.
+
+Stock is refreshed every 10 s. A row that is short shows "จำนวนไม่เพียงพอ · เบิกได้ N หน่วย" in red; an out-of-stock row turns grey with its text struck through and "รายการวัสดุหมด". Other server errors are listed above the page content.
 
 ## 9. Accessibility rules
 
 * Contrast ≥ 4.5:1 for text (see tables above); orange is never used as text on white.
-* Focus: a 3 px `accent-500` outline with 2 px offset on every focusable element (`:focus-visible`).
+* Focus: a 3 px `accent-500` outline with 2 px offset on links, buttons and other focusable elements (`:focus-visible`). Inputs, selects and date fields show a 1 px `primary-500` line on their edge instead (`danger-600` when invalid).
 * Every input has a programmatic label; errors use `role="alert"` and `aria-describedby`; invalid fields set `aria-invalid`.
-* Icon-only buttons (bell, hamburger, close, remove) have `aria-label`s; the bell announces the unread count.
+* Icon-only buttons (bell, hamburger, sidebar toggle, close, remove, − / +) have `aria-label`s; the bell announces the unread count.
 * Dialogs: `role="dialog"`, `aria-modal`, `aria-labelledby`, focus trap, Esc to close, focus restore.
-* Tabs use `role="tablist"/"tab"` + `aria-selected`; tables keep real `<table>` semantics (header row is visually hidden on phones, not removed).
+* Tabs use `role="tablist"/"tab"` + `aria-selected`; tables keep real `<table>` semantics (header row is visually hidden on phones, not removed). The current menu link has `aria-current="page"`, the current timeline step `aria-current="step"`.
 * Don't rely on colour alone: statuses have text, conflicts have text ("เบิกได้ N หน่วย"), "หมด" is a word.
-* Touch targets ≥ 44 px (small buttons 36 px are used only in dense tables).
+* Touch targets ≥ 44 px for main controls. Compact exceptions: small buttons 36 px, back arrow, quantity stepper and row icons 32 px, toast close 28 px.
 * `lang="th"`, skip link, `prefers-reduced-motion` respected, text resizes without breaking layout (rem units).
 * No `window.alert/confirm/prompt`.
 

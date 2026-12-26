@@ -19,12 +19,11 @@ function setQtyFor(m: ReturnType<typeof material>) {
 }
 
 describe("MaterialCard (S-02)", () => {
-  it("shows BOTH balance and available (ยอดคงเหลือ 30 / ยอดที่เบิกได้ 28)", () => {
-    render(<MaterialCard material={material()} inCartQty={0} {...actions} />);
-    expect(screen.getByTestId("material-balance")).toHaveTextContent("30");
-    expect(screen.getByTestId("material-available")).toHaveTextContent("28");
-    expect(screen.getByText("ยอดคงเหลือ")).toBeInTheDocument();
-    expect(screen.getByText("ยอดที่เบิกได้")).toBeInTheDocument();
+  it("shows the material details with separate formatted balance and available totals", () => {
+    render(<MaterialCard material={material({ balance: 1005, available: 995 })} inCartQty={0} {...actions} />);
+    expect(screen.getByTestId("material-balance")).toHaveTextContent("คงเหลือ 1,005 ด้าม");
+    expect(screen.getByTestId("material-available")).toHaveTextContent("995 ด้าม");
+    expect(screen.getByText("เบิกได้")).toBeInTheDocument();
     expect(screen.getByText("ปากกาไวท์บอร์ด สีน้ำเงิน")).toBeInTheDocument();
     expect(screen.queryByTestId("out-of-stock-badge")).toBeNull();
   });

@@ -8,7 +8,7 @@ describe("role home pages and menus", () => {
     expect(homePathFor("COURIER")).toBe("/courier/deliveries");
   });
   it("shows the role-specific menu (FR-03)", () => {
-    expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "รายการ"]);
+    expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
     expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานวัสดุรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ", "จัดการลายเซ็น"]);
   });
 });
@@ -31,7 +31,7 @@ describe("route guard", () => {
 
 describe("menu highlighting", () => {
   const [newReq, mine] = MENU_BY_ROLE.REQUESTER;
-  it("keeps 'เบิกวัสดุ' and 'รายการ' distinct", () => {
+  it("keeps 'เบิกวัสดุ' and 'ประวัติ' distinct", () => {
     expect(isMenuActive(newReq, "/requisitions/new/review")).toBe(true);
     expect(isMenuActive(mine, "/requisitions/new/review")).toBe(false);
     expect(isMenuActive(mine, "/requisitions/7")).toBe(true);

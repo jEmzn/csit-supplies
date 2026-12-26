@@ -68,20 +68,20 @@ export function OfficerRequisitionsScreen() {
       <Tabs value={tab} onValueChange={(value) => {
         const selected = TAB_VALUES.find((status) => status === value);
         if (selected) reset(setTab)(selected);
-      }} className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+      }} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
         <StatusTabsList workflow={PREPARATION_TABS} cancelledLabel={requisitionStatusLabel("CANCELLED")} counts={counts} />
         {TAB_VALUES.map((value) => (
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 flex-1 flex-col data-[state=active]:flex">
             {value === tab && (
-              <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <CardSection className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2.5 sm:p-3">
+                <div className="grid shrink-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   <DatePickerField label={REQUISITIONS_TEXT.requestedMonth} mode="month" value={month} onValueChange={reset(setMonth)} data-testid="filter-month" id="filter-month" />
                   <TextField label={REQUISITIONS_TEXT.requesterName} placeholder={REQUISITIONS_TEXT.searchRequesterName} value={requester} onChange={(e) => reset(setRequester)(e.target.value)} data-testid="filter-requester" id="filter-requester" />
                   <TextField label={COMMON_TEXT.location} placeholder={REQUISITIONS_TEXT.searchLocation} value={location} onChange={(e) => reset(setLocation)(e.target.value)} data-testid="filter-location" id="filter-location" />
                   <TextField label={COMMON_TEXT.requisitionNumber} placeholder={REQUISITIONS_TEXT.searchRequisitionNumber} value={number} onChange={(e) => reset(setNumber)(e.target.value)} data-testid="filter-number" id="filter-number" />
                 </div>
 
-                <div className="mt-5 flex min-h-0 min-w-0 flex-1 flex-col" data-testid="requisition-list">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="requisition-list">
                   {q.isLoading ? (
                     <LoadingState />
                   ) : q.isError ? (

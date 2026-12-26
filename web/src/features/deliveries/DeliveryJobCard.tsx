@@ -14,7 +14,7 @@ export function DeliveryJobCard({ job }: { job: DeliveryJob }) {
     <li>
       <Link
         href={`${COURIER_DELIVERIES_PATH}/${job.id}`}
-        className="grid gap-2 rounded-lg border border-line bg-surface p-3 shadow-card transition-colors hover:border-primary-300"
+        className="grid h-full content-start gap-2 rounded-md border border-line bg-surface p-3 transition-colors hover:border-primary-300 hover:bg-primary-50"
         data-testid="delivery-job"
         data-job-id={job.id}
       >

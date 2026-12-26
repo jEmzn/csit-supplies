@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
-import { PurchaseRequestDetailHeader } from "./PurchaseRequestDetailHeader";
+import { RequestDetailFallback } from "@/components/patterns/RequestDetailLayout";
 import { PurchaseRequestDetails } from "./PurchaseRequestDetails";
 import { purchaseMaterials } from "./purchase-materials";
 
@@ -23,6 +23,7 @@ const NEXT_STATUS = {
   DONE: null,
   CANCELLED: null,
 } satisfies Record<PurchaseRequestStatus, PurchaseRequestStatus | null>;
+const back = { href: "/officer/purchase-requests", label: PURCHASE_TEXT.backToList };
 
 export function OfficerPurchaseRequestDetailScreen() {
   const id = Number(useParams<{ id: string }>().id);
@@ -55,8 +56,7 @@ export function OfficerPurchaseRequestDetailScreen() {
   const shortages = next === "DONE" ? purchase?.completionShortages ?? [] : [];
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <PurchaseRequestDetailHeader backHref="/officer/purchase-requests" request={purchase} showStatus />
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
       {notice && <Alert variant="destructive" data-testid="status-notice">{notice}</Alert>}
       {shortages.length > 0 && (
         <Alert variant="destructive" data-testid="completion-shortages">
@@ -67,9 +67,10 @@ export function OfficerPurchaseRequestDetailScreen() {
           <p>{PURCHASE_TEXT.shortageHint}</p>
         </Alert>
       )}
-      {request.isLoading ? <LoadingState /> : purchase ? (
+      {purchase ? (
         <PurchaseRequestDetails
           request={purchase}
+          backHref={back.href}
           officer
           timelineAction={next ? {
             status: next,
@@ -89,7 +90,11 @@ export function OfficerPurchaseRequestDetailScreen() {
             ),
           } : undefined}
         />
-      ) : <ErrorState error={request.error} onRetry={request.isError ? () => request.refetch() : undefined} />}
+      ) : (
+        <RequestDetailFallback title={PURCHASE_TEXT.detailTitle} back={back}>
+          {request.isLoading ? <LoadingState /> : <ErrorState error={request.error} onRetry={request.isError ? () => request.refetch() : undefined} />}
+        </RequestDetailFallback>
+      )}
       {purchase && (
         <ConfirmModal
           open={confirmOpen && next === "DONE"}

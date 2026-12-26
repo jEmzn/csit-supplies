@@ -33,7 +33,7 @@ describe('Delivery (e2e)', () => {
   const preparedDelivery = async (delivery: object = {}, prepare = true): Promise<number> => {
     const created = await ctx
       .as('requester1')
-      .post('/requisitions', deliveryBody(delivery))
+      .createRequisition(deliveryBody(delivery))
       .expect(201);
     const id: number = created.body.id;
     await ctx
@@ -55,13 +55,13 @@ describe('Delivery (e2e)', () => {
     it('creates a PICKUP requisition by default (delivery = null)', async () => {
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', { type: 'OFFICIAL', items: [{ materialId: 5, requestedQty: 1 }] })
+        .createRequisition({ type: 'OFFICIAL', items: [{ materialId: 5, requestedQty: 1 }] })
         .expect(201);
       expect(res.body).toMatchObject({ fulfillmentMethod: 'PICKUP', delivery: null });
     });
 
     it('creates a DELIVERY requisition with the delivery details', async () => {
-      const res = await ctx.as('requester1').post('/requisitions', deliveryBody()).expect(201);
+      const res = await ctx.as('requester1').createRequisition(deliveryBody()).expect(201);
       expect(res.body).toMatchObject({
         status: 'PENDING',
         fulfillmentMethod: 'DELIVERY',
@@ -86,10 +86,17 @@ describe('Delivery (e2e)', () => {
       });
     });
 
+    it('requires the requester signature for a DELIVERY requisition', async () => {
+      await ctx.as('requester1').createRequisition(deliveryBody()).expect(201);
+      const res = await ctx.as('requester1').createRequisition(deliveryBody(), null).expect(400);
+      expectError(res.body, 'VALIDATION_ERROR');
+      expect(res.body.error.details[0].field).toBe('signature');
+    });
+
     it('uses the delivery room name as the delivery location', async () => {
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', deliveryBody({ roomId: 2, otherLocation: 'ignored' }))
+        .createRequisition(deliveryBody({ roomId: 2, otherLocation: 'ignored' }))
         .expect(201);
       expect(res.body.delivery).toMatchObject({
         room: { id: 2, name: 'SC2-202' },
@@ -119,7 +126,7 @@ describe('Delivery (e2e)', () => {
     ])('rejects %s with 400 on the field', async (_label, patch, field) => {
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', { ...deliveryBody(), ...patch })
+        .createRequisition({ ...deliveryBody(), ...patch })
         .expect(400);
       expectError(res.body, 'VALIDATION_ERROR');
       expect(res.body.error.details.map((d: { field: string }) => d.field)).toContain(field);
@@ -146,7 +153,7 @@ describe('Delivery (e2e)', () => {
     it('does not notify couriers when the requester picks up', async () => {
       const created = await ctx
         .as('requester1')
-        .post('/requisitions', { type: 'OFFICIAL', items: [{ materialId: 5, requestedQty: 1 }] })
+        .createRequisition({ type: 'OFFICIAL', items: [{ materialId: 5, requestedQty: 1 }] })
         .expect(201);
       const id: number = created.body.id;
       await ctx

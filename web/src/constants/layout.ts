@@ -7,6 +7,7 @@ export const LAYOUT_TEXT = {
   notifications: "การแจ้งเตือน",
   noNotifications: "ยังไม่มีการแจ้งเตือน",
   accountMenu: "เมนูบัญชีผู้ใช้งาน",
+  profile: "โปรไฟล์",
   logOut: "ออกจากระบบ",
   confirmLogOutTitle: "ยืนยันการออกจากระบบ",
   confirmLogOutBody: "คุณต้องการออกจากระบบหรือไม่?",

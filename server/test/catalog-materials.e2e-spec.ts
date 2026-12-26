@@ -204,7 +204,7 @@ describe('Categories, rooms, materials (e2e)', () => {
     await ctx.as('officer').post('/stock-receipts', { materialId: id, quantity: 1 }).expect(400);
     await ctx
       .as('requester1')
-      .post('/requisitions', {
+      .createRequisition({
         type: 'ROOM_ACTIVITY',
         roomId: 1,
         items: [{ materialId: id, requestedQty: 1 }],
@@ -247,7 +247,7 @@ describe('Categories, rooms, materials (e2e)', () => {
     await ctx.as('officer').post('/stock-receipts', { materialId: id, quantity: 2 }).expect(201);
     await ctx
       .as('requester1')
-      .post('/requisitions', {
+      .createRequisition({
         type: 'ROOM_ACTIVITY',
         roomId: 1,
         items: [{ materialId: id, requestedQty: 6 }],

@@ -25,10 +25,10 @@ export function MonthlyReportStats({ report }: { report?: MonthlyReport }) {
   ];
 
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-3 gap-2 sm:gap-3">
+    <div className="grid min-w-0 flex-1 grid-cols-3 gap-2">
       {stats.map(({ label, value, icon: Icon, iconColor }) => (
-        <CardSection key={label} className="flex h-full min-w-0 justify-center gap-0 bg-surface p-2.5 sm:p-3">
-          <div className="flex min-w-0 flex-col gap-2 @min-[51rem]/officer:flex-row @min-[51rem]/officer:items-center @min-[51rem]/officer:gap-3">
+        <CardSection key={label} className="flex h-full min-w-0 justify-center gap-0 bg-surface p-2.5 sm:p-2.5">
+          <div className="flex min-w-0 flex-col gap-2 @min-[51rem]/officer:flex-row @min-[51rem]/officer:items-center">
             <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-10", iconColor)}>
               <Icon className="size-4 sm:size-5" aria-hidden />
             </span>
@@ -53,7 +53,7 @@ export function MonthlyReportOverview({ report, expanded, actions, fallback }: {
 }) {
   return (
     <div className={cn(
-      "grid min-h-0 min-w-0 gap-3 p-px",
+      "grid min-h-0 min-w-0 gap-2 p-px",
       expanded
         ? "flex-1 grid-rows-1"
         : "shrink-0 basis-[38%] overflow-y-auto @min-[48rem]/officer:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @min-[48rem]/officer:grid-rows-1",
@@ -132,7 +132,7 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
   }
 
   return (
-    <CardSection className={cn("flex min-w-0 flex-col gap-0 p-3 sm:p-4", expanded ? "min-h-0" : "min-h-52 @min-[48rem]/officer:min-h-0")}>
+    <CardSection className={cn("flex min-w-0 flex-col gap-0 p-2.5 sm:p-3", expanded ? "min-h-0" : "min-h-52 @min-[48rem]/officer:min-h-0")}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h2 id="material-demand-heading" className="flex items-center gap-2 text-base font-semibold text-primary">
           <ChartNoAxesColumn className="size-4 shrink-0" aria-hidden />
@@ -242,13 +242,13 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
 function LowStockCard({ materials }: { materials: ReportMaterials }) {
   const lowStock = materials.filter((row) => row.closing <= LOW_STOCK_LIMIT).sort((a, b) => a.closing - b.closing);
   return (
-    <CardSection className="flex min-h-52 min-w-0 flex-col gap-0 p-3 sm:p-4 @min-[48rem]/officer:min-h-0">
+    <CardSection className="flex min-h-52 min-w-0 flex-col gap-0 p-2.5 sm:p-3 @min-[48rem]/officer:min-h-0">
       <h2 id="low-stock-heading" className="flex shrink-0 items-center gap-2 text-base font-semibold text-primary">
         <PackageSearch className="size-4 shrink-0" aria-hidden />
         {REPORTS_TEXT.lowStock}
       </h2>
       {lowStock.length > 0 ? (
-        <ul aria-labelledby="low-stock-heading" tabIndex={0} className="mt-3 max-h-36 min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-y-contain rounded-sm pr-1 [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin] @min-[48rem]/officer:max-h-none">
+        <ul aria-labelledby="low-stock-heading" tabIndex={0} className="mt-2 max-h-36 min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-y-contain rounded-sm pr-1 [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin] @min-[48rem]/officer:max-h-none">
           {lowStock.map((row) => (
             <li key={row.materialId} className="flex justify-between gap-3 py-1.5 text-sm">
               <span className="min-w-0 wrap-break-word">{row.materialName}</span>
@@ -258,7 +258,7 @@ function LowStockCard({ materials }: { materials: ReportMaterials }) {
             </li>
           ))}
         </ul>
-      ) : <p className="mt-3 text-sm text-muted">{REPORTS_TEXT.noLowStock}</p>}
+      ) : <p className="mt-2 text-sm text-muted">{REPORTS_TEXT.noLowStock}</p>}
     </CardSection>
   );
 }

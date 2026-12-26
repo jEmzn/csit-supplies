@@ -8,6 +8,7 @@ export const REPORTS_TEXT = {
   reportView: "มุมมองรายงาน",
   noMonthlyRequisitions: "ไม่พบใบเบิกวัสดุที่จ่ายแล้วในเดือนที่เลือก",
   monthlySummary: (period: string) => `สรุปยอดวัสดุ ${period}`,
+  openingBalance: "ยอดตั้งต้น",
   issued: "ยอดจ่ายจริง",
   monthlyRequisitions: (period: string) => `รายงานวัสดุตามใบเบิก ${period}`,
   issuedOn: "วันที่จ่าย",

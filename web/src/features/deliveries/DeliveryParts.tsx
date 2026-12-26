@@ -26,8 +26,8 @@ export function deliveryInfoItems(d: Delivery): { label: string; value: ReactNod
 /** Card with the delivery details; `children` is for the evidence photos. */
 export function DeliveryDetailsCard({ delivery, children }: { delivery: Delivery; children?: ReactNode }) {
   return (
-    <CardSection title={DELIVERIES_TEXT.deliverySummary} className="shrink-0 p-3 sm:p-4" >
-      <div data-testid="delivery-details" className="grid gap-3">
+    <CardSection title={DELIVERIES_TEXT.deliverySummary} className="shrink-0 p-2.5 sm:p-3 [&_[data-slot=card-header]]:mb-2">
+      <div data-testid="delivery-details" className="grid gap-2">
         <DetailList className="grid-cols-2 gap-x-4 gap-y-2 text-sm xl:grid-cols-4 [&_dd]:wrap-break-word" items={deliveryInfoItems(delivery)} />
         {children}
       </div>

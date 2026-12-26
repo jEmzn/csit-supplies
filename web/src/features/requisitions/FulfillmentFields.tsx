@@ -33,13 +33,13 @@ function ChoiceCard({ name, checked, label, hint, onSelect, testId }: {
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
+        "flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
         checked ? "border-primary-500 bg-primary-50" : "border-line bg-surface hover:border-primary-300",
       )}
       data-testid={testId}
     >
       <input type="radio" name={name} className="sr-only" checked={checked} onChange={onSelect} />
-      <span className="grid min-w-0 flex-1 gap-0.5">
+      <span className="grid min-w-0 flex-1 gap-0.5 px-1">
         <span className="font-semibold text-primary">{label}</span>
         {hint && <span className="text-[0.8125rem] leading-snug text-muted">{hint}</span>}
       </span>
@@ -128,8 +128,8 @@ export function FulfillmentFields({ value, header, errors, onChange }: {
                 <label
                   key={slot}
                   className={cn(
-                    "flex min-h-10 cursor-pointer items-center justify-center rounded-md border px-2 text-center text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-500",
-                    value.slot === slot ? "border-primary-500 bg-primary-50 font-semibold text-primary" : "border-line bg-surface",
+                    "flex min-h-10 cursor-pointer items-center justify-center rounded-md border px-2 text-center text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
+                    value.slot === slot ? "border-primary-500 bg-primary-50 font-semibold text-primary" : "border-line bg-surface hover:border-primary-300",
                   )}
                   data-testid={`delivery-slot-${slot}`}
                 >
