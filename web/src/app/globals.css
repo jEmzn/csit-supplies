@@ -67,6 +67,16 @@ body {
 /* Inputs: 16px minimum to prevent iOS zoom */
 input, select, textarea { font-size: 1rem; }
 
+@utility no-number-spinner {
+  appearance: textfield;
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

@@ -10,14 +10,25 @@
 | [`e2e/`](e2e/) | System tests: Playwright (web + server จริง) |
 | [`documentation/`](documentation/) | เอกสารทำความเข้าใจระบบทุกส่วน และคู่มือผู้ใช้ |
 
-## Quick start
+## ตั้งค่าครั้งแรก
 
-ครั้งแรกให้คัดลอกไฟล์ตั้งค่าก่อน (ไฟล์ `.env` ไม่อยู่ใน git)
+คัดลอกไฟล์ตั้งค่าก่อน (ไฟล์ `.env` ไม่อยู่ใน git)
 ```bash
 cp server/.env.example server/.env
 cp web/.env.example web/.env.local
 ```
-แล้วเปิดระบบ
+
+## รัน Web และ API พร้อมกัน
+
+หลังติดตั้ง dependencies ใน `web` และ `server` และเตรียมฐานข้อมูลตามขั้นตอนด้านล่างแล้ว ให้รันจากโฟลเดอร์หลักของโปรเจกต์
+
+```bash
+npm run dev
+```
+
+เปิดเว็บที่ http://localhost:5173 และ API ที่ http://localhost:3000/api/v1 คำสั่งนี้ใช้ฐานข้อมูลที่ตั้งค่าไว้ กด `Ctrl+C` เพื่อหยุดทั้งสองฝั่ง
+
+## Quick start แบบแยก
 ```bash
 cd server && npm install && npm run db:reset && npm run start:dev   # http://localhost:3000/api/v1
 cd web    && npm install && npm run dev                             # http://localhost:5173

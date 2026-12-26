@@ -65,6 +65,7 @@ describe('Categories, rooms, materials (e2e)', () => {
           model: 'Pilot WBMK-M',
           unit: 'ด้าม',
           openingQuantity: 40,
+          unitPrice: null,
           balance: 30,
           available: 28,
         },
@@ -167,18 +168,24 @@ describe('Categories, rooms, materials (e2e)', () => {
       .as('officer')
       .post('/materials', { ...input, categoryId: 999 })
       .expect(400);
+    await ctx.as('officer').post('/materials', { ...input, unitPrice: 12.345 }).expect(400);
     const created = await ctx
       .as('officer')
-      .post('/materials', { ...input, openingQuantity: 6 })
+      .post('/materials', { ...input, openingQuantity: 6, unitPrice: 12.57 })
       .expect(201);
     const { id } = created.body;
-    expect(created.body).toMatchObject({ balance: 6, available: 6, imageUrl: input.imageUrl });
+    expect(created.body).toMatchObject({
+      balance: 6,
+      available: 6,
+      imageUrl: input.imageUrl,
+      unitPrice: 12.57,
+    });
     await ctx.as('officer').post('/materials', input).expect(400);
     const { imageUrl, ...fields } = input;
     const changes = { ...fields, name: 'วัสดุที่แก้ไข', categoryId: 2 };
     await ctx.as('requester1').patch(`/materials/${id}`, changes).expect(403);
     const edited = await ctx.as('officer').patch(`/materials/${id}`, changes).expect(200);
-    expect(edited.body).toMatchObject({ ...changes, imageUrl, balance: 6 });
+    expect(edited.body).toMatchObject({ ...changes, imageUrl, balance: 6, unitPrice: 12.57 });
     await ctx.as('officer').post('/stock-receipts', { materialId: id, quantity: 2 }).expect(201);
 
     const remove = (materialId: number, who: 'officer' | 'requester1' = 'officer') =>
@@ -232,10 +239,16 @@ describe('Categories, rooms, materials (e2e)', () => {
       .set(auth)
       .field(fields)
       .field('openingQuantity', '10')
+      .field('unitPrice', '15.95')
       .attach('image', png, 'material.png')
       .expect(201);
     const { id, imageUrl } = created.body;
-    expect(created.body).toMatchObject({ openingQuantity: 10, balance: 10, available: 10 });
+    expect(created.body).toMatchObject({
+      openingQuantity: 10,
+      balance: 10,
+      available: 10,
+      unitPrice: 15.95,
+    });
     expect(new URL(imageUrl).pathname).toBe(`${API}/materials/${id}/image`);
     const initial = await ctx
       .http()
@@ -260,9 +273,15 @@ describe('Categories, rooms, materials (e2e)', () => {
       .set(auth)
       .field(fields)
       .field('openingQuantity', '5')
+      .field('unitPrice', '')
       .attach('image', replacement, 'material.jpg')
       .expect(200);
-    expect(updated.body).toMatchObject({ openingQuantity: 5, balance: 7, available: 1 });
+    expect(updated.body).toMatchObject({
+      openingQuantity: 5,
+      balance: 7,
+      available: 1,
+      unitPrice: null,
+    });
     expect(updated.body.imageUrl).not.toBe(imageUrl);
     const downloaded = await ctx.http().get(`${API}/materials/${id}/image`).expect(200);
     expect((await sharp(downloaded.body).metadata()).width).toBe(40);

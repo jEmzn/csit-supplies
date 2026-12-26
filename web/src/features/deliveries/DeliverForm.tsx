@@ -18,7 +18,7 @@ function PhotoPreview({ file, index, onRemove, disabled }: { file: File; index: 
     <li className="relative">
       {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
       <img ref={img} alt={DELIVERIES_TEXT.photoAlt(index)} className="aspect-square w-full rounded-md border border-line object-cover" data-testid="photo-preview" />
-      <Button type="button" size="icon" variant="outline" className="absolute end-1 top-1 size-7 bg-surface" onClick={onRemove} disabled={disabled} aria-label={DELIVERIES_TEXT.removePhoto(index)}>
+      <Button type="button" size="icon" variant="outline" className="absolute end-1 top-1 size-8 bg-surface" onClick={onRemove} disabled={disabled} aria-label={DELIVERIES_TEXT.removePhoto(index)}>
         <X aria-hidden />
       </Button>
     </li>
@@ -67,7 +67,7 @@ export function DeliverForm({ method, submitting, onSubmit }: {
       </div>
 
       {dropOff && (
-        <div className="grid gap-2">
+        <div className="relative grid gap-2">
           <p className="text-sm font-medium">
             {DELIVERIES_TEXT.photos}
             <span className="text-danger-700"> *</span>

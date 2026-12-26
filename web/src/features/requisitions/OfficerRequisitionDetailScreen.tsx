@@ -22,7 +22,7 @@ import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
 import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
-import { PREPARED_OR_LATER } from "@/constants/deliveries";
+import { DELIVERIES_TEXT, PREPARED_OR_LATER } from "@/constants/deliveries";
 
 const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
 
@@ -198,7 +198,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
       <ConfirmModal
         open={confirm === "prepare"}
         title={REQUISITIONS_TEXT.prepareConfirmationTitle}
-        message={REQUISITIONS_TEXT.prepareConfirmationBody(r.number)}
+        message={r.fulfillmentMethod === "DELIVERY" ? DELIVERIES_TEXT.prepareForDeliveryBody(r.number) : REQUISITIONS_TEXT.prepareConfirmationBody(r.number)}
         confirmLabel={REQUISITIONS_TEXT.confirmPreparation}
         loading={prepare.isPending}
         onConfirm={() => prepare.mutate()}

@@ -54,7 +54,7 @@ export function LoginScreen() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <header className="bg-primary-800 py-4">
+      <header className="bg-brand-bar py-4">
         <div className="mx-auto max-w-6xl px-4">
           <Wordmark />
         </div>

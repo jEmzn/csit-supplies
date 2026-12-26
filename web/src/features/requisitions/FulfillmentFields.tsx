@@ -33,7 +33,7 @@ function ChoiceCard({ name, checked, label, hint, onSelect, testId }: {
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
+        "relative flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
         checked ? "border-primary-500 bg-primary-50" : "border-line bg-surface hover:border-primary-300",
       )}
       data-testid={testId}
@@ -128,7 +128,7 @@ export function FulfillmentFields({ value, header, errors, onChange }: {
                 <label
                   key={slot}
                   className={cn(
-                    "flex min-h-10 cursor-pointer items-center justify-center rounded-md border px-2 text-center text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
+                    "relative flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-center text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
                     value.slot === slot ? "border-primary-500 bg-primary-50 font-semibold text-primary" : "border-line bg-surface hover:border-primary-300",
                   )}
                   data-testid={`delivery-slot-${slot}`}

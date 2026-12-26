@@ -35,7 +35,7 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await page.getByTestId('purchase-row').first().click();
     const info = page.getByRole('region', { name: 'ข้อมูลคำขอจัดซื้อเพิ่ม' });
     await expect(info.getByTestId('status-badge')).toHaveAttribute('data-status', 'PENDING');
-    const infoHeader = info.getByRole('heading').locator('..');
+    const infoHeader = info.locator('[data-slot="card-header"]');
     await expect(infoHeader).toHaveCSS('background-color', 'rgb(246, 244, 251)');
     const itemCount = info.getByTestId('pr-item-count').locator('..');
     const quantity = info.getByTestId('pr-total-quantity').locator('..');

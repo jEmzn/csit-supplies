@@ -403,6 +403,23 @@ describe("officer detail: delivery requisition (UC-06 → UC-10)", () => {
   });
 });
 
+describe("officer detail: prepare confirmation", () => {
+  it.each([
+    ["PICKUP", "แจ้งผู้เบิกให้มารับของ"],
+    ["DELIVERY", "ส่งงานเข้าคิวให้ผู้จัดส่งวัสดุ"],
+  ] as const)("%s asks: %s", async (fulfillmentMethod, question) => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/7": { body: fulfillmentMethod === "DELIVERY" ? deliveryRequisition({ status: "ACKNOWLEDGED" }) : withStatus("ACKNOWLEDGED") },
+      "GET /materials": { body: materials },
+    });
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await userEvent.click(await screen.findByTestId("prepare"));
+    expect(screen.getByRole("dialog")).toHaveTextContent(question);
+  });
+});
+
 describe("requester detail: delivery tracking and evidence (UC-03)", () => {
   it("shows the courier, the handover method, the courier note and the evidence photo", async () => {
     navState.params = { id: "7" };

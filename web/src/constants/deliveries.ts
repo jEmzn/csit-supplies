@@ -56,6 +56,7 @@ export const DELIVERIES_TEXT = {
   releaseConfirmBody: (number: string) => `คืนงาน ${number} กลับเข้าคิว เพื่อให้ผู้จัดส่งคนอื่นรับแทน ใช่หรือไม่`,
   startConfirmTitle: "ยืนยันการเริ่มจัดส่ง",
   startConfirmBody: (number: string) => `รับวัสดุของใบเบิก ${number} จากคลังแล้ว และเริ่มนำไปส่ง ใช่หรือไม่ (ระบบจะแจ้งผู้เบิก)`,
+  prepareForDeliveryBody: (number: string) => `จัดเตรียมวัสดุตามใบเบิกวัสดุ ${number} เสร็จแล้ว และส่งงานเข้าคิวให้ผู้จัดส่งวัสดุ?`,
   notYetDue: (date: string) => `เริ่มจัดส่งได้ตั้งแต่วันที่ ${date}`,
   acceptedToast: (number: string) => `รับงาน ${number} แล้ว`,
   releasedToast: (number: string) => `คืนงาน ${number} กลับเข้าคิวแล้ว`,

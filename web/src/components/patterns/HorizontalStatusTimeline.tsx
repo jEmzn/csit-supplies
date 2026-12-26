@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export interface StatusTimelineStep {
@@ -19,12 +21,23 @@ const markerTone: Record<StatusTimelineStep["tone"], string> = {
 export function HorizontalStatusTimeline({ label, steps }: { label: string; steps: StatusTimelineStep[] }) {
   const currentIndex = steps.findIndex((step) => step.current);
 
-  return (
+  // long timelines (delivery) scroll inside their own box instead of squeezing the steps
+  const scrollable = steps.length > 4;
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const box = scroller.current;
+    const step = box?.querySelector<HTMLElement>('[aria-current="step"]');
+    // move only the box, never the page
+    if (box && step) box.scrollLeft = step.offsetLeft - (box.clientWidth - step.offsetWidth) / 2;
+  }, [currentIndex, scrollable]);
+
+  const list = (
     <ol className="flex" data-testid="timeline" aria-label={label}>
       {steps.map((step, index) => (
         <li
           key={step.key}
-          className="relative min-w-0 flex-1 px-1 text-center text-sm"
+          className={cn("relative", scrollable ? "min-w-24" : "min-w-0", "flex-1 px-1 text-center text-sm")}
           data-testid={`timeline-${step.key}`}
           data-tone={step.tone}
           aria-current={step.current ? "step" : undefined}
@@ -55,4 +68,9 @@ export function HorizontalStatusTimeline({ label, steps }: { label: string; step
       ))}
     </ol>
   );
+
+  // the padding keeps the pulsing marker from being clipped by the scroll box
+  return scrollable
+    ? <div ref={scroller} className="relative -my-2 min-w-0 overflow-x-auto py-2" data-testid="timeline-scroll">{list}</div>
+    : list;
 }

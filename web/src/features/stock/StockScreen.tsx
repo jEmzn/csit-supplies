@@ -9,6 +9,7 @@ import { Ellipsis, PackagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/api/endpoints";
 import type { Category, Material } from "@/api/types";
 import { TableViewport } from "@/components/patterns/TableViewport";
+import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
 import { formatThaiDate } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/hooks";
 import { cn } from "@/lib/cn";
@@ -19,11 +20,13 @@ import { SelectField, TextField } from "@/components/patterns/FormFields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { Pagination } from "@/components/patterns/ListPagination";
 import { Tabs } from "@/components/patterns/FilterTabs";
-import { MaterialFormDialog, RemoveMaterialDialog } from "./MaterialDialogs";
+import { RemoveMaterialDialog } from "./MaterialDialogs";
+import { MaterialFormDialog } from "./MaterialFormDialog";
 import { ReceiveModal } from "./ReceiveModal";
 
 type TabValue = "balance" | "history";
 type MaterialDialog = { kind: "create" } | { kind: "edit" | "remove"; material: Material };
+const formatUnitPrice = new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" });
 
 function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
   categories: Category[];
@@ -70,6 +73,7 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
                   <th>{COMMON_TEXT.materialName}</th>
                   <th>{COMMON_TEXT.category}</th>
                   <th>{COMMON_TEXT.unit}</th>
+                  <th className="num">{STOCK_TEXT.unitPrice}</th>
                   <th className="num">{COMMON_TEXT.balance}</th>
                   <th className="num">{COMMON_TEXT.available}</th>
                   <th className="num">{STOCK_TEXT.reserved}</th>
@@ -81,11 +85,19 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
                   <tr key={m.id} data-testid="stock-row" data-code={m.code} data-zero={m.balance === 0 ? "true" : "false"} className={cn(m.balance === 0 && "bg-danger-50")}>
                     <td data-label={COMMON_TEXT.code}>{m.code}</td>
                     <td data-label={COMMON_TEXT.materialName}>
-                      <span className="font-semibold">{m.name}</span>
-                      {m.model && <span className="block text-sm text-muted">{m.model}</span>}
+                      <div className="flex min-w-0 items-center justify-end gap-2 md:justify-start">
+                        <MaterialThumbnail src={m.imageUrl} />
+                        <div className="min-w-0 wrap-break-word">
+                          <span className="font-semibold">{m.name}</span>
+                          {m.model && <span className="block text-sm text-muted">{m.model}</span>}
+                        </div>
+                      </div>
                     </td>
                     <td data-label={COMMON_TEXT.category}>{m.categoryName}</td>
                     <td data-label={COMMON_TEXT.unit}>{m.unit}</td>
+                    <td className="num whitespace-nowrap" data-label={STOCK_TEXT.unitPrice}>
+                      {m.unitPrice == null ? COMMON_TEXT.unavailable : formatUnitPrice.format(m.unitPrice)}
+                    </td>
                     <td className={cn("num font-semibold", m.balance === 0 && "text-danger-700")} data-label={COMMON_TEXT.balance} data-testid="stock-balance">
                       {m.balance}
                     </td>
@@ -130,6 +142,7 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
   const [page, setPage] = useState(1);
   const [materialId, setMaterialId] = useState("");
   const mats = useQuery({ queryKey: ["materials", "history"], queryFn: api.materialsForReceiptHistory });
+  const thumbnails = new Map((mats.data ?? []).map((material) => [material.id, material.imageUrl]));
   const q = useQuery({
     queryKey: ["stock-receipts", materialId, page],
     queryFn: () => api.stockReceipts(materialId ? Number(materialId) : null, page, 20),
@@ -183,8 +196,13 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
                       <tr key={r.id} data-testid="history-row">
                         <td data-label={STOCK_TEXT.receivedOn}>{formatThaiDate(r.receivedAt)}</td>
                         <td data-label={COMMON_TEXT.material}>
-                          <span className="font-semibold">{r.materialName}</span>
-                          {r.materialCode && <span className="block text-sm text-muted">{r.materialCode}</span>}
+                          <div className="flex min-w-0 items-center justify-end gap-2 md:justify-start">
+                            <MaterialThumbnail src={thumbnails.get(r.materialId)} />
+                            <div className="min-w-0 wrap-break-word">
+                              <span className="font-semibold">{r.materialName}</span>
+                              {r.materialCode && <span className="block text-sm text-muted">{r.materialCode}</span>}
+                            </div>
+                          </div>
                         </td>
                         <td className="num" data-label={COMMON_TEXT.quantity}>
                           {r.quantity} {r.unit}

@@ -28,7 +28,7 @@ export function RequesterNavigation({ role = "REQUESTER" }: { role?: "REQUESTER"
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-11 items-center gap-1.5 border-b-2 px-1 pt-0.5 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 sm:px-2 md:text-base",
-              active ? "border-accent-500 text-white" : "border-transparent text-primary-200 hover:border-white/40 hover:text-white",
+              active ? "border-nav-indicator text-brand-bar-foreground" : "border-transparent text-brand-bar-muted hover:border-brand-bar-foreground/40 hover:text-brand-bar-foreground",
             )}
           >
             {Icon && <Icon className="size-4 shrink-0" aria-hidden />}

@@ -18,10 +18,11 @@ interface ModalProps {
   dismissible?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
   size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
   testId?: string;
 }
 
-export function Modal({ open, title, description, onClose, children, footer, busy, dismissible = true, returnFocusRef, size = "md", testId = "modal" }: ModalProps) {
+export function Modal({ open, title, description, onClose, children, footer, busy, dismissible = true, returnFocusRef, size = "md", className, testId = "modal" }: ModalProps) {
   const opener = useRef<HTMLElement | null>(null);
   const canClose = dismissible && !busy;
 
@@ -38,6 +39,7 @@ export function Modal({ open, title, description, onClose, children, footer, bus
             size === "md" && "sm:max-w-lg",
             size === "lg" && "sm:max-w-2xl",
             size === "xl" && "sm:max-w-4xl",
+            className,
           )}
           onOpenAutoFocus={() => {
             const active = document.activeElement;
@@ -53,7 +55,7 @@ export function Modal({ open, title, description, onClose, children, footer, bus
           onEscapeKeyDown={(event) => { if (!canClose) event.preventDefault(); }}
           onPointerDownOutside={(event) => { if (!canClose) event.preventDefault(); }}
         >
-          <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">
             <DialogTitle>{title}</DialogTitle>
             {dismissible && (
               <DialogClose asChild>
@@ -63,11 +65,11 @@ export function Modal({ open, title, description, onClose, children, footer, bus
               </DialogClose>
             )}
           </div>
-          <div className="overflow-y-auto px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
             {description && <DialogDescription>{description}</DialogDescription>}
             {children}
           </div>
-          {footer && <div className="flex flex-col-reverse gap-2 border-t border-line px-5 py-3 sm:flex-row sm:justify-end">{footer}</div>}
+          {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-3 sm:flex-row sm:justify-end">{footer}</div>}
         </DialogContent>
       </DialogPortal>
     </Dialog>

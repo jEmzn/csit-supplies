@@ -46,12 +46,12 @@ export function AccountMenu({ user, logout, counts }: {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" aria-label={LAYOUT_TEXT.accountMenu} aria-describedby={`${accountId}-name ${accountId}-role`} data-testid="user-menu-toggle" className={cn("hidden px-3 text-white hover:bg-white/10 hover:text-white", hasHeaderTabs ? "xl:inline-flex" : "md:inline-flex")}>
+          <Button variant="ghost" aria-label={LAYOUT_TEXT.accountMenu} aria-describedby={`${accountId}-name ${accountId}-role`} data-testid="user-menu-toggle" className={cn("hidden px-3 text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground", hasHeaderTabs ? "xl:inline-flex" : "md:inline-flex")}>
             <span className="min-w-0 text-right">
               <span id={`${accountId}-name`} className="block max-w-24 truncate text-sm leading-tight sm:max-w-48" data-testid="user-name">{user.name}</span>
-              <span id={`${accountId}-role`} className="block whitespace-nowrap text-xs font-normal leading-tight text-primary-200">{role}</span>
+              <span id={`${accountId}-role`} className="block whitespace-nowrap text-xs font-normal leading-tight text-brand-bar-muted">{role}</span>
             </span>
-            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-white/60 sm:size-9" aria-hidden>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-brand-bar-foreground/60 sm:size-9" aria-hidden>
               <UserRound />
             </span>
           </Button>
@@ -89,7 +89,7 @@ export function AccountMenu({ user, logout, counts }: {
           <Button
             variant="ghost"
             size="icon"
-            className={cn("text-white hover:bg-white/10 hover:text-white [&_svg]:size-6", hasHeaderTabs ? "xl:hidden" : "md:hidden")}
+            className={cn("text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground [&_svg]:size-6", hasHeaderTabs ? "xl:hidden" : "md:hidden")}
             aria-label={LAYOUT_TEXT.openMenu}
             data-testid="menu-toggle"
           >
@@ -102,23 +102,23 @@ export function AccountMenu({ user, logout, counts }: {
             placement="right"
             aria-describedby={undefined}
             data-testid="mobile-menu"
-            className="border-white/15 bg-primary-800 text-white data-[state=closed]:pointer-events-none motion-safe:data-[state=open]:animate-[account-drawer-enter_300ms_cubic-bezier(0.22,1,0.36,1)_both] motion-safe:data-[state=closed]:animate-[account-drawer-exit_220ms_ease-in_both]"
+            className="border-brand-bar-foreground/15 bg-brand-bar text-brand-bar-foreground data-[state=closed]:pointer-events-none motion-safe:data-[state=open]:animate-[account-drawer-enter_300ms_cubic-bezier(0.22,1,0.36,1)_both] motion-safe:data-[state=closed]:animate-[account-drawer-exit_220ms_ease-in_both]"
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-white/15 px-4 py-2">
-              <DialogTitle className="text-white">{LAYOUT_TEXT.mainMenu}</DialogTitle>
+            <div className="flex shrink-0 items-center justify-between border-b border-brand-bar-foreground/15 px-4 py-2">
+              <DialogTitle className="text-brand-bar-foreground">{LAYOUT_TEXT.mainMenu}</DialogTitle>
               <DialogClose asChild>
-                <Button variant="ghost" size="icon" aria-label={LAYOUT_TEXT.closeMenu} className="text-white hover:bg-white/10 hover:text-white">
+                <Button variant="ghost" size="icon" aria-label={LAYOUT_TEXT.closeMenu} className="text-brand-bar-foreground hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground">
                   <X aria-hidden />
                 </Button>
               </DialogClose>
             </div>
-            <div className="flex shrink-0 items-center gap-3 border-b border-white/15 px-4 py-3" data-testid="mobile-user-info">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/30" aria-hidden>
+            <div className="flex shrink-0 items-center gap-3 border-b border-brand-bar-foreground/15 px-4 py-3" data-testid="mobile-user-info">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full border border-brand-bar-foreground/30" aria-hidden>
                 <UserRound className="size-4" />
               </span>
               <div className="min-w-0">
                 <p className="wrap-break-word font-semibold">{user.name}</p>
-                <p className="text-xs text-primary-200">{role}</p>
+                <p className="text-xs text-brand-bar-muted">{role}</p>
               </div>
             </div>
             <nav aria-label={LAYOUT_TEXT.mainMenu} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3" data-testid="mobile-nav">
@@ -130,19 +130,19 @@ export function AccountMenu({ user, logout, counts }: {
                     <Link
                       href={item.href}
                       aria-current={isMenuActive(item, pathname) ? "page" : undefined}
-                      className="flex min-h-11 items-center gap-2 rounded-sm px-3 font-semibold text-primary-200 transition-colors hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/15 aria-[current=page]:text-white"
+                      className="flex min-h-11 items-center gap-2 rounded-sm px-3 font-semibold text-brand-bar-muted transition-colors hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground aria-[current=page]:bg-brand-bar-foreground/15 aria-[current=page]:text-brand-bar-foreground"
                       data-testid={`${item.testId}-mobile`}
                     >
                       {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
                       {item.label}
-                      {badge > 0 && <Badge variant="accent" className="ms-auto" aria-label={LAYOUT_TEXT.menuItemCount(badge)}>{badge}</Badge>}
+                      {badge > 0 && <Badge variant="accent" className="ms-auto bg-brand-bar-badge" aria-label={LAYOUT_TEXT.menuItemCount(badge)}>{badge}</Badge>}
                     </Link>
                   </DialogClose>
                 );
               })}
             </nav>
-            <div className="shrink-0 border-t border-white/15 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <Button variant="ghost" className="w-full justify-start px-3 text-danger-50 hover:bg-white/10 hover:text-white" onClick={() => setConfirm(true)} data-testid="mobile-logout">
+            <div className="shrink-0 border-t border-brand-bar-foreground/15 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <Button variant="ghost" className="w-full justify-start px-3 text-brand-bar-danger hover:bg-brand-bar-foreground/10 hover:text-brand-bar-foreground" onClick={() => setConfirm(true)} data-testid="mobile-logout">
                 <LogOut aria-hidden />
                 {LAYOUT_TEXT.logOut}
               </Button>

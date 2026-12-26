@@ -22,7 +22,7 @@ npx playwright install chromium
 - `global-setup.ts` รัน `npm run db:reset` ก่อนเริ่ม และ `global-teardown.ts` reset อีกครั้งหลังจบ เพื่อให้ฐานข้อมูลกลับเป็นข้อมูลตัวอย่างพร้อม demo (ตั้ง `KEEP_DB=1` ถ้าอยากเก็บสภาพหลังเทสไว้ดู)
 - เทสทำงานต่อเนื่องกัน (workers = 1) เพราะใช้ฐานข้อมูลเดียวกันและแต่ละ flow ต่อยอดจากกัน
 
-## เทสที่มี (26 เทส)
+## เทสที่มี (27 เทส)
 
 > ยังไม่มีเทสของ flow จัดส่งและบัญชีผู้จัดส่งในชุดนี้ ส่วนนั้นทดสอบที่ `server/test/deliveries.e2e-spec.ts` และ `web/src/features/deliveries/`
 

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackageCheck, Truck, Undo2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, type DeliverRequest } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
 import type { Requisition } from "@/api/types";
@@ -64,7 +64,12 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
   const router = useRouter();
   const toast = useToast();
   const [confirm, setConfirm] = useState<Action | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // an object, so that the same message twice still scrolls the alert into view again
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [notice]);
   const isPhone = useIsPhone();
   const d = r.delivery!;
   const notYetDue = d.date > todayBangkok();
@@ -80,7 +85,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
   };
   const onError = (err: unknown) => {
     setConfirm(null);
-    setNotice(errorMessage(err));
+    setNotice({ text: errorMessage(err) });
     // 409: someone else took the job / status moved on -> reload; 404: no longer visible to me
     if (err instanceof ApiError && err.status === 404) router.push(COURIER_DELIVERIES_PATH);
     else if (err instanceof ApiError && err.status === 409) afterChange(null);
@@ -107,7 +112,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
       afterChange(updated);
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.status === 400) setNotice(err.details.map((x) => x.message).join(" · ") || err.message);
+      if (err instanceof ApiError && err.status === 400) setNotice({ text: err.details.map((x) => x.message).join(" · ") || err.message });
       else onError(err);
     },
   });
@@ -131,7 +136,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
   return (
     // the deliver form sits below the layout, so the page scrolls instead of fitting the viewport
     <div className={cn("flex min-w-0 flex-1 flex-col gap-3 sm:gap-4", r.status !== "OUT_FOR_DELIVERY" && "lg:min-h-0")} data-testid="delivery-details">
-      {notice && <Alert variant="destructive" data-testid="status-notice">{notice}</Alert>}
+      {notice && <Alert ref={noticeRef} variant="destructive" data-testid="status-notice">{notice.text}</Alert>}
 
       <RequestDetailLayout
         heading={{ title: REQUISITIONS_TEXT.requisitionInfo, back }}
@@ -177,7 +182,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
       )}
 
       {isPhone && actions && (
-        <div className="sticky bottom-0 z-10 -mx-(--app-page-gutter) mt-auto grid gap-2 border-t border-line bg-canvas px-(--app-page-gutter) py-2">
+        <div className="sticky -bottom-5 z-10 -mx-(--app-page-gutter) -mb-5 mt-auto sm:-bottom-6 sm:-mb-6 grid gap-2 border-t border-line bg-canvas px-(--app-page-gutter) py-2">
           {actions}
         </div>
       )}

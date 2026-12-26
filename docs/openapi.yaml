@@ -1409,6 +1409,7 @@ components:
         model: { type: string, nullable: true, maxLength: 180 }
         imageUrl: { type: string, format: uri, nullable: true, maxLength: 1000 }
         openingQuantity: { type: integer, minimum: 0, maximum: 2147483647 }
+        unitPrice: { type: number, nullable: true, minimum: 0, maximum: 21474836.47, multipleOf: 0.01, description: ราคาต่อหน่วยเป็นบาท }
     CreateMaterialRequest:
       $ref: '#/components/schemas/UpdateMaterialRequest'
     MaterialUploadRequest:
@@ -1430,6 +1431,7 @@ components:
         model: { type: string, nullable: true, description: รุ่นหรือขนาด }
         unit: { type: string, description: หน่วยนับ }
         openingQuantity: { type: integer, minimum: 0, description: ยอดตั้งต้นก่อนนับรับเข้าและจ่ายวัสดุ }
+        unitPrice: { type: number, nullable: true, minimum: 0, description: ราคาต่อหน่วยเป็นบาท }
         balance: { type: integer, description: 'ยอดคงเหลือ (ของในคลังจริง)' }
         available: { type: integer, description: 'ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING' }
       example:
