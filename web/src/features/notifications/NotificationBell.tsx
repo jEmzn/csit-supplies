@@ -120,7 +120,7 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-label={unread > 0 ? LAYOUT_TEXT.unreadNotifications(unread) : LAYOUT_TEXT.notifications}
         data-testid="notification-bell"
-        className="relative flex h-11 w-11 items-center justify-center rounded-md text-white hover:bg-white/10"
+        className="relative flex h-11 w-11 items-center justify-center rounded-md text-brand-bar-foreground hover:bg-brand-bar-foreground/10"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -129,7 +129,7 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             data-testid="notification-badge"
-            className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-500 px-1 text-xs font-bold text-primary-900"
+            className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-bar-badge px-1 text-xs font-bold text-primary-900"
           >
             {unread > 99 ? "99+" : unread}
           </span>

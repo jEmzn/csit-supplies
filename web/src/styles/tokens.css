@@ -1,6 +1,6 @@
 /* CSIT palette, typography, radii, and shadows. See web/DESIGN.md. */
 @theme {
-  /* brand: deep indigo */
+  /* Default CSIT purple palette. The orange theme overrides the brand tokens below. */
   --color-primary-50: #f6f4fb;
   --color-primary-100: #ece8f7;
   --color-primary-200: #d9d0ee;
@@ -23,6 +23,14 @@
   --color-accent-500: #fd9543;
   --color-accent-600: #f07a1a;
   --color-accent-700: #b4540a;
+  --color-nav-indicator: var(--color-accent-500);
+  --color-brand-bar: var(--color-primary-800);
+  --color-brand-bar-foreground: #ffffff;
+  --color-brand-bar-muted: var(--color-primary-200);
+  --color-brand-bar-badge: var(--color-accent-500);
+  --color-brand-bar-danger: var(--color-danger-50);
+  --color-primary-action: var(--color-primary-800);
+  --color-primary-action-foreground: #ffffff;
 
   /* neutrals */
   --color-ink: #1f1b2e;
@@ -63,6 +71,39 @@
 
   --shadow-card: 0 1px 2px rgb(38 22 79 / 0.06), 0 1px 3px rgb(38 22 79 / 0.08);
   --shadow-pop: 0 10px 30px rgb(26 15 56 / 0.18), 0 2px 6px rgb(26 15 56 / 0.1);
+}
+
+:root[data-theme="orange"] {
+  --color-primary-50: #fff5ee;
+  --color-primary-100: #ffebdc;
+  --color-primary-200: #ffddc5;
+  --color-primary-300: #ffbc94;
+  --color-primary-500: #ff793e;
+  --color-primary-600: #ec6227;
+  --color-primary-700: #d1551e;
+  --color-primary-800: #ad4119;
+  --color-primary-900: #291912;
+
+  --color-accent-100: #ffebdc;
+  --color-accent-300: #ffad82;
+  --color-accent-500: #ff793e;
+  --color-accent-600: #f36a30;
+  --color-accent-700: #a13a16;
+  --color-nav-indicator: var(--color-brand-bar-foreground);
+  --color-brand-bar: #ff8b4a;
+  --color-brand-bar-foreground: var(--color-primary-900);
+  --color-brand-bar-muted: #572c19;
+  --color-brand-bar-badge: #fff5ee;
+  --color-brand-bar-danger: #63190a;
+  --color-primary-action: var(--color-accent-500);
+  --color-primary-action-foreground: var(--color-primary-900);
+
+  --color-ink: #29221e;
+  --color-muted: #62564f;
+  --color-line: #ebe3dc;
+  --color-canvas: #fbf9f7;
+  --shadow-card: 0 1px 2px rgb(65 31 22 / 0.06), 0 1px 3px rgb(65 31 22 / 0.08);
+  --shadow-pop: 0 10px 30px rgb(65 31 22 / 0.18), 0 2px 6px rgb(65 31 22 / 0.1);
 }
 
 /* Semantic aliases for the shadcn components. */

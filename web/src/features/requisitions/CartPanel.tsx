@@ -56,7 +56,7 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
       aria-label={REQUISITIONS_TEXT.cartTitle}
       data-testid="cart"
       className={cn(
-        "requisition-cart fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface shadow-pop",
+        "requisition-cart fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-surface shadow-pop",
         "lg:sticky lg:inset-auto lg:top-(--catalogue-offset) lg:z-auto lg:self-start lg:rounded-card lg:border lg:shadow-card",
       )}
     >
@@ -75,24 +75,24 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
       </button>
 
       <div className={cn("max-h-[70dvh] flex-col", expanded ? "flex" : "hidden", "lg:flex lg:max-h-(--requisition-panel-height)")}>
-        <div className="hidden shrink-0 items-center gap-2.5 border-b border-line px-3 py-3 lg:flex">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-50 text-primary-700">
+        <div className="hidden shrink-0 items-center gap-2.5 border-b border-neutral-200 px-3 py-3 lg:flex">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-neutral-100 text-neutral-600">
             <ShoppingCart aria-hidden className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="font-bold leading-tight text-primary-800">{REQUISITIONS_TEXT.cartTitle}</h2>
             <p className="text-xs text-muted">{REQUISITIONS_TEXT.cartSubtitle}</p>
           </div>
-          <span className="min-w-6 rounded-full bg-primary-50 px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-primary-700" data-testid="cart-count" aria-label={REQUISITIONS_TEXT.cartCount(lines.length)}>
+          <span className="min-w-6 rounded-full bg-neutral-100 px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-neutral-600" data-testid="cart-count" aria-label={REQUISITIONS_TEXT.cartCount(lines.length)}>
             {lines.length}
           </span>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-3" data-testid="cart-items">
           {empty ? (
             <div className="grid justify-items-center gap-2 py-5 text-center lg:py-7">
-              <span className="relative mb-1 grid size-14 place-items-center rounded-full bg-primary-50 text-primary-700" aria-hidden>
+              <span className="relative mb-1 grid size-14 place-items-center rounded-full bg-neutral-100 text-neutral-600" aria-hidden>
                 <ShoppingCart className="size-6" />
-                <span className="absolute end-0 top-0 grid size-4 place-items-center rounded-full border border-surface bg-primary-100">
+                <span className="absolute end-0 top-0 grid size-4 place-items-center rounded-full border border-surface bg-neutral-200">
                   <Plus className="size-3" />
                 </span>
               </span>
@@ -100,12 +100,12 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
               <p className="max-w-44 text-xs leading-relaxed text-muted">{REQUISITIONS_TEXT.emptyCartHint}</p>
             </div>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-neutral-200">
               {lines.map((line) => <CartRow key={line.materialId} line={line} onRemove={onRemove} />)}
             </ul>
           )}
         </div>
-        <div className="grid shrink-0 gap-2 border-t border-line bg-canvas p-3 lg:rounded-b-card">
+        <div className="grid shrink-0 gap-2 border-t border-neutral-200 bg-neutral-50 p-3 lg:rounded-b-card">
           <p className="flex justify-between gap-2 text-sm text-muted" data-testid="cart-total">
             <span>{REQUISITIONS_TEXT.cartTotal}</span>
             <span className="font-semibold tabular-nums text-ink">{lines.length}{COMMON_TEXT.itemCountSuffix}</span>
@@ -115,7 +115,7 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
               {formError}
             </p>
           )}
-          <Button variant={empty ? "secondary" : "default"} className="w-full disabled:bg-primary-100 disabled:text-primary-700 disabled:opacity-100" onClick={onContinue} disabled={empty} data-testid="go-review">
+          <Button className="w-full disabled:bg-neutral-200 disabled:text-neutral-600 disabled:opacity-100" onClick={onContinue} disabled={empty} data-testid="go-review">
             <ClipboardList aria-hidden />
             {REQUISITIONS_TEXT.reviewTitle}
             <ArrowRight aria-hidden />

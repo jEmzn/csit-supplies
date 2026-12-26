@@ -1695,6 +1695,8 @@ export interface components {
             /** Format: uri */
             imageUrl?: string | null;
             openingQuantity?: number;
+            /** @description ราคาต่อหน่วยเป็นบาท */
+            unitPrice?: number | null;
         };
         CreateMaterialRequest: components["schemas"]["UpdateMaterialRequest"];
         MaterialUploadRequest: components["schemas"]["UpdateMaterialRequest"] & {
@@ -1733,6 +1735,8 @@ export interface components {
             unit: string;
             /** @description ยอดตั้งต้นก่อนนับรับเข้าและจ่ายวัสดุ */
             openingQuantity?: number;
+            /** @description ราคาต่อหน่วยเป็นบาท */
+            unitPrice?: number | null;
             /** @description ยอดคงเหลือ (ของในคลังจริง) */
             balance: number;
             /** @description ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING */

@@ -11,6 +11,12 @@ const sarabun = Sarabun({
   display: "swap",
 });
 
+const THEME_COLORS = {
+  purple: "#26164f",
+  orange: "#ff8b4a",
+} as const;
+const ACTIVE_THEME: keyof typeof THEME_COLORS = "purple";
+
 export const metadata: Metadata = {
   title: LAYOUT_TEXT.pageTitle,
   description: LAYOUT_TEXT.pageDescription,
@@ -19,12 +25,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#26164f",
+  themeColor: THEME_COLORS[ACTIVE_THEME],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={sarabun.variable}>
+    <html lang="th" className={sarabun.variable} data-theme={ACTIVE_THEME}>
       <body>
         <a
           href="#main"
