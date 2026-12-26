@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, PackagePlus } from "lucide-react";
 import { LAYOUT_TEXT } from "@/constants/layout";
 import { cn } from "@/lib/cn";
-import { isMenuActive, MENU_BY_ROLE, REQUESTER_STATUS_PATH } from "@/lib/nav";
+import { isMenuActive, MENU_BY_ROLE } from "@/lib/nav";
+import { requesterMenuIcons } from "./requester-menu-icons";
 
 export function RequesterNavigation() {
   const pathname = usePathname();
@@ -13,12 +13,12 @@ export function RequesterNavigation() {
   return (
     <nav
       aria-label={LAYOUT_TEXT.mainMenu}
-      data-testid="main-nav"
-      className="grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-line bg-primary-50 p-1 md:max-w-(--requester-sidebar-width) md:shadow-card"
+      data-testid="requester-header-nav"
+      className="hidden h-full items-center justify-center gap-6 whitespace-nowrap xl:flex"
     >
       {MENU_BY_ROLE.REQUESTER.map((item) => {
         const active = isMenuActive(item, pathname);
-        const Icon = item.href === REQUESTER_STATUS_PATH ? ClipboardList : PackagePlus;
+        const Icon = requesterMenuIcons[item.testId];
         return (
           <Link
             key={item.href}
@@ -26,11 +26,11 @@ export function RequesterNavigation() {
             data-testid={item.testId}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-10 items-center justify-center gap-1.5 rounded-md px-1.5 py-1.5 text-center text-sm font-semibold leading-tight transition-colors md:flex-col",
-              active ? "bg-primary-800 text-white shadow-card" : "text-primary-800 hover:bg-surface",
+              "flex h-11 items-center gap-1.5 border-b-2 px-1 pt-0.5 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 sm:px-2 md:text-base",
+              active ? "border-accent-500 text-white" : "border-transparent text-primary-200 hover:border-white/40 hover:text-white",
             )}
           >
-            <Icon className="size-4 shrink-0" aria-hidden />
+            {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
             {item.label}
           </Link>
         );

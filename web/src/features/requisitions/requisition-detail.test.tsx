@@ -12,7 +12,7 @@ import { AppShell } from "@/components/layout/AppShell";
 
 vi.mock("./RequisitionPdfPages", () => ({ default: () => <div>หน้าตัวอย่าง</div> }));
 
-const materials = { items: [material({ id: 1, balance: 30, available: 28 }), material({ id: 4, code: "ST-004", name: "แปรงลบกระดานไวท์บอร์ด", unit: "อัน", balance: 8, available: 8 })], total: 2, page: 1, pageSize: 100 };
+const materials = { items: [material({ id: 1, balance: 30, available: 28, imageUrl: "/materials/ST-001.jpg" }), material({ id: 4, code: "ST-004", name: "แปรงลบกระดานไวท์บอร์ด", unit: "อัน", balance: 8, available: 8 })], total: 2, page: 1, pageSize: 100 };
 
 function withStatus(status: RequisitionStatus) {
   const acknowledged = status === "ACKNOWLEDGED" || status === "PREPARED";
@@ -79,12 +79,18 @@ describe("requester detail (S-04): button visibility per status", () => {
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     const rows = await screen.findAllByTestId("item-row");
     expect(rows).toHaveLength(2);
+    const leadingCell = within(rows[0]).getAllByRole("cell")[0];
+    expect(await within(leadingCell).findByTestId("material-thumbnail-image")).toHaveAttribute("src", "/materials/ST-001.jpg");
     expect(within(rows[0]).getByTestId("requested-qty")).toHaveTextContent("2");
     expect(within(rows[0]).getByTestId("issued-qty")).toHaveTextContent("2");
     expect(screen.getByTestId("timeline-ack")).toHaveTextContent("6 ธ.ค. 2569 09:45 น. · คุณมานี มีของ");
     expect(screen.getByTestId("timeline-ack")).toHaveAttribute("data-tone", "done");
     expect(screen.getByTestId("timeline-prepared")).toHaveAttribute("data-tone", "todo");
-    expect(screen.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม");
+    const info = within(screen.getByRole("region", { name: "ข้อมูลใบเบิกวัสดุ" }));
+    expect(info.getByTestId("status-badge")).toHaveTextContent("กำลังจัดเตรียม");
+    expect(info.getByTestId("req-item-count")).toHaveTextContent("2");
+    expect(info.getByTestId("req-requested-total")).toHaveTextContent("3 หน่วย");
+    expect(info.getByTestId("req-issued-total")).toHaveTextContent("3 หน่วย");
   });
 
   it("PENDING: issued quantity is shown as 'รอรับทราบ' (null), never as a raw value", async () => {
@@ -92,16 +98,25 @@ describe("requester detail (S-04): button visibility per status", () => {
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     const rows = await screen.findAllByTestId("item-row");
     expect(within(rows[0]).getByTestId("issued-qty")).toHaveTextContent("รอรับทราบ");
+    expect(screen.queryByTestId("req-issued-total")).not.toBeInTheDocument();
   });
 
-  it("shows cancellation details with an icon link back to the list and no page navigation toggle", async () => {
+  it("keeps the requester header on the detail route and puts the back icon inside the information card", async () => {
     routes("CANCELLED");
     navState.pathname = "/requisitions/7";
     renderWithProviders(<AppShell><MyRequisitionDetailScreen /></AppShell>, { user: requester });
     expect(await screen.findByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิกวัสดุ");
     expect(screen.queryByTestId("timeline-ack")).toBeNull();
     expect(screen.queryByTestId("main-nav")).not.toBeInTheDocument();
-    const back = screen.getByRole("link", { name: "กลับไปใบเบิกวัสดุของฉัน" });
+    const menu = within(screen.getByRole("banner")).getByTestId("requester-header-nav");
+    expect(within(menu).getByRole("link", { name: "ประวัติ" })).toHaveAttribute("aria-current", "page");
+    const info = within(screen.getByRole("region", { name: "ข้อมูลใบเบิกวัสดุ" }));
+    const back = info.getByRole("link", { name: "กลับไปใบเบิกวัสดุของฉัน" });
+    expect(info.getByRole("heading", { name: "ข้อมูลใบเบิกวัสดุ" })).toBeVisible();
+    const number = info.getByTestId("req-number");
+    expect(number.tagName).toBe("DD");
+    expect(number.previousElementSibling).toHaveTextContent("เลขที่ใบเบิกวัสดุ");
+    expect(back.closest('[data-slot="card"]')).toContainElement(number);
     expect(back).toHaveAttribute("href", "/requisitions/status");
     expect(back.textContent).toBe("");
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
@@ -169,7 +184,9 @@ describe("officer detail (S-07): button visibility per status", () => {
     if (status === "PREPARED") expect(pdf).toHaveAttribute("aria-haspopup", "dialog");
     else expect(pdf).not.toBeInTheDocument();
     expect(screen.queryByTestId("cancel-requisition")).toBeNull();
-    const back = screen.getByRole("link", { name: "กลับไปรายการใบเบิกวัสดุ" });
+    const info = within(screen.getByRole("region", { name: "ข้อมูลใบเบิกวัสดุ" }));
+    const back = info.getByRole("link", { name: "กลับไปรายการใบเบิกวัสดุ" });
+    expect(back.closest('[data-slot="card"]')).toContainElement(info.getByTestId("req-number"));
     expect(back).toHaveAttribute("href", "/officer/requisitions");
     expect(back.textContent).toBe("");
     if (expected.acknowledge) {

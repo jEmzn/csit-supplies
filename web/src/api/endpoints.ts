@@ -22,6 +22,7 @@ import type {
   StockReceipt,
   StockReceiptPage,
   UpdateMaterialRequest,
+  UpdateProfileRequest,
   UpdateRequisitionLocationRequest,
   User,
 } from "./types";
@@ -41,6 +42,16 @@ export interface OfficerRequisitionQuery {
   location?: string;
   number?: string;
   status?: RequisitionStatus | "";
+  page?: number;
+  pageSize?: number;
+}
+
+interface OfficerPurchaseRequestQuery {
+  status?: PurchaseRequestStatus;
+  month?: string;
+  requester?: string;
+  location?: string;
+  material?: string;
   page?: number;
   pageSize?: number;
 }
@@ -74,6 +85,7 @@ export const api = {
       skipAuthRedirect: true,
     }),
   me: () => apiFetch<User>("/auth/me"),
+  updateProfile: (body: UpdateProfileRequest) => apiFetch<User>("/auth/me", { method: "PATCH", body }),
 
   /* master */
   categories: () => apiFetch<Category[]>("/categories"),
@@ -87,8 +99,12 @@ export const api = {
   removeMaterial: (id: number) => apiFetch<void>(`/materials/${id}`, { method: "DELETE" }),
 
   /* requisitions */
-  createRequisition: (body: CreateRequisitionRequest) =>
-    apiFetch<Requisition>("/requisitions", { method: "POST", body }),
+  createRequisition: (body: CreateRequisitionRequest, signature: File) => {
+    const form = new FormData();
+    form.set("requisition", JSON.stringify(body));
+    form.set("signature", signature);
+    return apiFetch<Requisition>("/requisitions", { method: "POST", body: form });
+  },
   myRequisitions: (page = 1, pageSize = 50) =>
     apiFetch<RequisitionSummaryPage>("/requisitions/mine", { query: { page, pageSize } }),
   requisitions: (q: OfficerRequisitionQuery = {}) =>
@@ -114,8 +130,8 @@ export const api = {
     apiFetch<PurchaseRequest>("/purchase-requests", { method: "POST", body }),
   myPurchaseRequests: (page = 1, pageSize = 50) =>
     apiFetch<PurchaseRequestPage>("/purchase-requests/mine", { query: { page, pageSize } }),
-  purchaseRequests: (status?: PurchaseRequestStatus | "", page = 1, pageSize = 50) =>
-    apiFetch<PurchaseRequestPage>("/purchase-requests", { query: { status, page, pageSize } }),
+  purchaseRequests: ({ page = 1, pageSize = 50, ...filters }: OfficerPurchaseRequestQuery = {}) =>
+    apiFetch<PurchaseRequestPage>("/purchase-requests", { query: { ...filters, page, pageSize } }),
   purchaseRequest: (id: number) => apiFetch<PurchaseRequest>(`/purchase-requests/${id}`),
   cancelPurchaseRequest: (id: number) =>
     apiFetch<PurchaseRequest>(`/purchase-requests/${id}/cancel`, { method: "POST" }),

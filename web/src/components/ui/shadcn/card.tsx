@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/shadcn-utils";
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="card" className={cn("flex flex-col gap-5 rounded-lg border border-border bg-card py-5 text-card-foreground shadow-card", className)} {...props} />;
+  return <div data-slot="card" className={cn("flex flex-col gap-5 rounded-card border border-border bg-card py-5 text-card-foreground shadow-card", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<"div">) {

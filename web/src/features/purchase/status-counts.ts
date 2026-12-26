@@ -12,7 +12,7 @@ export function usePurchaseRequestTabCounts(userId: number | undefined, viewedTa
   const [pending, inProgress, done, cancelled] = useQueries({
     queries: statuses.map((status) => ({
       queryKey: ["purchase-requests", "status-count", status],
-      queryFn: async () => (await api.purchaseRequests(status, 1, 1)).total,
+      queryFn: async () => (await api.purchaseRequests({ status, pageSize: 1 })).total,
       enabled: userId !== undefined,
       staleTime: COUNT_REFRESH_MS,
       refetchInterval: poll ? COUNT_REFRESH_MS : false,

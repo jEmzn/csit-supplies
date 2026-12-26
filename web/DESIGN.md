@@ -90,14 +90,14 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 
 * Spacing: Tailwind 4-px scale. Page gutter `px-3` (mobile) / `px-4` (≥ sm); card padding `p-4` / `sm:p-5`; vertical rhythm between cards `gap-5`/`gap-6`.
 * Content max width `max-w-6xl` (1152 px), centred.
-* Radius: `sm 6px` (chips) · `md 10px` (buttons, inputs, badges are `full`) · `lg 14px` (cards, modals).
+* Radius includes `sm 6px` for chips, `md 10px` for buttons and inputs, `card 8px` for cards, and `lg 14px` for modals. Badges use `full`.
 * Shadow: `shadow-card` (very soft, 2-layer) for cards; `shadow-pop` for dropdowns, modals, the mobile cart sheet.
 * Motion: only colour transitions and a spinner; everything is disabled under `prefers-reduced-motion`.
 
 ## 6. Layout
 
 * **Header** (`AppShell`): fixed to the top of the viewport, with the wordmark, notifications, and an account menu. Signing out requires confirmation.
-* **Requester desktop** (≥ 768 px): horizontal navigation beneath the header and content centered within `max-w-6xl`. The active link is underlined in orange.
+* **Requester menu** sits in the centre of the desktop header with an orange underline on the active link. On tablet and mobile, the menu opens in a panel on the right.
 * **Officer desktop** (≥ 768 px): a fixed left sidebar beneath the header and a workspace that fills the remaining width. A light indigo background marks the active link.
 * **Mobile (< 768 px)**: header shows wordmark, bell, hamburger. The hamburger opens a full-width panel with the menu, the user's name/role and a logout button. Menu closes on navigation.
 * Scrollbars are visually hidden throughout the app. The page and overflowing areas can still scroll.

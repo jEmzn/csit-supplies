@@ -13,7 +13,7 @@ it("switches between requisitions and purchase requests through one status page"
     "GET /purchase-requests/mine": { body: { items: [purchaseRequest()], total: 1, page: 1, pageSize: 20 } },
   });
   const { rerender } = renderWithProviders(<RequesterStatusScreen />, { user: requester });
-  const tabs = within(screen.getByRole("tablist", { name: "รายการ" }));
+  const tabs = within(screen.getByRole("tablist", { name: "ประวัติ" }));
   expect(tabs.getByRole("tab", { name: "ใบเบิกวัสดุของฉัน", selected: true })).toBeInTheDocument();
   expect(await screen.findByText("ยังไม่มีใบเบิกวัสดุ")).toBeInTheDocument();
 
@@ -50,7 +50,8 @@ it("combines text and status filters across history pages", async () => {
   });
   navState.pathname = "/requisitions/status";
   renderWithProviders(<AppShell><RequesterStatusScreen /></AppShell>, { user: requester });
-  expect(screen.getByRole("link", { name: "รายการ", current: "page" })).toBeInTheDocument();
+  const navigation = within(screen.getByTestId("requester-header-nav"));
+  expect(navigation.getByRole("link", { name: "ประวัติ", current: "page" })).toBeInTheDocument();
 
   expect(await screen.findByText(pending.number)).toBeInTheDocument();
   await userEvent.type(screen.getByRole("searchbox", { name: "ค้นหารายการ" }), "sc2-301");

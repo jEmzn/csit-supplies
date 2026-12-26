@@ -15,35 +15,50 @@ interface StatusCardProps {
   locationEditor?: ReactNode;
 }
 
-export function RequisitionStatusCard({ requisition: r, officerActions, locationEditor }: StatusCardProps) {
-  const locationLabel = COMMON_TEXT.location;
+export function requisitionInfoItems(r: Requisition, { officer, locationEditor, compact }: {
+  officer?: boolean;
+  locationEditor?: ReactNode;
+  compact?: boolean;
+} = {}) {
+  const fullWidth = compact ? "col-span-full" : undefined;
+  const location = r.type === "ROOM_ACTIVITY"
+    ? [{ label: COMMON_TEXT.location, value: locationEditor ?? r.location, testId: "req-location" }]
+    : [];
+  const type = { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(r.type), testId: "req-type", className: fullWidth };
+
+  return [
+    { label: COMMON_TEXT.requisitionNumber, value: r.number, testId: "req-number" },
+    { label: COMMON_TEXT.requester, value: r.requester.name, testId: "req-requester" },
+    { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at", className: location.length ? undefined : fullWidth },
+    ...(compact ? [...location, type] : [type, ...location]),
+    ...(r.purchaseRequestId ? [{
+      label: REQUISITIONS_TEXT.fromPurchaseRequest,
+      className: fullWidth,
+      value: (
+        <Link
+          href={officer ? `/officer/purchase-requests/${r.purchaseRequestId}` : `/purchase-requests/${r.purchaseRequestId}`}
+          className="text-primary-800 underline underline-offset-2"
+          data-testid="req-source-purchase"
+        >
+          {PURCHASE_TEXT.requestCode(r.purchaseRequestId)}
+        </Link>
+      ),
+    }] : []),
+  ];
+}
+
+export function RequisitionStatusCard({ requisition: r, officerActions, locationEditor, heading }: StatusCardProps & { heading: ReactNode }) {
   return (
-    <CardSection className="grid shrink-0 gap-3 p-3 sm:p-4">
-      <section aria-label={REQUISITIONS_TEXT.requisitionInfo} className="min-w-0">
+    <CardSection className="grid shrink-0 gap-2 p-2.5 sm:p-3">
+      <section aria-label={REQUISITIONS_TEXT.requisitionInfo} className="grid min-w-0 gap-2">
+        {heading}
         <DetailList
           className="grid-cols-2 gap-x-4 gap-y-2 text-sm xl:grid-cols-4 [&_dd]:wrap-break-word"
-          items={[
-            { label: COMMON_TEXT.requester, value: r.requester.name, testId: "req-requester" },
-            { label: REQUISITIONS_TEXT.requestedOn, value: formatThaiDateTime(r.requestedAt), testId: "req-requested-at" },
-            { label: COMMON_TEXT.requisitionType, value: requisitionTypeLabel(r.type), testId: "req-type" },
-            ...(r.type === "ROOM_ACTIVITY" ? [{ label: locationLabel, value: locationEditor ?? r.location, testId: "req-location" }] : []),
-            ...(r.purchaseRequestId ? [{
-              label: REQUISITIONS_TEXT.fromPurchaseRequest,
-              value: (
-                <Link
-                  href={officerActions ? `/officer/purchase-requests/${r.purchaseRequestId}` : `/purchase-requests/${r.purchaseRequestId}`}
-                  className="text-primary-800 underline underline-offset-2"
-                  data-testid="req-source-purchase"
-                >
-                  {PURCHASE_TEXT.requestCode(r.purchaseRequestId)}
-                </Link>
-              ),
-            }] : []),
-          ]}
+          items={requisitionInfoItems(r, { officer: Boolean(officerActions), locationEditor })}
         />
       </section>
-      <section className="min-w-0 border-t border-line pt-3">
-        <h2 className="mb-3 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
+      <section className="min-w-0 border-t border-line pt-2">
+        <h2 className="mb-2 text-sm font-semibold text-primary">{REQUISITIONS_TEXT.trackStatus}</h2>
         <RequisitionTimeline requisition={r} officerActions={officerActions} />
       </section>
     </CardSection>
@@ -55,7 +70,7 @@ interface Step extends Omit<StatusTimelineStep, "detail"> {
   by?: string | null;
 }
 
-function RequisitionTimeline({ requisition: r, officerActions }: StatusCardProps) {
+export function RequisitionTimeline({ requisition: r, officerActions }: Pick<StatusCardProps, "requisition" | "officerActions">) {
   const steps: Step[] = [
     {
       key: "submitted",

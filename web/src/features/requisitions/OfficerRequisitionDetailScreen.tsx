@@ -2,8 +2,7 @@
 
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import Link from "next/link";
-import { ArrowLeft, ClipboardCheck, PackageCheck } from "lucide-react";
+import { ClipboardCheck, PackageCheck } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,13 +11,17 @@ import { ApiError, errorMessage } from "@/api/client";
 import type { Material, Requisition } from "@/api/types";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
+import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
 import { CardSection } from "@/components/patterns/PageSections";
+import { RequestDetailFallback, RequestDetailHeading } from "@/components/patterns/RequestDetailLayout";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { OfficerRequisitionLocationEditor } from "./OfficerRequisitionLocationEditor";
 import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
+
+const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
 
 interface BodyProps {
   requisition: Requisition;
@@ -83,16 +86,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   });
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
-        <BackToRequisitionList />
-        <h1 className="text-base font-semibold text-primary sm:text-xl" data-testid="page-title">
-          <span className="sr-only">{COMMON_TEXT.requisitionNumber} </span>
-          <span data-testid="req-number">{r.number}</span>
-        </h1>
-        {r.status === "PREPARED" && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
-      </header>
-
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       {notice && (
         <Alert variant="destructive" className="shrink-0" data-testid="status-notice">
           {notice}
@@ -101,6 +95,11 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 
       <RequisitionStatusCard
         requisition={r}
+        heading={<RequestDetailHeading
+          title={REQUISITIONS_TEXT.requisitionInfo}
+          back={back}
+          actions={r.status === "PREPARED" && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
+        />}
         locationEditor={<OfficerRequisitionLocationEditor requisition={r} />}
         officerActions={{
           acknowledge: r.status === "PENDING" && (
@@ -118,7 +117,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         }}
       />
 
-      <CardSection className="flex min-w-0 grow flex-col gap-0 overflow-hidden p-2 max-md:shrink-0 md:min-h-32 md:p-0">
+      <CardSection className="flex min-w-0 grow flex-col gap-0 overflow-hidden p-2 max-md:shrink-0 sm:p-3 md:min-h-32">
         <TableViewport label={REQUISITIONS_TEXT.issueListLabel} className="min-h-0 max-md:overflow-visible">
           <table className="rtable md:text-sm md:[&_td]:py-2 md:[&_th]:py-2" data-testid="items-table">
             <thead>
@@ -136,12 +135,17 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
                 const issuedQty = r.status === "PENDING" ? it.requestedQty : it.issuedQty;
                 return (
                   <tr key={it.materialId} data-testid="item-row" data-material-id={it.materialId}>
-                    <td data-label={COMMON_TEXT.material}>
-                      <span className="font-semibold">{it.materialName}</span>
-                      <span className="block text-sm text-muted">
-                        {it.materialCode}
-                        {COMMON_TEXT.detailSuffix(it.model)}
-                      </span>
+                    <td data-label="">
+                      <div className="flex items-center gap-2 text-left md:gap-3">
+                        <MaterialThumbnail src={m?.imageUrl} />
+                        <div className="min-w-0 wrap-break-word">
+                          <span className="font-semibold">{it.materialName}</span>
+                          <span className="block text-sm text-muted">
+                            {it.materialCode}
+                            {COMMON_TEXT.detailSuffix(it.model)}
+                          </span>
+                        </div>
+                      </div>
                     </td>
                     <td className="num" data-label={REQUISITIONS_TEXT.currentBalance} data-testid="current-balance">
                       {m ? m.balance : COMMON_TEXT.unavailable}
@@ -204,21 +208,10 @@ export function OfficerRequisitionDetailScreen() {
 
   if (q.isLoading || q.isError || !q.data) {
     return (
-      <div className="space-y-3">
-        <BackToRequisitionList />
+      <RequestDetailFallback title={REQUISITIONS_TEXT.requisitionInfo} back={back}>
         {q.isLoading ? <LoadingState /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-      </div>
+      </RequestDetailFallback>
     );
   }
   return <OfficerRequisitionBody key={q.data.id} requisition={q.data} materials={materials.data} />;
-}
-
-function BackToRequisitionList() {
-  return (
-    <Button asChild variant="outline" size="icon">
-      <Link href="/officer/requisitions" aria-label={REQUISITIONS_TEXT.backToOfficerList} title={REQUISITIONS_TEXT.backToOfficerList}>
-        <ArrowLeft aria-hidden="true" />
-      </Link>
-    </Button>
-  );
 }

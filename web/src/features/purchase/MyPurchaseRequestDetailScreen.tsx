@@ -12,7 +12,7 @@ import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
-import { PurchaseRequestDetailHeader } from "./PurchaseRequestDetailHeader";
+import { RequestDetailFallback } from "@/components/patterns/RequestDetailLayout";
 import { PurchaseRequestDetails } from "./PurchaseRequestDetails";
 
 export function MyPurchaseRequestDetailScreen() {
@@ -51,20 +51,25 @@ export function MyPurchaseRequestDetailScreen() {
 
   const data = request.data;
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-      <PurchaseRequestDetailHeader
-        backHref={requesterStatusPath("purchases")}
-        request={data}
-        action={data?.status === "PENDING" && (
-          <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-purchase-request">
-            {PURCHASE_TEXT.cancelRequest}
-          </Button>
+    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4 lg:min-h-0">
+      {data
+        ? (
+          <PurchaseRequestDetails
+            request={data}
+            backHref={requesterStatusPath("purchases")}
+            trackingAction={data.status === "PENDING" && (
+              <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-purchase-request">
+                {PURCHASE_TEXT.cancelRequest}
+              </Button>
+            )}
+            trackingNotice={notice && <Alert variant="destructive" className="mt-3" data-testid="cancel-notice">{notice}</Alert>}
+          />
+        )
+        : (
+          <RequestDetailFallback title={PURCHASE_TEXT.detailTitle} back={{ href: requesterStatusPath("purchases"), label: PURCHASE_TEXT.backToList }}>
+            {request.isLoading ? <LoadingState /> : <ErrorState error={request.error} onRetry={request.isError ? () => request.refetch() : undefined} />}
+          </RequestDetailFallback>
         )}
-      />
-      {notice && <Alert variant="destructive" data-testid="cancel-notice">{notice}</Alert>}
-      {request.isLoading ? <LoadingState /> : data
-        ? <PurchaseRequestDetails request={data} />
-        : <ErrorState error={request.error} onRetry={request.isError ? () => request.refetch() : undefined} />}
       {data && (
         <ConfirmModal
           open={confirmOpen}

@@ -102,7 +102,37 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * แก้ไขโปรไฟล์ของผู้เบิกที่เข้าสู่ระบบ
+         * @description ผู้เบิกแก้ไขชื่อและตำแหน่งของบัญชีตนเองได้
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description บันทึกโปรไฟล์แล้ว */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["User"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         trace?: never;
     };
     "/categories": {
@@ -450,7 +480,7 @@ export interface paths {
          * สร้างและส่งใบเบิกวัสดุ (F1)
          * @description Role: REQUESTER
          *     BE ต้อง: validate → ตรวจ available ล่าสุดใน transaction → ออกเลขที่ → บันทึก (status PENDING)
-         *     → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
+         *     พร้อมลายเซ็นผู้เบิก → สร้าง Notification `NEW_REQUISITION` ให้ OFFICER ทุกคน
          */
         post: {
             parameters: {
@@ -461,7 +491,18 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CreateRequisitionRequest"];
+                    "multipart/form-data": {
+                        /**
+                         * @description ข้อมูลใบเบิกวัสดุตาม CreateRequisitionRequest ในรูปแบบ JSON
+                         * @example {"type":"ROOM_ACTIVITY","roomId":1,"items":[{"materialId":1,"requestedQty":2}]}
+                         */
+                        requisition: string;
+                        /**
+                         * Format: binary
+                         * @description ภาพลายเซ็นผู้เบิก PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         */
+                        signature: string;
+                    };
                 };
             };
             responses: {
@@ -1025,6 +1066,14 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description เดือนที่แจ้งคำขอตามเวลาไทย (ค.ศ. YYYY-MM) */
+                    month?: string;
+                    /** @description ค้นหาด้วยชื่อผู้แจ้ง */
+                    requester?: string;
+                    /** @description ค้นหาด้วยชื่อห้องหรือสถานที่ใช้งานที่ระบุ */
+                    location?: string;
+                    /** @description ค้นหาด้วยชื่อวัสดุรายการใดก็ได้ในคำขอ */
+                    material?: string;
                     status?: components["schemas"]["PurchaseRequestStatus"];
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
@@ -1044,6 +1093,7 @@ export interface paths {
                         "application/json": components["schemas"]["PurchaseRequestPage"];
                     };
                 };
+                400: components["responses"]["ValidationError"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
             };
@@ -1575,6 +1625,10 @@ export interface components {
                 }[];
             };
         };
+        UpdateProfileRequest: {
+            name?: string;
+            position?: string | null;
+        };
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -1724,7 +1778,8 @@ export interface components {
             pageSize: number;
         };
         /**
-         * @description type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
+         * @description ข้อมูล JSON ที่ส่งในฟิลด์ requisition ของ POST /requisitions
+         *     type = ROOM_ACTIVITY → ต้องมี roomId (เลือกสถานที่) หรือ otherLocation (สถานที่อื่นสำหรับกิจกรรม) อย่างใดอย่างหนึ่ง
          *     type = OFFICIAL → ไม่ต้องระบุสถานที่หรืองานราชการ
          *     field ที่ไม่เกี่ยวกับ type ที่เลือกให้ส่ง null (ถ้าส่งมา BE จะไม่สนใจและบันทึกเป็น null)
          */
@@ -2205,7 +2260,7 @@ export interface components {
         MonthlyReport: {
             year: number;
             month: number;
-            /** @description จำนวนคำขอจัดซื้อเพิ่มที่ส่งในเดือนนี้ ไม่นับที่ถูกยกเลิก */
+            /** @description จำนวนคำขอจัดซื้อเพิ่มสถานะ DONE ที่ดำเนินการเสร็จสิ้นในเดือนที่เลือกตามเวลาไทย */
             purchaseRequestCount: number;
             summary: {
                 materialId: number;

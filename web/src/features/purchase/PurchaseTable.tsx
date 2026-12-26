@@ -16,10 +16,11 @@ interface Props {
   detailBase?: string;
   showRequester?: boolean;
   showRequestNumber?: boolean;
+  showLocation?: boolean;
 }
 
 /** Table shared by S-06 (mine) and S-08 (officer list). */
-export function PurchaseTable({ items, detailBase, showRequester, showRequestNumber }: Props) {
+export function PurchaseTable({ items, detailBase, showRequester, showRequestNumber, showLocation }: Props) {
   const router = useRouter();
   return (
     <TableViewport label={PURCHASE_TEXT.requestList}>
@@ -32,6 +33,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
             <th className="num">{COMMON_TEXT.quantity}</th>
             <th>{PURCHASE_TEXT.requestedOn}</th>
             <th>{PURCHASE_TEXT.neededDate}</th>
+            {showLocation && <th>{PURCHASE_TEXT.location}</th>}
             <th>{PURCHASE_TEXT.timelineLabel}</th>
           </tr>
         </thead>
@@ -72,6 +74,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
                 </td>
                 <td data-label={PURCHASE_TEXT.requestedOn}>{formatThaiDate(p.createdAt)}</td>
                 <td data-label={PURCHASE_TEXT.neededDate}>{formatThaiDate(p.neededDate)}</td>
+                {showLocation && <td data-label={PURCHASE_TEXT.location}>{p.location || COMMON_TEXT.unavailable}</td>}
                 <td data-label={PURCHASE_TEXT.timelineLabel}>
                   <StatusBadge kind="purchase" status={p.status} />
                   {p.status === "DONE" && p.completedAt && (

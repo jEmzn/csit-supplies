@@ -18,6 +18,7 @@ export function renderWithProviders(ui: ReactElement, opts: { user?: User | null
     user,
     status: user ? "authed" : "anon",
     login: vi.fn(async () => user as User),
+    updateProfile: vi.fn(async (body) => ({ ...user as User, ...body })),
     logout: vi.fn(),
   };
   const Wrapper = ({ children }: { children: ReactNode }) => (
@@ -53,7 +54,7 @@ export function mockFetch(routes: Record<string, Handler | { status?: number; bo
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
     const path = url.pathname.replace(/^\/api\/v1/, "");
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, path, search: url.search, headers: (init?.headers ?? {}) as Record<string, string>, body });
     const route = routes[`${method} ${path}`];
     if (!route) {

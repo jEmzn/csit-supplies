@@ -7,8 +7,8 @@ test.describe('Auth, menu and route guard (UC-01, UC-05)', () => {
     await expect(page.getByTestId('user-name')).toContainText('สมชาย');
     await expect(page.getByTestId('nav-new-requisition')).toBeVisible();
     await expect(page.getByTestId('nav-officer-stock')).toHaveCount(0);
-    await expect(page.getByRole('dialog', { name: 'เลือกประเภทการเบิก' })).toBeVisible();
-    await expect(page.getByTestId('material-search')).toHaveCount(0);
+    await expect(page.getByTestId('material-search')).toBeVisible();
+    await expect(page.getByTestId('requisition-type-fields')).toHaveCount(0);
   });
 
   test('officer logs in and lands on the officer requisition list', async ({ page }) => {

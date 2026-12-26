@@ -61,8 +61,8 @@ function SignatureForm({ role, name, image }: { role: "approver" | "officer"; na
   }
 
   return (
-    <CardSection title={title} className="flex min-w-0 flex-col gap-0">
-      <form aria-label={title} className="flex flex-1 flex-col gap-4" onSubmit={submit}>
+    <CardSection title={title} className="flex min-w-0 flex-col gap-0 p-2.5 sm:p-3">
+      <form aria-label={title} className="flex flex-1 flex-col gap-2" onSubmit={submit}>
         <div className="min-h-20 shrink-0">
           {role === "approver" ? (
             <TextField key={name} name="name" label={TEXT.approverName} defaultValue={name ?? ""} maxLength={120} disabled={save.isPending} required />
@@ -110,7 +110,7 @@ export function RequisitionSignatureSettingsScreen() {
       {settings.isPending ? <LoadingState /> : settings.isError ? (
         <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
       ) : (
-        <div className="grid w-full flex-1 auto-rows-fr gap-4 @min-[44rem]/officer:grid-cols-2">
+        <div className="grid w-full flex-1 auto-rows-fr gap-2 @min-[44rem]/officer:grid-cols-2">
           <SignatureForm role="approver" name={settings.data.approverName} image={settings.data.approverSignature} />
           <SignatureForm role="officer" name={settings.data.officerName} image={settings.data.officerSignature} />
         </div>

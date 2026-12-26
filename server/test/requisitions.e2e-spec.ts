@@ -70,9 +70,25 @@ describe('Requisitions (e2e)', () => {
   });
 
   describe('POST /requisitions — 3 location variants (F1)', () => {
+    it('requires a readable signature before creating a requisition or reserving stock', async () => {
+      const before = await ctx.stockOf(1);
+      const missing = await ctx.as('requester1').createRequisition(roomBody, null).expect(400);
+      const invalid = await ctx.as('requester1').createRequisition(roomBody, Buffer.from('invalid')).expect(400);
+      for (const res of [missing, invalid]) {
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+        expect(res.body.error.details[0].field).toBe('signature');
+      }
+      expect(await ctx.stockOf(1)).toEqual(before);
+      expect(await ctx.prisma.requisitionRequesterSignature.count()).toBe(0);
+    });
+
     it('room: 201, full Requisition, number REQ-YYYYMM-0002, available drops, balance unchanged', async () => {
       const before = await ctx.stockOf(1);
-      const res = await ctx.as('requester1').post('/requisitions', roomBody).expect(201);
+      const res = await ctx.as('requester1').createRequisition(roomBody).expect(201);
+      const signature = await ctx.prisma.requisitionRequesterSignature.findUniqueOrThrow({
+        where: { requisitionId: res.body.id },
+      });
+      expect(Buffer.from(signature.image).subarray(1, 4).toString()).toBe('PNG');
       expect(res.body).toEqual({
         id: 7,
         number: `${currentPrefix()}${currentPrefix() === 'REQ-202612-' ? '0002' : '0001'}`,
@@ -120,7 +136,7 @@ describe('Requisitions (e2e)', () => {
     });
 
     it('other location (activity): location = otherLocation', async () => {
-      const res = await ctx.as('requester1').post('/requisitions', activityBody).expect(201);
+      const res = await ctx.as('requester1').createRequisition(activityBody).expect(201);
       expect(res.body).toMatchObject({
         room: null,
         otherLocation: activityBody.otherLocation,
@@ -133,7 +149,7 @@ describe('Requisitions (e2e)', () => {
     it('official: no location is asked for; unrelated fields stored as null', async () => {
       const res = await ctx
         .as('requester2')
-        .post('/requisitions', { ...officialBody, roomId: 2, otherLocation: 'ignored' })
+        .createRequisition({ ...officialBody, roomId: 2, otherLocation: 'ignored' })
         .expect(201);
       expect(res.body).toMatchObject({
         type: 'OFFICIAL',
@@ -157,7 +173,7 @@ describe('Requisitions (e2e)', () => {
     it('roomId wins when both roomId and otherLocation are sent (BR-3)', async () => {
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', {
+        .createRequisition({
           ...roomBody,
           roomId: 2,
           otherLocation: 'ลาน',
@@ -227,7 +243,7 @@ describe('Requisitions (e2e)', () => {
     ];
 
     it.each(cases)('%s', async (_name, body, field) => {
-      const res = await ctx.as('requester1').post('/requisitions', body).expect(400);
+      const res = await ctx.as('requester1').createRequisition(body).expect(400);
       expectError(res.body, 'VALIDATION_ERROR');
       expect(res.body.error.details).toEqual(
         expect.arrayContaining([{ field, message: expect.any(String) }]),
@@ -237,7 +253,7 @@ describe('Requisitions (e2e)', () => {
     it('contract message for a missing location', async () => {
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', { ...roomBody, roomId: null })
+        .createRequisition({ ...roomBody, roomId: null })
         .expect(400);
       expect(res.body.error.details).toEqual([
         { field: 'otherLocation', message: 'กรุณาเลือกสถานที่หรือระบุสถานที่จัดกิจกรรม' },
@@ -248,7 +264,7 @@ describe('Requisitions (e2e)', () => {
       const count = await ctx.prisma.requisition.count();
       await ctx
         .as('requester1')
-        .post('/requisitions', { ...roomBody, roomId: 999 })
+        .createRequisition({ ...roomBody, roomId: 999 })
         .expect(400);
       expect(await ctx.prisma.requisition.count()).toBe(count);
     });
@@ -260,7 +276,7 @@ describe('Requisitions (e2e)', () => {
       const st004 = await ctx.stockOf(4);
       const res = await ctx
         .as('requester1')
-        .post('/requisitions', {
+        .createRequisition({
           ...roomBody,
           items: [
             { materialId: 4, requestedQty: st004.available + 1 },
@@ -291,8 +307,8 @@ describe('Requisitions (e2e)', () => {
     it('race for the last flash drive (IT-003): exactly one wins, the other gets 409 with available 0', async () => {
       const body = { ...officialBody, items: [{ materialId: 12, requestedQty: 1 }] };
       const [a, b] = await Promise.all([
-        ctx.as('requester1').post('/requisitions', body),
-        ctx.as('requester2').post('/requisitions', body),
+        ctx.as('requester1').createRequisition(body),
+        ctx.as('requester2').createRequisition(body),
       ]);
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       const loser = a.status === 409 ? a : b;
@@ -502,7 +518,7 @@ describe('Requisitions (e2e)', () => {
     it('two simultaneous acknowledgements of the same requisition: one 200, one 409', async () => {
       const created = await ctx
         .as('requester1')
-        .post('/requisitions', { ...officialBody, items: [{ materialId: 10, requestedQty: 2 }] })
+        .createRequisition({ ...officialBody, items: [{ materialId: 10, requestedQty: 2 }] })
         .expect(201);
       const ack = () =>
         ctx.as('officer').post(`/requisitions/${created.body.id}/acknowledge`, {
@@ -516,7 +532,7 @@ describe('Requisitions (e2e)', () => {
     it('cancel racing acknowledge: exactly one wins', async () => {
       const created = await ctx
         .as('requester1')
-        .post('/requisitions', { ...officialBody, items: [{ materialId: 10, requestedQty: 1 }] })
+        .createRequisition({ ...officialBody, items: [{ materialId: 10, requestedQty: 1 }] })
         .expect(201);
       const [c, a] = await Promise.all([
         ctx.as('requester1').post(`/requisitions/${created.body.id}/cancel`),
@@ -536,7 +552,7 @@ describe('Requisitions (e2e)', () => {
       const before = await ctx.stockOf(13);
       const created = await ctx
         .as('requester1')
-        .post('/requisitions', { ...officialBody, items: [{ materialId: 13, requestedQty: 3 }] })
+        .createRequisition({ ...officialBody, items: [{ materialId: 13, requestedQty: 3 }] })
         .expect(201);
       expect(await ctx.stockOf(13)).toEqual({
         balance: before.balance,
@@ -584,7 +600,7 @@ describe('Requisitions (e2e)', () => {
     it("cancelling someone else's requisition -> 404", async () => {
       const created = await ctx
         .as('requester2')
-        .post('/requisitions', { ...officialBody, items: [{ materialId: 11, requestedQty: 1 }] })
+        .createRequisition({ ...officialBody, items: [{ materialId: 11, requestedQty: 1 }] })
         .expect(201);
       expectError(
         (await ctx.as('requester1').post(`/requisitions/${created.body.id}/cancel`).expect(404))

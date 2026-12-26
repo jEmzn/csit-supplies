@@ -18,6 +18,7 @@ test.describe('F3 monthly report', () => {
 
   test('November 2026 matches docs/04 §4.4', async ({ page }) => {
     await pickMonth(page, 2026, 11);
+    await expect(page.getByTestId('report-summary')).toHaveCSS('border-top-width', '1px');
     const st = summary(page, 'ST-001');
     await expect(st.getByTestId('carried-over')).toHaveText(/36/);
     await expect(st.getByTestId('received')).toHaveText(/0/);
@@ -28,6 +29,7 @@ test.describe('F3 monthly report', () => {
     await expect(pp.getByTestId('issued')).toHaveText(/18/);
     await expect(pp.getByTestId('closing')).toHaveText(/^\s*0\s*$/);
     await page.getByRole('tab', { name: 'รายงานวัสดุตามใบเบิก' }).click();
+    await expect(page.getByTestId('report-requisitions')).toHaveCSS('border-left-width', '1px');
     for (const n of ['REQ-202611-0001', 'REQ-202611-0002', 'REQ-202611-0003']) {
       await expect(page.locator(`[data-testid="report-requisition-row"][data-number="${n}"]`).first()).toBeVisible();
     }

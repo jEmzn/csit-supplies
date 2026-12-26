@@ -157,9 +157,16 @@ model Requisition {
   items              RequisitionItem[]
   purchaseRequest    PurchaseRequest?  @relation("PurchaseRequestRequisition")
   documentSignatures RequisitionDocumentSignatures?
+  requesterSignature RequisitionRequesterSignature?
 
   @@index([requesterId])
   @@index([status])
+}
+
+model RequisitionRequesterSignature {
+  requisitionId Int         @id
+  requisition   Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  image         Bytes
 }
 
 model RequisitionApprover {
