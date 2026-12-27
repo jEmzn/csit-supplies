@@ -276,7 +276,8 @@ describe("ReviewScreen (S-03)", () => {
     const group = within(screen.getByRole("group", { name: "ประเภทการเบิก" }));
     expect(group.getAllByRole("radio")).toHaveLength(2);
     expect(group.queryByRole("radio", { checked: true })).not.toBeInTheDocument();
-    expect(screen.getByTestId("room-select")).toBeInTheDocument();
+    expect(screen.queryByTestId("room-select")).not.toBeInTheDocument();
+    await userEvent.click(group.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" }));
     await pickOption("room-select", "SC2-305");
     expect(group.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" })).toBeChecked();
     expect(screen.getByTestId("review-requester")).toHaveTextContent(requester.name);
@@ -285,7 +286,7 @@ describe("ReviewScreen (S-03)", () => {
     expect(group.getByRole("radio", { name: "เพื่อใช้ในงานราชการ" })).toBeChecked();
     expect(screen.getByTestId("review-type")).toHaveTextContent("เพื่อใช้ในงานราชการ");
     expect(screen.queryByTestId("review-location")).not.toBeInTheDocument();
-    expect(screen.getByTestId("room-select")).toHaveTextContent("SC2-305");
+    expect(screen.queryByTestId("room-select")).not.toBeInTheDocument();
     expect(screen.queryByTestId("official-task")).not.toBeInTheDocument();
     await userEvent.click(group.getByRole("radio", { name: "เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม" }));
     expect(screen.getByTestId("room-select")).toHaveTextContent("SC2-305");
@@ -366,17 +367,18 @@ describe("ReviewScreen (S-03)", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
     await pickDate("delivery-date", todayBangkok());
-    await userEvent.click(screen.getByTestId("delivery-slot-AFTERNOON"));
+    fireEvent.change(screen.getByTestId("delivery-start-time"), { target: { value: "13:15" } });
+    fireEvent.change(screen.getByTestId("delivery-end-time"), { target: { value: "15:45" } });
     await userEvent.click(screen.getByTestId("delivery-handover-DROP_OFF"));
     await userEvent.type(screen.getByTestId("delivery-note"), "วางหน้าห้องได้");
-    expect(screen.getByTestId("review-delivery-date")).toHaveTextContent("ช่วงบ่าย");
+    expect(screen.getByTestId("review-delivery-time")).toHaveTextContent("13:15–15:45 น.");
     expect(screen.getByTestId("review-delivery-handover")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/9"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     expect(JSON.parse(String((post.body as FormData).get("requisition")))).toMatchObject({
       fulfillmentMethod: "DELIVERY",
-      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", handoverMethod: "DROP_OFF", note: "วางหน้าห้องได้" },
+      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", startTime: "13:15", endTime: "15:45", handoverMethod: "DROP_OFF", note: "วางหน้าห้องได้" },
     });
   });
 

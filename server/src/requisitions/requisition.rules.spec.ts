@@ -138,6 +138,8 @@ describe('resolveDelivery (UC-03 delivery extension)', () => {
       deliveryOtherLocation: 'ห้องพักอาจารย์ ชั้น 3',
       deliveryDate: '2026-12-25',
       deliverySlot: 'MORNING',
+      deliveryStartTime: null,
+      deliveryEndTime: null,
       handoverMethod: 'DROP_OFF',
       deliveryNote: 'โทรก่อนถึง',
     });

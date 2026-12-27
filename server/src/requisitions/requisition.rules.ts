@@ -36,6 +36,8 @@ export interface DeliveryInput {
   otherLocation: string | null;
   date: string;
   slot: DeliverySlot;
+  startTime?: string;
+  endTime?: string;
   handoverMethod: HandoverMethod;
   note: string | null;
 }
@@ -47,6 +49,8 @@ export interface ResolvedDelivery {
   deliveryOtherLocation: string | null;
   deliveryDate: string | null;
   deliverySlot: DeliverySlot | null;
+  deliveryStartTime: string | null;
+  deliveryEndTime: string | null;
   handoverMethod: HandoverMethod | null;
   deliveryNote: string | null;
 }
@@ -57,6 +61,8 @@ export const PICKUP_DELIVERY: ResolvedDelivery = {
   deliveryOtherLocation: null,
   deliveryDate: null,
   deliverySlot: null,
+  deliveryStartTime: null,
+  deliveryEndTime: null,
   handoverMethod: null,
   deliveryNote: null,
 };
@@ -82,6 +88,8 @@ export function resolveDelivery(
     deliveryOtherLocation: hasRoom ? null : input.otherLocation,
     deliveryDate: input.date,
     deliverySlot: input.slot,
+    deliveryStartTime: input.startTime ?? null,
+    deliveryEndTime: input.endTime ?? null,
     handoverMethod: input.handoverMethod,
     deliveryNote: input.note,
   };

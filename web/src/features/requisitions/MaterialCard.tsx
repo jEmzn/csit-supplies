@@ -79,13 +79,13 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
       data-material-id={material.id}
       className={cn(
         "flex w-full overflow-hidden rounded-card border shadow-card",
-        listView ? "flex-row" : "flex-col",
+        listView ? "@container/material-row flex-row" : "@container/material-card flex-col",
         out ? "border-neutral-300 bg-neutral-100" : "border-line bg-surface",
       )}
     >
       <div className={cn(
         "relative shrink-0 bg-primary-50",
-        listView ? "w-20 self-stretch sm:w-28" : "aspect-[4/3] max-h-72 w-full",
+        listView ? "w-16 self-stretch sm:w-28" : "aspect-[4/3] max-h-72 w-full",
         out && "grayscale",
       )}>
         {material.imageUrl && !imgFailed ? (
@@ -95,33 +95,59 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
           <Placeholder fill={listView} />
         )}
         {out && (
-          <span className="absolute left-1.5 top-1.5" data-testid="out-of-stock-badge">
-            <Pill tone="danger" className="px-1.5 py-0 text-xs">{MATERIALS_TEXT.outOfStock}</Pill>
+          <span className="absolute left-1.5 top-1.5 flex @max-[10rem]/material-card:top-1 @max-[10rem]/material-card:left-1" data-testid="out-of-stock-badge">
+            <Pill tone="danger" className="px-1.5 py-0 text-xs @max-[10rem]/material-card:px-1 @max-[10rem]/material-card:text-[10px] @max-[10rem]/material-card:leading-tight">{MATERIALS_TEXT.outOfStock}</Pill>
           </span>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2 sm:p-2.5">
-        <div className={cn("space-y-1", out && "grayscale")}>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs leading-snug">
-            <span className="font-medium text-primary-700">{material.categoryName}</span>
-            <span className="shrink-0 tabular-nums text-muted">{material.code}</span>
+      <div className={cn(
+        "min-w-0 flex-1 gap-1.5 p-2 text-xs sm:p-2.5 @max-[10rem]/material-card:gap-1 @max-[10rem]/material-card:p-1.5 @max-[10rem]/material-card:text-[11px]",
+        listView
+          ? "grid grid-cols-[minmax(0,1fr)] @min-[34rem]/material-row:grid-cols-[minmax(0,1fr)_minmax(17rem,42%)] @min-[34rem]/material-row:items-center @min-[34rem]/material-row:gap-x-4"
+          : "flex flex-col",
+      )}>
+        <div className={cn(listView ? "flex min-w-0 flex-col gap-0.5" : "space-y-1", out && "grayscale")}>
+          <div className={cn("flex flex-wrap items-baseline gap-x-2 leading-snug", listView ? "order-1" : "justify-between")}>
+            <span className="min-w-0 wrap-anywhere font-medium text-primary-700">{material.categoryName}</span>
+            <span className="min-w-0 wrap-anywhere tabular-nums text-muted">{material.code}</span>
           </div>
-          <h3 className="break-words text-sm font-semibold leading-snug text-ink" data-testid="material-name">
+          <h3 className="wrap-anywhere text-sm font-semibold leading-snug text-ink @max-[10rem]/material-card:text-xs @min-[34rem]/material-row:text-base" data-testid="material-name">
             {material.name}
           </h3>
-          <p className="break-words text-xs leading-snug text-muted">
-            {material.model && <>{material.model}{COMMON_TEXT.middleDot}</>}
-            <span data-testid="material-balance">{MATERIALS_TEXT.balance} {formatQuantity.format(material.balance)} {material.unit}</span>
-          </p>
+          {listView ? (
+            material.model && <p className="order-2 wrap-anywhere leading-snug text-muted">{material.model}</p>
+          ) : (
+            <p className="wrap-anywhere leading-snug text-muted">
+              {material.model && <>{material.model}{COMMON_TEXT.middleDot}</>}
+              <span data-testid="material-balance">{MATERIALS_TEXT.balance} {formatQuantity.format(material.balance)} {material.unit}</span>
+            </p>
+          )}
         </div>
 
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5 border-t border-line pt-1.5">
-          <dl className={cn("min-w-0", out && "grayscale")}>
-            <dt className="text-xs leading-tight text-muted">{MATERIALS_TEXT.available}</dt>
-            <dd className={cn("text-lg font-bold leading-tight tabular-nums", out ? "text-danger-700" : "text-success-700")} data-testid="material-available">
-              {formatQuantity.format(material.available)} <span className="text-xs font-medium">{material.unit}</span>
-            </dd>
+        <div className={cn(
+          "flex min-w-0 flex-wrap justify-between gap-x-2 gap-y-1.5 border-line",
+          listView
+            ? "items-center border-t pt-1.5 @min-[34rem]/material-row:grid @min-[34rem]/material-row:grid-cols-[minmax(0,1fr)_7rem] @min-[34rem]/material-row:border-s @min-[34rem]/material-row:border-t-0 @min-[34rem]/material-row:ps-4 @min-[34rem]/material-row:pt-0"
+            : "mt-auto items-end border-t pt-1.5",
+        )}>
+          <dl className={cn(
+            "min-w-0 wrap-anywhere",
+            listView && "flex flex-wrap items-baseline gap-x-3 gap-y-1 @min-[34rem]/material-row:grid @min-[34rem]/material-row:grid-cols-2",
+            out && "grayscale",
+          )}>
+            {listView && (
+              <div data-testid="material-balance">
+                <dt className="leading-tight text-muted">{MATERIALS_TEXT.balance}</dt>{" "}
+                <dd className="font-semibold leading-tight tabular-nums text-ink">{formatQuantity.format(material.balance)} {material.unit}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="leading-tight text-muted">{MATERIALS_TEXT.available}</dt>
+              <dd className={cn("text-lg font-bold leading-tight tabular-nums @max-[10rem]/material-card:text-base", out ? "text-danger-700" : "text-success-700")} data-testid="material-available">
+                {formatQuantity.format(material.available)} <span className="text-xs font-medium @max-[10rem]/material-card:text-[11px]">{material.unit}</span>
+              </dd>
+            </div>
           </dl>
           {out ? (
             <Button
@@ -129,20 +155,20 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
               size="sm"
               onClick={onRequestPurchase}
               data-testid="purchase-request-material"
-              className="ms-auto gap-1.5 border border-line bg-canvas px-1.5 text-center text-xs text-primary [&_svg]:size-3.5"
+              className="ms-auto h-auto min-h-8 min-w-0 max-w-full shrink gap-1.5 whitespace-normal border border-line bg-canvas px-1.5 py-1 text-center text-xs leading-tight text-primary @max-[10rem]/material-card:gap-1 @max-[10rem]/material-card:px-1 @max-[10rem]/material-card:text-[11px] [&_svg]:size-3.5"
             >
               <ShoppingCart aria-hidden />
-              {COMMON_TEXT.requestPurchase}
+              <span className="wrap-anywhere">{COMMON_TEXT.requestPurchase}</span>
             </Button>
           ) : (
             <div className={cn(
-              "ms-auto inline-flex items-center",
-              inCart && "gap-0.5 rounded-full border bg-surface p-0.5",
+              "ms-auto inline-flex max-w-full items-center",
+              inCart && "gap-0.5 rounded-full border bg-surface p-0.5 @max-[10rem]/material-card:gap-0 @max-[10rem]/material-card:p-px",
               inCart && (error ? "border-danger-600" : "border-line"),
             )}>
               {inCart && (
                 <>
-                  <Button variant="ghost" size="icon" className="size-8 rounded-full text-primary" onClick={decrement} aria-label={MATERIALS_TEXT.decreaseQuantity(material.name)} data-testid="decrease-cart-qty">
+                  <Button variant="ghost" size="icon" className="size-8 rounded-full text-primary @max-[10rem]/material-card:size-6 @max-[25rem]/material-row:size-7" onClick={decrement} aria-label={MATERIALS_TEXT.decreaseQuantity(material.name)} data-testid="decrease-cart-qty">
                     <Minus aria-hidden />
                   </Button>
                   <label className="sr-only" htmlFor={`qty-${material.id}`}>
@@ -163,7 +189,7 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
                     }}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? `qty-err-${material.id}` : undefined}
-                    className="h-8 w-10 min-w-0 rounded-full bg-transparent px-1 text-center tabular-nums"
+                    className="h-8 w-10 min-w-0 rounded-full bg-transparent px-1 text-center tabular-nums @max-[10rem]/material-card:h-6 @max-[10rem]/material-card:w-7 @max-[10rem]/material-card:px-0.5 @max-[25rem]/material-row:h-7 @max-[25rem]/material-row:w-8"
                   />
                 </>
               )}
@@ -171,7 +197,7 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
                 ref={addButton}
                 variant={inCart ? "ghost" : "accent"}
                 size="icon"
-                className={cn("size-8 rounded-full", inCart ? "text-primary" : "sm:size-9")}
+                className={cn("size-8 rounded-full", inCart ? "text-primary @max-[10rem]/material-card:size-6 @max-[25rem]/material-row:size-7" : "sm:size-9")}
                 onClick={increment}
                 aria-label={inCart ? MATERIALS_TEXT.increaseQuantity(material.name) : MATERIALS_TEXT.addToCart(material.name)}
                 data-testid="add-to-cart"
@@ -182,7 +208,7 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
           )}
         </div>
         {!out && error && (
-          <p id={`qty-err-${material.id}`} role="alert" className="text-xs font-medium text-danger-600" data-testid="qty-error">
+          <p id={`qty-err-${material.id}`} role="alert" className={cn("wrap-anywhere font-medium text-danger-600", listView && "col-span-full")} data-testid="qty-error">
             {error}
           </p>
         )}

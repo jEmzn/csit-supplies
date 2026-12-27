@@ -56,7 +56,7 @@ export function StatusBadge(props: Props) {
 
 export function Pill({ children, tone = "neutral", className, ...rest }: { children: React.ReactNode; tone?: "neutral" | "danger" | "info" | "warn" | "success"; className?: string; "data-testid"?: string }) {
   const map = {
-    neutral: "bg-primary-50 text-primary-800 border-primary-200",
+    neutral: "bg-primary-50 text-primary-800 border-line",
     danger: "bg-danger-50 text-danger-700 border-danger-600/40",
     info: "bg-st-ack-bg text-st-ack-fg border-st-ack-bd",
     warn: "bg-st-pending-bg text-st-pending-fg border-st-pending-bd",

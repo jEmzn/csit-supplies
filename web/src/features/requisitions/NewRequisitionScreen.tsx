@@ -148,23 +148,24 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
         </div>
 
         <div ref={catalogue} className="flex min-w-0 flex-1 scroll-mt-(--catalogue-offset) flex-col">
-          <div className="sticky top-(--catalogue-offset) z-20 flex flex-col gap-2 bg-canvas pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-(--catalogue-offset) before:bg-canvas xl:flex-row xl:items-center" data-testid="material-list-header">
-            <div className="relative min-w-0 flex-1">
-              <Search aria-hidden className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted" />
-              <Input
-                aria-label={COMMON_TEXT.searchMaterials}
-                type="search"
-                placeholder={COMMON_TEXT.searchByNameOrCode}
-                className="w-full rounded-full ps-9"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-                data-testid="material-search"
-                id="material-search"
-              />
-            </div>
+          <div className="sticky top-(--catalogue-offset) z-20 isolate flex flex-col gap-2 bg-canvas pb-2 before:pointer-events-none before:absolute before:-inset-x-1.5 before:-top-(--catalogue-offset) before:bottom-0 before:-z-10 before:bg-canvas xl:flex-row xl:items-center" data-testid="material-list-header">
+              <div className="relative min-w-0 flex-1">
+                <Search aria-hidden className="pointer-events-none absolute inset-y-0 inset-s-3 my-auto size-4 text-muted" />
+                <Input
+                  aria-label={COMMON_TEXT.searchMaterials}
+                  type="search"
+                  placeholder={COMMON_TEXT.searchByNameOrCode}
+                  className="w-full rounded-full ps-9"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(1);
+                  }}
+                  data-testid="material-search"
+                  id="material-search"
+                />
+              </div>
+
             <div className="flex shrink-0 items-center justify-end gap-2">
               <Popover>
                 <PopoverTrigger asChild>
@@ -199,7 +200,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
                     key={value}
                     variant="ghost"
                     size="icon"
-                    className={cn("size-[38px] rounded-sm", view === value ? "bg-surface text-primary shadow-card hover:bg-surface" : "text-muted")}
+                    className={cn("size-9.5 rounded-sm", view === value ? "bg-surface text-primary hover:bg-surface" : "text-muted")}
                     aria-label={label}
                     aria-pressed={view === value}
                     title={label}
@@ -223,7 +224,12 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
               <>
                 <ul
                   aria-label={COMMON_TEXT.materialList}
-                  className={cn("grid gap-2 sm:gap-2.5", view === "grid" ? "grid-cols-2 @min-[36rem]/catalogue:grid-cols-3" : "grid-cols-1")}
+                  className={cn(
+                    "grid gap-1.5 sm:gap-2.5",
+                    view === "grid"
+                      ? "grid-cols-2 @min-[32rem]/catalogue:grid-cols-3 @min-[41.5rem]/catalogue:grid-cols-4 @min-[64rem]/catalogue:grid-cols-5"
+                      : "grid-cols-1",
+                  )}
                   data-testid="material-list"
                   data-view={view}
                 >

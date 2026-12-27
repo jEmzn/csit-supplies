@@ -7,8 +7,12 @@ import { formatThaiDate, formatThaiDateTime } from "@/lib/date";
 
 type Delivery = NonNullable<Requisition["delivery"]>;
 
-/** "25 ธ.ค. 2569 · ช่วงเช้า" */
-export const deliveryWhen = (d: Pick<Delivery, "date" | "slot">) => `${formatThaiDate(d.date)} · ${DELIVERY_SLOT_LABEL[d.slot]}`;
+export function deliveryWhen(d: Pick<Delivery, "date" | "slot" | "startTime" | "endTime">): string {
+  const time = d.startTime && d.endTime
+    ? DELIVERIES_TEXT.timeRange(d.startTime, d.endTime)
+    : DELIVERY_SLOT_LABEL[d.slot];
+  return `${formatThaiDate(d.date)} · ${time}`;
+}
 
 /** What the requester asked for (UC-03) + what the courier recorded (UC-10). */
 export function deliveryInfoItems(d: Delivery): { label: string; value: ReactNode; testId: string; className?: string }[] {

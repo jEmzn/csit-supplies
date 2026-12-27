@@ -1,4 +1,4 @@
-import type { CreateRequisitionRequest, DeliverySlot, FulfillmentMethod, HandoverMethod } from "@/api/types";
+import type { CreateRequisitionRequest, FulfillmentMethod, HandoverMethod } from "@/api/types";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { OTHER_LOCATION, type RequisitionDraftHeader } from "./cart";
 import { isPastDate, todayBangkok } from "./date";
@@ -12,7 +12,8 @@ export interface FulfillmentDraft {
   otherLocation: string;
   /** "YYYY-MM-DD" (Bangkok calendar date) or "" */
   date: string;
-  slot: DeliverySlot;
+  startTime: string;
+  endTime: string;
   handoverMethod: HandoverMethod;
   note: string;
 }
@@ -22,12 +23,15 @@ export const EMPTY_FULFILLMENT: FulfillmentDraft = {
   room: null,
   otherLocation: "",
   date: "",
-  slot: "ANY",
+  startTime: "",
+  endTime: "",
   handoverMethod: "HAND_OVER",
   note: "",
 };
 
-export type FulfillmentErrors = Partial<Record<"room" | "otherLocation" | "date", string>>;
+export type FulfillmentErrors = Partial<Record<"room" | "otherLocation" | "date" | "startTime" | "endTime", string>>;
+
+const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 /**
  * Switching to DELIVERY: the delivery place defaults to the usage place of the requisition
@@ -47,6 +51,9 @@ export function validateFulfillment(draft: FulfillmentDraft, today: string = tod
   else if (draft.room === OTHER_LOCATION && !draft.otherLocation.trim()) errors.otherLocation = DELIVERIES_TEXT.deliveryPlaceRequired;
   if (!draft.date) errors.date = DELIVERIES_TEXT.deliveryDateRequired;
   else if (isPastDate(draft.date, today)) errors.date = DELIVERIES_TEXT.deliveryDatePast;
+  if (!CLOCK_TIME.test(draft.startTime)) errors.startTime = DELIVERIES_TEXT.deliveryStartTimeRequired;
+  if (!CLOCK_TIME.test(draft.endTime)) errors.endTime = DELIVERIES_TEXT.deliveryEndTimeRequired;
+  else if (!errors.startTime && draft.endTime <= draft.startTime) errors.endTime = DELIVERIES_TEXT.deliveryTimeOrder;
   return errors;
 }
 
@@ -60,7 +67,9 @@ export function buildFulfillment(draft: FulfillmentDraft): Pick<CreateRequisitio
       roomId: room,
       otherLocation: room === null ? draft.otherLocation.trim() : null,
       date: draft.date,
-      slot: draft.slot,
+      slot: draft.startTime < "12:00" ? "MORNING" : "AFTERNOON",
+      startTime: draft.startTime,
+      endTime: draft.endTime,
       handoverMethod: draft.handoverMethod,
       note: draft.note.trim() || null,
     },

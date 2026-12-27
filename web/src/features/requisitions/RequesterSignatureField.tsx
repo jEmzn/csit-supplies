@@ -71,7 +71,7 @@ export function RequesterSignatureField({ disabled, onChange }: {
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+          <ul className="@container/signature grid grid-cols-2 gap-2">
             <li><SignaturePadDialog disabled={disabled} onSave={(file) => showPreview(file, true)} /></li>
             <li>
               <input
@@ -85,14 +85,16 @@ export function RequesterSignatureField({ disabled, onChange }: {
               />
               <Button
                 type="button"
-                variant="ghost"
-                className="w-full justify-start rounded-none px-3"
+                variant="outline"
+                className="w-full min-w-0 rounded-card border-line px-2 hover:border-primary-300"
+                aria-label={TEXT.attachRequesterSignature}
+                title={TEXT.attachRequesterSignature}
                 aria-describedby={hintId}
                 onClick={() => input.current?.click()}
                 disabled={disabled}
               >
                 <ImageUp aria-hidden />
-                {TEXT.attachRequesterSignature}
+                <span className="hidden @min-[19rem]/signature:inline">{TEXT.attachRequesterSignature}</span>
               </Button>
             </li>
           </ul>

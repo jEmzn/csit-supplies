@@ -65,7 +65,7 @@ function PurchaseMaterialCard({ entry, errors, quantityTestId, onQuantityChange,
   return (
     <li
       tabIndex={0}
-      className="group relative rounded-lg border border-line bg-surface p-3 transition-colors hover:bg-primary-50/40 focus-within:bg-primary-50/40"
+      className="group relative rounded-card border border-line bg-surface p-3 transition-colors hover:bg-primary-50/40 focus-within:bg-primary-50/40"
       data-testid={material ? "selected-material" : "new-purchase-material"}
     >
       <div className={cn("flex items-center justify-between gap-2 sm:gap-4", onRemove && "pe-7")}>

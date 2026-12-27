@@ -92,7 +92,7 @@ export function CartPanel({ lines, onRemove, onContinue, formError }: PanelProps
             <div className="grid justify-items-center gap-2 py-5 text-center lg:py-7">
               <span className="relative mb-1 grid size-14 place-items-center rounded-full bg-neutral-100 text-neutral-600" aria-hidden>
                 <ShoppingCart className="size-6" />
-                <span className="absolute end-0 top-0 grid size-4 place-items-center rounded-full border border-surface bg-neutral-200">
+                <span className="absolute inset-e-0 top-0 grid size-4 place-items-center rounded-full border border-surface bg-neutral-200">
                   <Plus className="size-3" />
                 </span>
               </span>

@@ -153,7 +153,7 @@ function MaterialDemandChart({ materials, expanded, actions, fallback }: {
                 </Button>
               )}
               <div className="relative h-full min-w-0 flex-1 overflow-hidden rounded-md">
-                <div ref={scrollArea} onScroll={() => setTooltipMaterialId(undefined)} className="h-full overflow-auto overscroll-x-contain rounded-md [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin]">
+                <div ref={scrollArea} onScroll={() => setTooltipMaterialId(undefined)} className="h-full overflow-auto overscroll-x-contain rounded-md">
                   <ol aria-labelledby="material-demand-heading" className="flex h-full min-h-20 w-max min-w-full">
                     {sorted.map((row) => {
                       const quantity = formatNumber.format(row.requested);
@@ -248,7 +248,7 @@ function LowStockCard({ materials }: { materials: ReportMaterials }) {
         {REPORTS_TEXT.lowStock}
       </h2>
       {lowStock.length > 0 ? (
-        <ul aria-labelledby="low-stock-heading" tabIndex={0} className="mt-2 max-h-36 min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-y-contain rounded-sm pr-1 [scrollbar-color:var(--color-primary-300)_var(--color-primary-50)] [scrollbar-width:thin] @min-[48rem]/officer:max-h-none">
+        <ul aria-labelledby="low-stock-heading" tabIndex={0} className="mt-2 max-h-36 min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-y-contain rounded-sm pr-1 @min-[48rem]/officer:max-h-none">
           {lowStock.map((row) => (
             <li key={row.materialId} className="flex justify-between gap-3 py-1.5 text-sm">
               <span className="min-w-0 wrap-break-word">{row.materialName}</span>

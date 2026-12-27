@@ -64,7 +64,7 @@ function StatCards({ counts }: { counts: DashboardSummary["counts"] }) {
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {stats.map(({ label, value, icon: Icon, iconColor, testId, note }) => (
         <li key={testId}>
-          <div className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface p-3 shadow-card sm:p-4" data-testid={testId}>
+          <div className="flex h-full items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-card sm:p-4" data-testid={testId}>
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-md", iconColor)}>
               <Icon className="size-5" aria-hidden />
             </span>

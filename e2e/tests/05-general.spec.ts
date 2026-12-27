@@ -149,7 +149,7 @@ test.describe('General checklist', () => {
     await expect(page.getByRole('heading', { name: 'โปรไฟล์' })).toBeVisible();
   });
 
-  test('review keeps a long table scrollable and puts submit inside the summary card', async ({ page }) => {
+  test('review scrolls the whole page and puts the summary under the requisition settings', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await login(page, USERS.requester1);
     const addButtons = page.getByTestId('add-to-cart');
@@ -177,9 +177,27 @@ test.describe('General checklist', () => {
     await rows.first().hover();
     await expect(rows.first()).not.toHaveCSS('background-color', originalBackground);
     const list = page.getByRole('region', { name: 'รายการวัสดุที่ขอเบิก' });
-    expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    const scroll = await list.evaluate((element) => {
+      const main = element.closest('main')!;
+      const workspace = main.parentElement!;
+      return {
+        tableFits: element.scrollHeight === element.clientHeight,
+        mainFits: main.scrollHeight === main.clientHeight,
+        pageScrolls: workspace.scrollHeight > workspace.clientHeight,
+        scrollbarWidth: getComputedStyle(workspace, '::-webkit-scrollbar').width,
+        scrollbarColor: getComputedStyle(workspace, '::-webkit-scrollbar-thumb').backgroundColor,
+      };
+    });
+    expect(scroll).toEqual({ tableFits: true, mainFits: true, pageScrolls: true, scrollbarWidth: '4px', scrollbarColor: 'rgb(201, 201, 201)' });
 
-    const summary = page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'สรุปใบเบิกวัสดุ' }) });
+    const summary = page.getByRole('region', { name: 'สรุปใบเบิกวัสดุ' });
+    const settingsGroup = page.getByTestId('review-sidebar');
+    const settings = (await settingsGroup.boundingBox())!;
+    const materialsCard = (await materials.boundingBox())!;
+    const summaryCard = (await summary.boundingBox())!;
+    expect(materialsCard.width).toBeCloseTo((await settingsGroup.locator('..').boundingBox())!.width, 0);
+    expect(summaryCard.x).toBeCloseTo(settings.x, 0);
+    expect(summaryCard.y).toBeGreaterThanOrEqual(settings.y + settings.height);
     const submit = summary.getByTestId('review-submit');
     await submit.scrollIntoViewIfNeeded();
     const desktopButton = (await submit.boundingBox())!;
@@ -194,7 +212,21 @@ test.describe('General checklist', () => {
     expect(mobileButton.y).toBeGreaterThanOrEqual(0);
     expect(mobileButton.y + mobileButton.height).toBeLessThanOrEqual(740);
     const count = await rows.count();
-    await rows.first().getByRole('button', { name: /ลบ.*ออกจากตะกร้า/ }).click();
+    const firstRow = rows.first();
+    await firstRow.scrollIntoViewIfNeeded();
+    const quantity = firstRow.getByRole('textbox');
+    const beforeTap = await quantity.inputValue();
+    await quantity.click();
+    await expect(quantity).toHaveValue(beforeTap);
+    await expect(quantity.locator('..').getByRole('button')).toHaveCount(2);
+    const row = (await firstRow.boundingBox())!;
+    await expect(firstRow).toHaveAttribute('data-remove-revealed', 'false');
+    await page.mouse.move(row.x + 112, row.y + row.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(row.x + 40, row.y + row.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(firstRow).toHaveAttribute('data-remove-revealed', 'true');
+    await firstRow.getByRole('button', { name: /ลบ.*ออกจากตะกร้า/ }).click();
     await expect(rows).toHaveCount(count - 1);
     await expect(page.getByTestId('review-item-count')).toHaveText(String(count - 1));
   });

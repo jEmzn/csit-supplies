@@ -8,6 +8,7 @@
   --app-sidebar-width: 13.5rem;
   --requester-sidebar-width: 13rem;
   --catalogue-offset: 0.75rem;
+  --scrollbar-thumb: #c9c9c9;
 }
 
 body:has(.app-shell) {
@@ -39,13 +40,30 @@ body {
   min-height: 100vh;
 }
 
-/* Keep scroll areas usable without displaying scrollbar tracks. */
 * {
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-*::-webkit-scrollbar {
-  display: none;
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: var(--scrollbar-thumb);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 /* Visible keyboard focus everywhere (DESIGN.md: accessibility) */
@@ -152,7 +170,7 @@ input, select, textarea { font-size: 1rem; }
   .rtable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .rtable, .rtable tbody, .rtable tr, .rtable td { display: block; width: 100%; }
   .rtable { padding: 0.375rem; }
-  .rtable tr { border: 1px solid var(--color-line); border-radius: var(--radius-md); margin-bottom: 0.75rem; background: var(--color-surface); overflow: hidden; }
+  .rtable tr { border: 1px solid var(--color-line); border-radius: var(--radius-card); margin-bottom: 0.75rem; background: var(--color-surface); overflow: hidden; }
   .rtable tr:last-child { margin-bottom: 0; }
   .rtable td { display: grid; grid-template-columns: 38% 1fr; column-gap: 1rem; padding: 0.5rem 0.75rem; border-bottom: 1px dashed var(--color-line); text-align: right; }
   .rtable td:last-child { border-bottom: 0; }

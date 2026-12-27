@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildFulfillment, EMPTY_FULFILLMENT, validateFulfillment, withDeliveryDefaults } from "./fulfillment";
 
 const today = "2026-12-19";
-const delivery = { ...EMPTY_FULFILLMENT, method: "DELIVERY" as const, room: 1, date: today };
+const delivery = { ...EMPTY_FULFILLMENT, method: "DELIVERY" as const, room: 1, date: today, startTime: "09:30", endTime: "11:15" };
 
 describe("fulfillment draft (UC-03 delivery extension)", () => {
   it("PICKUP needs nothing and sends delivery = null", () => {
@@ -10,13 +10,18 @@ describe("fulfillment draft (UC-03 delivery extension)", () => {
     expect(buildFulfillment({ ...EMPTY_FULFILLMENT, date: today })).toEqual({ fulfillmentMethod: "PICKUP", delivery: null });
   });
 
-  it("DELIVERY needs a place and a date that is not in the past", () => {
+  it("DELIVERY needs a place, a current or future date, and an ordered time range", () => {
     expect(validateFulfillment({ ...delivery, room: null, date: "" }, today)).toEqual({
       room: "กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง",
       date: "กรุณาระบุวันที่ต้องการรับของ",
     });
     expect(validateFulfillment({ ...delivery, room: "OTHER", otherLocation: "  " }, today)).toHaveProperty("otherLocation");
     expect(validateFulfillment({ ...delivery, date: "2026-12-18" }, today)).toEqual({ date: "วันที่ต้องการรับของต้องไม่เป็นวันในอดีต" });
+    expect(validateFulfillment({ ...delivery, startTime: "", endTime: "" }, today)).toEqual({
+      startTime: "กรุณาระบุเวลาเริ่มต้น",
+      endTime: "กรุณาระบุเวลาสิ้นสุด",
+    });
+    expect(validateFulfillment({ ...delivery, endTime: "08:00" }, today)).toEqual({ endTime: "เวลาสิ้นสุดต้องหลังเวลาเริ่มต้น" });
     expect(validateFulfillment(delivery, today)).toEqual({});
   });
 
@@ -30,7 +35,7 @@ describe("fulfillment draft (UC-03 delivery extension)", () => {
   it("builds the request body (typed place trimmed, empty note -> null)", () => {
     expect(buildFulfillment({ ...delivery, room: "OTHER", otherLocation: " ห้องพัก ", note: " " })).toEqual({
       fulfillmentMethod: "DELIVERY",
-      delivery: { roomId: null, otherLocation: "ห้องพัก", date: today, slot: "ANY", handoverMethod: "HAND_OVER", note: null },
+      delivery: { roomId: null, otherLocation: "ห้องพัก", date: today, slot: "MORNING", startTime: "09:30", endTime: "11:15", handoverMethod: "HAND_OVER", note: null },
     });
   });
 });

@@ -61,7 +61,10 @@ describe('Delivery (e2e)', () => {
     });
 
     it('creates a DELIVERY requisition with the delivery details', async () => {
-      const res = await ctx.as('requester1').createRequisition(deliveryBody()).expect(201);
+      const res = await ctx
+        .as('requester1')
+        .createRequisition(deliveryBody({ startTime: '09:30', endTime: '11:15' }))
+        .expect(201);
       expect(res.body).toMatchObject({
         status: 'PENDING',
         fulfillmentMethod: 'DELIVERY',
@@ -71,6 +74,8 @@ describe('Delivery (e2e)', () => {
           location: 'ห้องพักอาจารย์ SC2-310',
           date: dayFromToday(0),
           slot: 'MORNING',
+          startTime: '09:30',
+          endTime: '11:15',
           handoverMethod: 'DROP_OFF',
           note: 'วางที่โต๊ะหน้าห้องได้',
           courier: null,
@@ -123,6 +128,17 @@ describe('Delivery (e2e)', () => {
         'delivery.date',
       ],
       ['no slot', { delivery: { ...deliveryBody().delivery, slot: undefined } }, 'delivery.slot'],
+      ['only a start time', { delivery: { ...deliveryBody().delivery, startTime: '09:30' } }, 'delivery.endTime'],
+      [
+        'an end time before the start time',
+        { delivery: { ...deliveryBody().delivery, startTime: '11:15', endTime: '09:30' } },
+        'delivery.endTime',
+      ],
+      [
+        'an invalid time',
+        { delivery: { ...deliveryBody().delivery, startTime: '24:30', endTime: '11:15' } },
+        'delivery.startTime',
+      ],
     ])('rejects %s with 400 on the field', async (_label, patch, field) => {
       const res = await ctx
         .as('requester1')
@@ -182,12 +198,14 @@ describe('Delivery (e2e)', () => {
     it('lists the queue by wanted date with due groups; only couriers may call it', async () => {
       const later = await preparedDelivery({ date: dayFromToday(3), slot: 'ANY' });
       const todayAfternoon = await preparedDelivery({ slot: 'AFTERNOON' });
-      const todayMorning = await preparedDelivery({ slot: 'MORNING' });
+      const laterMorning = await preparedDelivery({ startTime: '10:15', endTime: '11:30' });
+      const todayMorning = await preparedDelivery({ startTime: '08:30', endTime: '09:45' });
       await preparedDelivery({}, false); // acknowledged only: not in the queue yet
 
       const res = await ctx.as('courier1').get('/deliveries?scope=queue').expect(200);
       expect(res.body.items.map((j: { id: number }) => j.id)).toEqual([
         todayMorning,
+        laterMorning,
         todayAfternoon,
         later,
       ]);
@@ -197,13 +215,15 @@ describe('Delivery (e2e)', () => {
         location: 'ห้องพักอาจารย์ SC2-310',
         date: dayFromToday(0),
         slot: 'MORNING',
+        startTime: '08:30',
+        endTime: '09:45',
         handoverMethod: 'DROP_OFF',
         itemCount: 1,
         courier: null,
         due: 'TODAY',
       });
-      expect(res.body.items[2].due).toBe('UPCOMING');
-      expect(res.body.total).toBe(3);
+      expect(res.body.items[3].due).toBe('UPCOMING');
+      expect(res.body.total).toBe(4);
 
       await ctx.as('officer').get('/deliveries').expect(403);
       await ctx.as('requester1').get('/deliveries').expect(403);

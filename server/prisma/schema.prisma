@@ -202,6 +202,8 @@ model Requisition {
   deliveryOtherLocation String?
   deliveryDate          String? // calendar date "YYYY-MM-DD" the requester wants the materials
   deliverySlot          DeliverySlot?
+  deliveryStartTime     String? // Bangkok local time "HH:MM"
+  deliveryEndTime       String?
   handoverMethod        HandoverMethod?
   deliveryNote          String?
   courierId             Int?

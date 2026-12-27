@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/shadcn/button";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
@@ -7,17 +7,26 @@ import { MATERIALS_TEXT } from "@/constants/materials";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { parseQty, type CartLine } from "@/lib/cart";
 import { cn } from "@/lib/cn";
+import styles from "./review-materials.module.css";
+
+const PHONE_QUERY = "(width < 48rem)";
+const REMOVE_WIDTH = 64;
+const DRAG_START = 8;
 
 interface Props {
   line: CartLine;
   available: number;
   imageUrl?: string | null;
   disabled: boolean;
+  removeRevealed: boolean;
+  onRevealRemove: (revealed: boolean) => void;
   onQuantityChange: (quantity: number) => void;
 }
 
-export function ReviewMaterialRow({ line, available, imageUrl, disabled, onQuantityChange }: Props) {
+export function ReviewMaterialRow({ line, available, imageUrl, disabled, removeRevealed, onRevealRemove, onQuantityChange }: Props) {
   const [typedQty, setTypedQty] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  const gesture = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
   const outOfStock = available === 0;
   const isShort = line.qty > available;
   const unavailableText = outOfStock ? "text-neutral-500 line-through" : undefined;
@@ -36,23 +45,74 @@ export function ReviewMaterialRow({ line, available, imageUrl, disabled, onQuant
     }
   }
 
+  function startSwipe(event: PointerEvent<HTMLTableRowElement>) {
+    if (disabled || !event.isPrimary || event.button !== 0 || !window.matchMedia?.(PHONE_QUERY)?.matches) return;
+    if (!removeRevealed) onRevealRemove(false);
+    if ((event.target as Element).closest("button, input")) return;
+    gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+  }
+
+  function moveSwipe(event: PointerEvent<HTMLTableRowElement>) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!start.dragging) {
+      if (Math.abs(dy) >= DRAG_START && Math.abs(dy) >= Math.abs(dx)) {
+        gesture.current = null;
+        return;
+      }
+      if (Math.abs(dx) < DRAG_START) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && event.currentTarget.contains(focused)) focused.blur();
+      start.dragging = true;
+    }
+    const initialOffset = removeRevealed ? -REMOVE_WIDTH : 0;
+    setDragOffset(Math.max(-REMOVE_WIDTH, Math.min(0, initialOffset + dx)));
+  }
+
+  function finishSwipe(event: PointerEvent<HTMLTableRowElement>) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    if (event.type === "pointerup" && start.dragging && Math.abs(dx) >= REMOVE_WIDTH / 2) {
+      onRevealRemove(dx < 0);
+    }
+    gesture.current = null;
+    setDragOffset(null);
+  }
+
   return (
     <tr
+      role="row"
       data-testid="review-row"
       data-material-id={line.materialId}
       data-conflict={isShort}
-      className={cn("transition-colors max-md:relative", outOfStock ? "bg-neutral-100 hover:bg-neutral-200" : "hover:bg-primary-50")}
+      data-remove-revealed={removeRevealed}
+      data-dragging={dragOffset !== null}
+      style={{
+        "--review-remove-width": `${REMOVE_WIDTH}px`,
+        "--review-drag-offset": `${dragOffset ?? (removeRevealed ? -REMOVE_WIDTH : 0)}px`,
+      } as CSSProperties}
+      className={cn(styles.row, outOfStock && styles.unavailable)}
+      onPointerDown={startSwipe}
+      onPointerMove={moveSwipe}
+      onPointerUp={finishSwipe}
+      onPointerCancel={finishSwipe}
+      onLostPointerCapture={finishSwipe}
     >
-      <td data-label="">
-        <div className="flex items-center gap-2 text-left max-md:pe-8 md:gap-3">
+      <td role="cell">
+        <div className="flex items-center gap-2">
           <MaterialThumbnail src={imageUrl} className={outOfStock ? "grayscale" : undefined} imageTestId="review-material-image" />
-          <span className={cn("wrap-break-word", unavailableText)}>{line.code}</span>
+          <span className={cn("min-w-0 wrap-anywhere text-xs max-md:hidden", unavailableText)}>{line.code}</span>
         </div>
       </td>
-      <td data-label={COMMON_TEXT.materialName}>
-        <div className="min-w-0 wrap-break-word">
+      <td role="cell">
+        <div className="min-w-0 wrap-anywhere leading-snug">
           <div className={unavailableText}>
-            <span className="font-semibold">{line.name}</span>
+            <span className="block text-sm font-semibold">{line.name}</span>
+            <span className="block text-xs text-muted md:hidden">{line.code}</span>
             {line.model && <span className="block text-xs text-muted">{line.model}</span>}
           </div>
           {isShort && (
@@ -62,10 +122,10 @@ export function ReviewMaterialRow({ line, available, imageUrl, disabled, onQuant
           )}
         </div>
       </td>
-      <td className="num" data-label={REQUISITIONS_TEXT.requestedQuantity}>
+      <td role="cell" className="text-center">
         <div className="min-w-0">
-          <div className={cn("inline-flex items-center gap-0.5 rounded-full border bg-surface p-0.5", quantityError ? "border-danger-600" : "border-line")}>
-            <Button variant="ghost" size="icon" className="size-8 rounded-full text-primary" disabled={disabled} aria-label={MATERIALS_TEXT.decreaseQuantity(line.name)} onClick={() => onQuantityChange(line.qty - 1)}>
+          <div className={cn(styles.quantity, "inline-flex items-center rounded-full border", quantityError && styles.quantityInvalid)}>
+            <Button variant="ghost" size="icon" className="size-6 rounded-full text-primary md:size-7" disabled={disabled} aria-label={MATERIALS_TEXT.decreaseQuantity(line.name)} onClick={() => onQuantityChange(line.qty - 1)}>
               <Minus aria-hidden />
             </Button>
             <input
@@ -77,23 +137,23 @@ export function ReviewMaterialRow({ line, available, imageUrl, disabled, onQuant
               aria-invalid={quantityError ? true : undefined}
               aria-describedby={quantityError ? quantityErrorId : undefined}
               data-testid={`review-qty-${line.materialId}`}
-              className={cn("h-8 w-10 min-w-0 rounded-full bg-transparent px-1 text-center tabular-nums", unavailableText)}
+              className={cn("h-8 w-9 min-w-0 rounded-full bg-transparent text-center tabular-nums md:w-10", unavailableText)}
               onChange={(event) => changeQuantity(event.target.value)}
               onBlur={() => setTypedQty(null)}
             />
-            <Button variant="ghost" size="icon" className="size-8 rounded-full text-primary" disabled={disabled || line.qty >= available} aria-label={MATERIALS_TEXT.increaseQuantity(line.name)} onClick={() => onQuantityChange(line.qty + 1)}>
+            <Button variant="ghost" size="icon" className="size-6 rounded-full text-primary md:size-7" disabled={disabled || line.qty >= available} aria-label={MATERIALS_TEXT.increaseQuantity(line.name)} onClick={() => onQuantityChange(line.qty + 1)}>
               <Plus aria-hidden />
             </Button>
           </div>
-          {quantityError && <p id={quantityErrorId} role="alert" className="mt-1 text-xs text-danger-700">{quantityError}</p>}
+          {quantityError && <p id={quantityErrorId} role="alert" className="mt-1 max-w-24 wrap-anywhere text-xs text-danger-700">{quantityError}</p>}
         </div>
       </td>
-      <td data-label={COMMON_TEXT.unit} className="max-md:border-b-0"><span className={unavailableText}>{line.unit}</span></td>
-      <td data-label="" className="text-end max-md:absolute max-md:end-2 max-md:top-2 max-md:w-auto max-md:p-0">
+      <td role="cell" className="wrap-anywhere text-xs md:text-sm"><span className={unavailableText}>{line.unit}</span></td>
+      <td role="cell" className={cn(styles.removeCell, "text-end")}>
         <Button
           variant="ghost"
           size="icon"
-          className="size-8 text-danger-700 hover:bg-danger-50 hover:text-danger-700"
+          className={cn(styles.remove, "size-8 text-danger-700 hover:bg-danger-50 hover:text-danger-700")}
           disabled={disabled}
           aria-label={REQUISITIONS_TEXT.removeFromCart(line.name)}
           onClick={() => onQuantityChange(0)}

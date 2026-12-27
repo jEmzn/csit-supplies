@@ -51,7 +51,7 @@ export function MonthlyReportScreen() {
             size="sm"
             className={cn(
               "gap-2 px-2.5 sm:px-3",
-              expanded ? "min-h-8 border-line" : "rounded-lg border-line bg-surface shadow-card @min-[45rem]/officer:min-w-36",
+              expanded ? "min-h-8 border-line" : "rounded-card border-line bg-surface shadow-card @min-[45rem]/officer:min-w-36",
             )}
             data-testid="period-select"
             aria-label={`${REPORTS_TEXT.choosePeriod} ${formatThaiMonthYear(year, month)}`}

@@ -21,7 +21,7 @@ interface Props {
   idPrefix?: string;
   showType?: boolean;
   focusLocation?: boolean;
-  asCards?: boolean;
+  asTabs?: boolean;
 }
 
 export function useRequisitionRooms(enabled: boolean) {
@@ -33,9 +33,9 @@ export function useRequisitionRooms(enabled: boolean) {
   });
 }
 
-export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "", showType = true, focusLocation = false, asCards = false }: Props) {
+export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "", showType = true, focusLocation = false, asTabs = false }: Props) {
   const typeGroup = useId();
-  const showLocation = asCards || header.type === "ROOM_ACTIVITY";
+  const showLocation = header.type === "ROOM_ACTIVITY";
   const rooms = useRequisitionRooms(showLocation);
   const typeError = errors.type && (
     <FieldError id={`${typeGroup}-error`} data-testid={`${idPrefix}error-requisition-type`}>{errors.type}</FieldError>
@@ -50,7 +50,6 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
         value={header.room ?? ""}
         onValueChange={(value) => onChange({
           room: value === "" ? null : value === OTHER_LOCATION ? OTHER_LOCATION : Number(value),
-          ...(asCards && value !== "" && { type: "ROOM_ACTIVITY" }),
         })}
         error={errors.room}
         data-testid={`${idPrefix}room-select`}
@@ -74,7 +73,7 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
           maxLength={200}
           placeholder={REQUISITIONS_TEXT.locationExample}
           value={header.otherLocation}
-          onChange={(event) => onChange({ otherLocation: event.target.value, ...(asCards && { type: "ROOM_ACTIVITY" }) })}
+          onChange={(event) => onChange({ otherLocation: event.target.value })}
           error={errors.otherLocation}
           data-testid={`${idPrefix}other-location`}
           id={`${idPrefix}other-location`}
@@ -84,46 +83,47 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
   );
 
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className={cn("grid min-w-0", asTabs ? "gap-2" : "gap-3")}>
       {showType && <fieldset
-        className={cn("min-w-0", asCards && "grid gap-2")}
+        className="min-w-0"
         aria-describedby={errors.type ? `${typeGroup}-error` : undefined}
       >
         <legend className="sr-only">{COMMON_TEXT.requisitionType}</legend>
-        {asCards && typeError}
-        {REQUISITION_TYPES.map((type) => {
-          const selected = header.type === type;
-          return (
-            <div
-              key={type}
-              className={asCards ? cn(
-                "relative rounded-md border p-2 transition-colors",
-                selected ? "border-primary-500 bg-primary-50" : "border-line bg-surface hover:border-primary-300",
-              ) : undefined}
-              data-testid={asCards ? `review-type-card-${type}` : undefined}
-            >
-              <label className={cn("flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-1 text-sm", asCards
-                ? "font-semibold text-primary after:absolute after:inset-0 after:rounded-md has-[:focus-visible]:after:outline-2 has-[:focus-visible]:after:outline-offset-2 has-[:focus-visible]:after:outline-accent-500"
-                : "hover:bg-primary-50")}>
+        <div className={asTabs ? "grid grid-cols-2 gap-1.5" : undefined}>
+          {REQUISITION_TYPES.map((type) => {
+            const selected = header.type === type;
+            return (
+              <label
+                key={type}
+                className={cn(
+                  "flex min-w-0 cursor-pointer items-center text-sm",
+                  asTabs
+                    ? "min-h-11 gap-1.5 rounded-card border px-2.5 py-1.5 font-semibold leading-snug transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500"
+                    : "min-h-9 gap-2 rounded-md px-1 hover:bg-primary-50",
+                  asTabs && (selected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-line bg-surface text-primary hover:border-primary-300 hover:bg-primary-50"),
+                )}
+                data-testid={asTabs ? `review-type-card-${type}` : undefined}
+              >
                 <input
                   type="radio"
                   name={typeGroup}
-                  className={asCards ? "sr-only" : "size-4 shrink-0 accent-primary-800"}
+                  className={asTabs ? "sr-only" : "size-4 shrink-0 accent-primary-800"}
                   value={type}
                   checked={selected}
                   onChange={() => onChange({ type })}
                   required
                 />
-                {REQUISITION_TYPE_LABEL[type]}
-                {asCards && <Check aria-hidden className={cn("ms-auto size-4 shrink-0", !selected && "invisible")} />}
+                <span className="min-w-0 wrap-anywhere">{REQUISITION_TYPE_LABEL[type]}</span>
+                {asTabs && <Check aria-hidden className={cn("ms-auto size-4 shrink-0", !selected && "invisible")} />}
               </label>
-              {asCards && type === "ROOM_ACTIVITY" && <div className="pointer-events-none relative z-10 mt-1 grid gap-2 [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_label]:pointer-events-auto">{locationFields}</div>}
-            </div>
-          );
-        })}
-        {!asCards && typeError}
+            );
+          })}
+        </div>
+        {typeError}
       </fieldset>}
-      {!asCards && locationFields}
+      {asTabs && showLocation ? <div className="grid gap-1.5">{locationFields}</div> : locationFields}
     </div>
   );
 }

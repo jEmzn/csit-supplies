@@ -1490,7 +1490,7 @@ export interface paths {
         /**
          * คิว / งานของฉัน / ประวัติงานจัดส่ง (UC-10)
          * @description Role: COURIER
-         *     - scope=queue: ใบเบิก DELIVERY สถานะ PREPARED (ยังไม่มีผู้รับงาน) เรียง deliveryDate → ช่วงเวลา (เช้า, บ่าย, ไม่ระบุ) → preparedAt
+         *     - scope=queue: ใบเบิก DELIVERY สถานะ PREPARED (ยังไม่มีผู้รับงาน) เรียง deliveryDate → เวลาเริ่มจัดส่ง (หรือช่วงเวลาเดิม) → preparedAt
          *     - scope=mine: งานที่ฉันรับไว้ (ASSIGNED, OUT_FOR_DELIVERY) เรียงแบบเดียวกัน
          *     - scope=history: งานที่ฉันจัดส่งแล้ว (DELIVERED) เรียง deliveredAt ใหม่ → เก่า
          *     due = OVERDUE (เลยวันที่ต้องการ) / TODAY / UPCOMING เทียบกับวันนี้ตามเวลาไทย (history เป็น null)
@@ -2407,7 +2407,7 @@ export interface components {
                 requestedQty: number;
             }[];
         };
-        /** @description ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่) */
+        /** @description ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่) เมื่อระบุเวลาให้ส่ง startTime และ endTime คู่กัน โดยเวลาสิ้นสุดต้องหลังเวลาเริ่มต้นในวันเดียวกัน */
         DeliveryRequest: {
             roomId?: number | null;
             otherLocation?: string | null;
@@ -2417,6 +2417,16 @@ export interface components {
              */
             date: string;
             slot: components["schemas"]["DeliverySlot"];
+            /**
+             * @description เวลาเริ่มต้นตามเวลาไทย
+             * @example 13:15
+             */
+            startTime?: string;
+            /**
+             * @description เวลาสิ้นสุดตามเวลาไทย
+             * @example 15:45
+             */
+            endTime?: string;
             handoverMethod: components["schemas"]["HandoverMethod"];
             /** @description หมายเหตุถึงผู้จัดส่ง */
             note?: string | null;
@@ -2550,6 +2560,10 @@ export interface components {
             /** Format: date */
             date: string;
             slot: components["schemas"]["DeliverySlot"];
+            /** @example 13:15 */
+            startTime?: string | null;
+            /** @example 15:45 */
+            endTime?: string | null;
             handoverMethod: components["schemas"]["HandoverMethod"];
             note?: string | null;
             courier?: components["schemas"]["UserRef"] | null;
@@ -2573,6 +2587,10 @@ export interface components {
             /** Format: date */
             date: string;
             slot: components["schemas"]["DeliverySlot"];
+            /** @example 13:15 */
+            startTime?: string | null;
+            /** @example 15:45 */
+            endTime?: string | null;
             handoverMethod: components["schemas"]["HandoverMethod"];
             note?: string | null;
             courier?: components["schemas"]["UserRef"] | null;

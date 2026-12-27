@@ -24,6 +24,10 @@ export const updateRequisitionLocationSchema = z.object({
 });
 export type UpdateRequisitionLocationInput = z.output<typeof updateRequisitionLocationSchema>;
 
+const timeOfDay = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, {
+  error: 'เวลาจัดส่งต้องอยู่ในรูปแบบ HH:MM',
+});
+
 /**
  * Delivery details (UC-03 delivery extension). Location: roomId OR otherLocation
  * (checked in resolveDelivery); date must be today or later in Bangkok.
@@ -36,6 +40,8 @@ export const deliveryRequestSchema = z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับของ' })
       .refine(isValidDateOnly, { error: 'วันที่ต้องการรับของต้องอยู่ในรูปแบบ YYYY-MM-DD' }),
     slot: z.enum(['MORNING', 'AFTERNOON', 'ANY'], { error: 'กรุณาเลือกช่วงเวลา' }),
+    startTime: timeOfDay.optional(),
+    endTime: timeOfDay.optional(),
     handoverMethod: z.enum(['HAND_OVER', 'DROP_OFF'], {
       error: 'กรุณาเลือกวิธีส่งมอบ',
     }),
@@ -44,6 +50,15 @@ export const deliveryRequestSchema = z
   .superRefine((v, ctx) => {
     if (isValidDateOnly(v.date) && v.date < bangkokDateString(new Date())) {
       ctx.addIssue({ code: 'custom', path: ['date'], message: 'วันที่ต้องการรับของต้องไม่เป็นวันในอดีต' });
+    }
+    if (v.startTime === undefined && v.endTime !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['startTime'], message: 'กรุณาระบุเวลาเริ่มต้น' });
+    }
+    if (v.startTime !== undefined && v.endTime === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'กรุณาระบุเวลาสิ้นสุด' });
+    }
+    if (v.startTime !== undefined && v.endTime !== undefined && v.endTime <= v.startTime) {
+      ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'เวลาสิ้นสุดต้องหลังเวลาเริ่มต้น' });
     }
   });
 export type DeliveryRequestInput = z.output<typeof deliveryRequestSchema>;

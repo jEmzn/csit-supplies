@@ -18,17 +18,17 @@ import { requisitionTypeLabel } from "@/lib/labels";
 import { formatThaiDate } from "@/lib/date";
 import { buildFulfillment, validateFulfillment } from "@/lib/fulfillment";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
-import { DELIVERY_SLOT_LABEL, FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
+import { FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card } from "@/components/ui/shadcn/card";
-import { TableViewport } from "@/components/patterns/TableViewport";
-import { CardSection, DetailList, PageBackLink } from "@/components/patterns/PageSections";
+import { DetailList, PageBackLink } from "@/components/patterns/PageSections";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { EmptyState } from "@/components/patterns/AsyncState";
 import { RequisitionTypeFields, useRequisitionRooms } from "./RequisitionTypeFields";
 import { ReviewMaterialRow } from "./ReviewMaterialRow";
 import { FulfillmentFields } from "./FulfillmentFields";
 import { RequesterSignatureField } from "./RequesterSignatureField";
+import styles from "./review-materials.module.css";
 
 const REVIEW_MATERIALS_KEY = ["materials", "review"] as const;
 const STOCK_REFRESH_MS = 10_000;
@@ -38,6 +38,15 @@ function MissingReviewValue({ message, testId }: { message: string; testId?: str
     <span role="img" aria-label={message} title={message} data-testid={testId} className="inline-flex size-6 items-center justify-center rounded-full bg-warning-50 align-middle text-warning-700">
       <TriangleAlert aria-hidden className="size-4" />
     </span>
+  );
+}
+
+function ReviewStepHeading({ step, title, id }: { step: number; title: string; id?: string }) {
+  return (
+    <h2 id={id} className="mb-1.5 flex items-center gap-2 text-base font-bold text-primary-800">
+      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs text-primary-foreground">{step}</span>
+      {title}
+    </h2>
   );
 }
 
@@ -58,6 +67,7 @@ export function ReviewScreen() {
   const fulfillmentFields = useRef<HTMLFieldSetElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [signature, setSignature] = useState<File | null>(null);
+  const [revealedMaterial, setRevealedMaterial] = useState<number | null>(null);
 
   const [serverErrors, setServerErrors] = useState<string[]>([]);
 
@@ -81,6 +91,7 @@ export function ReviewScreen() {
 
   const { items: itemsError, ...headerErrors } = validateRequisitionDraft(header, lines);
   const fulfillmentErrors = validateFulfillment(fulfillment);
+  const deliveryTimeError = fulfillmentErrors.startTime || fulfillmentErrors.endTime;
   const hasShortage = reviewLines.some(({ line, available }) => line.qty > available);
 
   const submit = useMutation({
@@ -152,7 +163,7 @@ export function ReviewScreen() {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:min-h-0">
+    <div className="flex min-w-0 flex-1 flex-col gap-2.5">
       {itemsError && (
         <Alert variant="destructive" data-testid="review-local-errors">
           {REQUISITIONS_TEXT.incompleteDraft(itemsError)}{" "}
@@ -172,21 +183,28 @@ export function ReviewScreen() {
         </Alert>
       )}
 
-      <div className="grid min-w-0 gap-2.5 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_clamp(16rem,27%,21rem)] md:grid-rows-[minmax(0,1fr)]">
-        <Card role="region" aria-labelledby="review-materials-title" className="min-w-0 gap-2 p-2 sm:p-3 md:min-h-0">
+      <div className="grid min-w-0 items-start gap-2.5 lg:grid-cols-2">
+        <Card role="region" aria-labelledby="review-materials-title" className="min-w-0 gap-2 p-2 sm:p-3">
           {materialsHeading}
-          <TableViewport label={REQUISITIONS_TEXT.requestedMaterials} className="min-h-0 overscroll-auto max-md:flex-none max-md:overflow-visible">
-            <table className="rtable md:[&_td]:align-middle" data-testid="review-table">
-              <thead>
+          <div role="region" aria-label={REQUISITIONS_TEXT.requestedMaterials}>
+            <table role="table" className={styles.table} data-testid="review-table">
+              <colgroup className="max-md:hidden">
+                <col className="w-28 xl:w-32" />
+                <col />
+                <col className="w-28" />
+                <col className="w-12 xl:w-16" />
+                <col className="w-10 xl:w-11" />
+              </colgroup>
+              <thead role="rowgroup">
                 <tr>
-                  <th>{COMMON_TEXT.code}</th>
-                  <th>{COMMON_TEXT.materialName}</th>
-                  <th className="num">{REQUISITIONS_TEXT.requestedQuantity}</th>
-                  <th>{COMMON_TEXT.unit}</th>
-                  <th scope="col" className="w-12"><span className="sr-only">{REQUISITIONS_TEXT.removeReviewItem}</span></th>
+                  <th scope="col">{COMMON_TEXT.code}</th>
+                  <th scope="col">{COMMON_TEXT.materialName}</th>
+                  <th scope="col">{REQUISITIONS_TEXT.requestedQuantity}</th>
+                  <th scope="col">{COMMON_TEXT.unit}</th>
+                  <th scope="col"><span className="sr-only">{REQUISITIONS_TEXT.removeReviewItem}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {reviewLines.map(({ line, available, imageUrl }) => (
                   <ReviewMaterialRow
                     key={line.materialId}
@@ -194,36 +212,48 @@ export function ReviewScreen() {
                     available={available}
                     imageUrl={imageUrl}
                     disabled={submit.isPending}
+                    removeRevealed={revealedMaterial === line.materialId}
+                    onRevealRemove={(revealed) => setRevealedMaterial(revealed ? line.materialId : null)}
                     onQuantityChange={(quantity) => {
                       setServerErrors([]);
-                      if (quantity === 0) draft.remove(line.materialId);
-                      else draft.setQty(line.materialId, quantity, available);
+                      if (quantity === 0) {
+                        setRevealedMaterial(null);
+                        draft.remove(line.materialId);
+                      } else {
+                        draft.setQty(line.materialId, quantity, available);
+                      }
                     }}
                   />
                 ))}
               </tbody>
             </table>
-          </TableViewport>
+          </div>
         </Card>
 
-        <div className="min-w-0 space-y-2.5 md:min-h-0 md:overflow-y-auto md:p-0.5" data-testid="review-sidebar">
-          <CardSection title={COMMON_TEXT.requisitionType} className="min-w-0 p-3 sm:p-3 [&_[data-slot=card-header]]:mb-2">
-            <fieldset ref={headerFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0" data-testid="requisition-type-fields">
-              <RequisitionTypeFields asCards header={header} errors={submitAttempted ? headerErrors : {}} onChange={draft.setHeader} />
-            </fieldset>
-          </CardSection>
+        <div className="min-w-0 px-1 sm:px-2 [&_[data-slot=field]]:gap-0.5 [&_:is([data-slot=input],[data-slot=select-trigger],[data-slot=textarea],button[data-date-picker]):not([aria-invalid=true]):hover]:border-line">
+          <div className="min-w-0" data-testid="review-sidebar">
+            <section className="min-w-0 pt-1 pb-2">
+              <ReviewStepHeading step={1} title={COMMON_TEXT.requisitionType} />
+              <fieldset ref={headerFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0" data-testid="requisition-type-fields">
+                <RequisitionTypeFields asTabs header={header} errors={submitAttempted ? headerErrors : {}} onChange={draft.setHeader} />
+              </fieldset>
+            </section>
 
-          <CardSection title={DELIVERIES_TEXT.fulfillmentTitle} className="min-w-0 p-3 sm:p-3 [&_[data-slot=card-header]]:mb-2">
-            <fieldset ref={fulfillmentFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0">
-              <FulfillmentFields value={fulfillment} header={header} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
-            </fieldset>
-          </CardSection>
+            <section className="min-w-0 py-2">
+              <ReviewStepHeading step={2} title={DELIVERIES_TEXT.fulfillmentTitle} />
+              <fieldset ref={fulfillmentFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0">
+                <FulfillmentFields value={fulfillment} header={header} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
+              </fieldset>
+            </section>
 
-          <CardSection title={REQUISITIONS_TEXT.requesterSignature} className="min-w-0 p-3 sm:p-3 [&_[data-slot=card-header]]:mb-2">
-            <RequesterSignatureField disabled={submit.isPending} onChange={setSignature} />
-          </CardSection>
+            <section className="min-w-0 py-2">
+              <ReviewStepHeading step={3} title={REQUISITIONS_TEXT.requesterSignature} />
+              <RequesterSignatureField disabled={submit.isPending} onChange={setSignature} />
+            </section>
+          </div>
 
-          <CardSection title={REQUISITIONS_TEXT.reviewSummary} className="min-w-0 p-3 sm:p-3 [&_[data-slot=card-header]]:mb-2">
+          <section aria-labelledby="review-summary-title" className="min-w-0 py-2">
+            <ReviewStepHeading step={4} title={REQUISITIONS_TEXT.reviewSummary} id="review-summary-title" />
             <DetailList
               className="gap-2 sm:grid-cols-1 [&>div]:grid [&>div]:grid-cols-[auto_minmax(0,1fr)] [&>div]:gap-3 [&_dd]:text-end [&_dd]:text-sm [&_dd]:wrap-break-word"
               items={[
@@ -255,9 +285,16 @@ export function ReviewScreen() {
                       {
                         label: DELIVERIES_TEXT.deliveryDate,
                         value: fulfillment.date
-                          ? `${formatThaiDate(fulfillment.date)} (${DELIVERY_SLOT_LABEL[fulfillment.slot]})`
+                          ? formatThaiDate(fulfillment.date)
                           : <MissingReviewValue message={DELIVERIES_TEXT.deliveryDateRequired} />,
                         testId: "review-delivery-date",
+                      },
+                      {
+                        label: DELIVERIES_TEXT.deliveryTime,
+                        value: deliveryTimeError
+                          ? <MissingReviewValue message={deliveryTimeError} />
+                          : DELIVERIES_TEXT.timeRange(fulfillment.startTime, fulfillment.endTime),
+                        testId: "review-delivery-time",
                       },
                       {
                         label: DELIVERIES_TEXT.handoverMethod,
@@ -286,7 +323,7 @@ export function ReviewScreen() {
             >
               {REQUISITIONS_TEXT.confirmSubmit}
             </Button>
-          </CardSection>
+          </section>
         </div>
       </div>
     </div>

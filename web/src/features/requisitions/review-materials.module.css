@@ -1,0 +1,161 @@
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--color-surface);
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-primary-50);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
+}
+
+.table th:nth-child(3) { text-align: center; }
+.table th:first-child { border-start-start-radius: calc(var(--radius-md) - 1px); }
+.table th:last-child { border-start-end-radius: calc(var(--radius-md) - 1px); }
+
+.row {
+  --review-row-background: var(--color-surface);
+  background: var(--review-row-background);
+}
+
+.unavailable {
+  --review-row-background: var(--color-neutral-100);
+}
+
+.row > td {
+  min-width: 0;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+
+.row:last-child > td { border-bottom: 0; }
+.row > .removeCell { padding-inline: 0.25rem; }
+
+.quantity { border-color: transparent; }
+.quantity > button { visibility: hidden; }
+
+.quantity:focus-within {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+}
+
+.quantity:focus-within > button { visibility: visible; }
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover { --review-row-background: var(--color-primary-50); }
+  .unavailable:hover { --review-row-background: var(--color-neutral-200); }
+
+  .quantity:hover {
+    border-color: var(--color-line);
+    background: var(--color-surface);
+  }
+
+  .quantity:hover > button { visibility: visible; }
+}
+
+.quantityInvalid:focus-within { border-color: var(--color-danger-600); }
+
+@media (width < 48rem) {
+  .table, .table tbody { display: block; }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .row {
+    --review-row-offset: var(--review-drag-offset);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(1.5rem, max-content);
+    align-items: center;
+    column-gap: 0.375rem;
+    padding: 0.5rem;
+    overflow: hidden;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+  }
+
+  .row + .row { border-top: 1px solid var(--color-line); }
+  .row:first-child { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+  .row:last-child { border-radius: 0 0 var(--radius-md) var(--radius-md); }
+  .row:only-child { border-radius: var(--radius-md); }
+  .row img { -webkit-user-drag: none; }
+
+  .row > td {
+    padding: 0;
+    border: 0;
+  }
+
+  .row::before, .row > td:not(.removeCell) {
+    position: relative;
+    z-index: 1;
+    transform: translateX(var(--review-row-offset));
+  }
+
+  .row::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--review-row-background);
+    pointer-events: none;
+  }
+
+  .row > td:nth-child(4) { max-width: 3rem; }
+
+  .quantity input { user-select: text; }
+  /* Reserve the space after the input so it stays under the pointer when editing starts. */
+  .quantity > button:first-child { display: none; }
+  .quantity:focus-within > button:first-child { display: inline-flex; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .quantity:hover > button:first-child { display: inline-flex; }
+  }
+
+  .row > .removeCell {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: var(--review-remove-width);
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .removeCell .remove {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    background: var(--color-danger-700);
+    color: white;
+  }
+
+  .row:has(.remove:focus-visible) {
+    --review-row-offset: calc(-1 * var(--review-remove-width));
+  }
+
+  .row[data-remove-revealed="true"] > .removeCell,
+  .removeCell:focus-within { pointer-events: auto; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .row[data-dragging="false"]::before,
+    .row[data-dragging="false"] > td:not(.removeCell) { transition: transform 180ms ease-out; }
+  }
+}

@@ -27,9 +27,9 @@ export function SignaturePadDialog({ disabled, onSave }: { disabled: boolean; on
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" className="w-full justify-start rounded-none px-3" disabled={disabled}>
+        <Button type="button" variant="outline" className="w-full min-w-0 rounded-card border-line px-2 hover:border-primary-300" aria-label={TEXT.drawRequesterSignature} title={TEXT.drawRequesterSignature} disabled={disabled}>
           <PenLine aria-hidden />
-          {TEXT.drawRequesterSignature}
+          <span className="hidden @min-[19rem]/signature:inline">{TEXT.drawRequesterSignature}</span>
         </Button>
       </DialogTrigger>
       <DialogPortal>

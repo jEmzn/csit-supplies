@@ -9,26 +9,23 @@ export function deliveryDue(deliveryDate: string, today: string): DeliveryDue {
   return deliveryDate === today ? 'TODAY' : 'UPCOMING';
 }
 
-const SLOT_ORDER: Record<DeliverySlot, number> = { MORNING: 0, AFTERNOON: 1, ANY: 2 };
+const LEGACY_SLOT_ORDER: Record<DeliverySlot, string> = { MORNING: '00:00', AFTERNOON: '12:00', ANY: '24:00' };
 
-/** Queue / my-jobs order: wanted date → slot (morning, afternoon, any) → prepared first. */
-export function compareDeliveryJobs(
-  a: {
-    deliveryDate: string | null;
-    deliverySlot: DeliverySlot | null;
-    preparedAt: Date | null;
-    id: number;
-  },
-  b: {
-    deliveryDate: string | null;
-    deliverySlot: DeliverySlot | null;
-    preparedAt: Date | null;
-    id: number;
-  },
-): number {
+type DeliverySchedule = {
+  deliveryDate: string | null;
+  deliverySlot: DeliverySlot | null;
+  deliveryStartTime?: string | null;
+  preparedAt: Date | null;
+  id: number;
+};
+
+/** Queue order: wanted date, start time (or legacy slot), then preparation order. */
+export function compareDeliveryJobs(a: DeliverySchedule, b: DeliverySchedule): number {
+  const startA = a.deliveryStartTime ?? LEGACY_SLOT_ORDER[a.deliverySlot ?? 'ANY'];
+  const startB = b.deliveryStartTime ?? LEGACY_SLOT_ORDER[b.deliverySlot ?? 'ANY'];
   return (
     (a.deliveryDate ?? '').localeCompare(b.deliveryDate ?? '') ||
-    SLOT_ORDER[a.deliverySlot ?? 'ANY'] - SLOT_ORDER[b.deliverySlot ?? 'ANY'] ||
+    startA.localeCompare(startB) ||
     (a.preparedAt?.getTime() ?? 0) - (b.preparedAt?.getTime() ?? 0) ||
     a.id - b.id
   );

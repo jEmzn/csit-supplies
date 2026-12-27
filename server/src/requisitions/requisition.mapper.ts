@@ -42,6 +42,8 @@ export function toDeliveryInfo(r: RequisitionWithRelations) {
     location: displayDeliveryLocation(r),
     date: r.deliveryDate!,
     slot: r.deliverySlot!,
+    startTime: r.deliveryStartTime,
+    endTime: r.deliveryEndTime,
     handoverMethod: r.handoverMethod!,
     note: r.deliveryNote,
     courier: r.courier,

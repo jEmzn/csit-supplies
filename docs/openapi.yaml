@@ -925,7 +925,7 @@ paths:
       summary: คิว / งานของฉัน / ประวัติงานจัดส่ง (UC-10)
       description: |
         Role: COURIER
-        - scope=queue: ใบเบิก DELIVERY สถานะ PREPARED (ยังไม่มีผู้รับงาน) เรียง deliveryDate → ช่วงเวลา (เช้า, บ่าย, ไม่ระบุ) → preparedAt
+        - scope=queue: ใบเบิก DELIVERY สถานะ PREPARED (ยังไม่มีผู้รับงาน) เรียง deliveryDate → เวลาเริ่มจัดส่ง (หรือช่วงเวลาเดิม) → preparedAt
         - scope=mine: งานที่ฉันรับไว้ (ASSIGNED, OUT_FOR_DELIVERY) เรียงแบบเดียวกัน
         - scope=history: งานที่ฉันจัดส่งแล้ว (DELIVERED) เรียง deliveredAt ใหม่ → เก่า
         due = OVERDUE (เลยวันที่ต้องการ) / TODAY / UPCOMING เทียบกับวันนี้ตามเวลาไทย (history เป็น null)
@@ -1693,13 +1693,15 @@ components:
     DeliveryRequest:
       type: object
       required: [date, slot, handoverMethod]
-      description: ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่)
+      description: ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่) เมื่อระบุเวลาให้ส่ง startTime และ endTime คู่กัน โดยเวลาสิ้นสุดต้องหลังเวลาเริ่มต้นในวันเดียวกัน
       properties:
         roomId: { type: integer, nullable: true }
         otherLocation: { type: string, nullable: true, maxLength: 200 }
         date: { type: string, format: date, description: 'YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป' }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
+        startTime: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$', example: '13:15', description: เวลาเริ่มต้นตามเวลาไทย }
+        endTime: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$', example: '15:45', description: เวลาสิ้นสุดตามเวลาไทย }
         handoverMethod:
           $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true, maxLength: 500, description: หมายเหตุถึงผู้จัดส่ง }
@@ -1847,6 +1849,8 @@ components:
         date: { type: string, format: date }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
+        startTime: { type: string, nullable: true, example: '13:15' }
+        endTime: { type: string, nullable: true, example: '15:45' }
         handoverMethod:
           $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true }
@@ -1877,6 +1881,8 @@ components:
         date: { type: string, format: date }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
+        startTime: { type: string, nullable: true, example: '13:15' }
+        endTime: { type: string, nullable: true, example: '15:45' }
         handoverMethod:
           $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true }

@@ -19,9 +19,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const isOfficer = user?.role === "OFFICER";
   const isStaff = user ? hasSidebar(user.role) : false;
-  const footerScrolls = pathname === "/requisitions/new";
+  const isCatalogue = pathname === "/requisitions/new";
   const isRequisitionReview = pathname === "/requisitions/new/review";
-  const mobilePageScrolls = !isStaff && (pathname === REQUESTER_STATUS_PATH || isRequisitionReview);
+  const footerScrolls = isCatalogue || isRequisitionReview;
+  const mobilePageScrolls = !isStaff && pathname === REQUESTER_STATUS_PATH;
   const requisitionCounts = useRequisitionTabCounts(isOfficer ? user?.id : undefined, null, { poll: pathname !== "/officer/requisitions" });
   const purchaseCounts = usePurchaseRequestTabCounts(isOfficer ? user?.id : undefined, null, { poll: true });
   const menuCounts = { REQUISITION: requisitionCounts.ALL, PURCHASE_REQUEST: purchaseCounts.ALL };
@@ -47,7 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col",
           isStaff && "md:ml-(--officer-sidebar-width)",
-          footerScrolls && "overflow-auto overscroll-contain max-lg:scroll-pb-14",
+          footerScrolls && "overflow-auto overscroll-contain",
+          isCatalogue && "max-lg:scroll-pb-14",
           mobilePageScrolls && "max-md:overflow-auto max-md:overscroll-contain",
         )}
       >
@@ -59,14 +61,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             "flex w-full min-w-0 flex-1 flex-col",
             isStaff
               ? "officer-workspace @container/officer p-2.5 sm:p-3"
-              : cn("px-(--app-page-gutter)", footerScrolls || isRequisitionReview ? "py-(--catalogue-offset)" : "py-5 sm:py-6"),
+              : cn("px-(--app-page-gutter)", footerScrolls ? "py-(--catalogue-offset)" : "py-5 sm:py-6"),
             !footerScrolls && "min-h-0 overflow-auto overscroll-contain",
             mobilePageScrolls && "max-md:min-h-fit max-md:overflow-visible",
           )}
         >
           {children}
         </main>
-        {!isStaff && <AppFooter className={footerScrolls ? "max-lg:mb-14" : undefined} />}
+        {!isStaff && <AppFooter className={isCatalogue ? "max-lg:mb-14" : undefined} />}
       </div>
     </div>
   );

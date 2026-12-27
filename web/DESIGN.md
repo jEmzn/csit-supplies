@@ -59,7 +59,7 @@ Components on the header, on the drawer, or using the primary action colour take
 | `primary-700` | `#3a2776` | Links in tables, category name and icons, active bar of the demand chart | white on it: 12.1:1; on `primary-50`: 11.1:1 |
 | `primary-600` / `-500` | `#4a3590` / `#5b44a8` | `-500`: bars of the demand chart, selected choice-card border, field focus edge, moving line in the timeline. `-600`: bars on the department head's pages, and state budget (งบประมาณแผ่นดิน) in the fund comparison | white on `-600`: 9.5:1, on `-500`: 7.4:1; `-600` bar on its `-50` track: 8.7:1 |
 | `primary-300` / `-200` | `#b9a9de` / `#d9d0ee` | `-300`: hover and dashed borders, image placeholder icon. `-200`: `brand-bar-muted` | `-200` on `-800`: 10.8:1; `-300` is decorative only |
-| `primary-100` / `-50` | `#ece8f7` / `#f6f4fb` | Hover/selected backgrounds, table header, detail-card header, segmented tabs, empty-state background | `muted` on `-50`: 6.4:1 |
+| `primary-100` / `-50` | `#e9e9e9` / `#f5f5f5` | Neutral hover and selection backgrounds, table and detail-card headers, segmented tabs, empty states | `muted` on `-50`: 6.4:1 |
 | `navy-800` / `-700` | `#002954` / `#0a3a6b` | Secondary (reserved, no current use) | white on `-800`: 14.5:1 |
 | `accent-500` | `#fd9543` | **CTA buttons (accent), active-nav underline, notification and count badges, active status-tab underline, focus outline** (the site's orange). On the head's pages: revenue (เงินรายได้) in the fund comparison, budget bar from 80 % used, hovered month bar | **Never as text on white (2.2:1).** Text on it must be `primary-900`/`-800` (7.3–8.2:1). As a bar on `primary-50` it is only 2.0:1, so the figure is always written beside it |
 | `accent-600` | `#f07a1a` | Accent hover, unread dot in the notification list | `primary-900` on it: 6.4:1 |
@@ -70,11 +70,11 @@ Components on the header, on the drawer, or using the primary action colour take
 
 | Token | Hex | Usage | Contrast |
 |---|---|---|---|
-| `ink` | `#1f1b2e` | Body text | on `canvas`: 15.4:1 |
-| `muted` | `#5b5670` | Secondary text, captions, table headers | on white **6.98:1**, on `canvas` 6.4:1 |
-| `line` | `#ddd9e8` | Borders, dividers | decorative |
+| `ink` | `#222222` | Body text | on `canvas`: 15.91:1 |
+| `muted` | `#595959` | Secondary text, captions, table headers | on `canvas`: **7.00:1** |
+| `line` | `#dedede` | Borders, dividers | decorative |
 | `surface` | `#ffffff` | Cards, inputs, modals | — |
-| `canvas` | `#f6f5fa` | Page background | — |
+| `canvas` | `#ffffff` | Page background | — |
 | `danger-600` / `-700` / `-50` | `#b91c1c` / `#991b1b` / `#fdecec` | Errors, destructive buttons, out-of-stock (stock row tint `-50`), over budget | white on `-600`: 6.5:1; `-700` on `-50`: 7.3:1 |
 | `success-700` / `-50` | `#166534` / `#e7f6ec` | "เบิกได้" number, budget remaining, completed timeline steps, success alerts | on white 7.1:1, on `-50` 6.4:1 |
 | `warning-700` / `-50` | `#8a5300` / `#fff6dd` | Low stock: row tint and pill in the stock table, numbers and stat icon in the report and overview. Also the missing-value icon on the review page and the "no budget set" note | `-700` on `-50`: 5.9:1, on white 6.3:1 |
@@ -104,7 +104,7 @@ Tokens: `st-pending-*`, `st-ack-*`, `st-done-*`, `st-cancel-*` (`bg` / `fg` / `b
 
 * Spacing: Tailwind 4-px scale. Page gutter `--app-page-gutter` = `clamp(1rem, 3vw, 3rem)` for the header, footer and requester pages; the officer and head workspace uses `p-2.5` / `sm:p-3`. Card padding defaults to `p-4` / `sm:p-5`; dense cards use `p-2`–`p-3`. Gap between cards: `gap-3` / `sm:gap-4` on requester detail pages, `gap-2.5` on the review page, `gap-2` on officer pages, `gap-4` on the head's overview, breakdown and yearly pages.
 * Content fills the available width. Only small forms are capped and centred: sign-in and 404 `max-w-md` (448 px), profile `max-w-xl` (576 px).
-* Radius: `sm 6px` for menu items and drawer links, `md 10px` for buttons, inputs and tables, `card 8px` for cards, `lg 14px` for dialogs, popovers and empty states. Badges, quantity steppers, toasts and the material search box use `full`.
+* Radius: `sm 6px` for menu items and drawer links, `md 10px` for buttons, inputs and tables, `card 4px` for cards, `lg 14px` for dialogs, popovers and empty states. Badges, quantity steppers, toasts and the material search box use `full`.
 * Shadow: `shadow-card` (very soft, 2-layer) for cards; `shadow-pop` for dropdowns, popovers, dialogs, the drawer and the mobile cart sheet.
 * Motion:
   * Colour transitions on hover, and a spinner while loading.
