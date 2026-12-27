@@ -4,10 +4,10 @@
 
 ```mermaid
 flowchart TB
-  S["4. System e2e — Playwright (e2e/)<br/>26 tests · เบราว์เซอร์จริง + web + server + SQLite จริง"]
-  F["3. FE component/unit — Vitest + Testing Library (web/)<br/>242 tests · mock API"]
-  B["2. BE e2e — Jest + supertest (server/test/)<br/>173 tests · Nest app จริง + SQLite แยก (test.db)"]
-  U["1. BE unit — Jest (server/src/**/*.spec.ts)<br/>154 tests · ฟังก์ชันบริสุทธิ์ + service กับ fake"]
+  S["4. System e2e — Playwright (e2e/)<br/>28 tests · เบราว์เซอร์จริง + web + server + SQLite จริง"]
+  F["3. FE component/unit — Vitest + Testing Library (web/)<br/>310 tests · mock API"]
+  B["2. BE e2e — Jest + supertest (server/test/)<br/>265 tests · Nest app จริง + SQLite แยก (test.db)"]
+  U["1. BE unit — Jest (server/src/**/*.spec.ts)<br/>199 tests · ฟังก์ชันบริสุทธิ์ + service กับ fake"]
   U --> B --> F --> S
 ```
 
@@ -24,10 +24,10 @@ flowchart TB
 
 | ชุด | จำนวน | ผล |
 |---|---|---|
-| Server unit | 154 (15 ไฟล์) | ผ่านทั้งหมด (26 ธ.ค. 2569) |
-| Server e2e | 173 (8 ไฟล์) | ผ่านทั้งหมด (บันทึกไว้ 22 ธ.ค. 2569) |
-| Web (Vitest) | 242 (22 ไฟล์) | ผ่านทั้งหมด (บันทึกไว้ 22 ธ.ค. 2569) |
-| System e2e (Playwright) | 26 (5 ไฟล์) | ยังไม่มีผลที่บันทึกไว้หลังเพิ่มงานจัดส่ง และยังไม่มีเทสของ flow จัดส่ง |
+| Server unit | 199 (20 ไฟล์) | ผ่านทั้งหมด (28 ธ.ค. 2569) |
+| Server e2e | 265 (12 ไฟล์) | ผ่านทั้งหมด (28 ธ.ค. 2569) |
+| Web (Vitest) | 310 (28 ไฟล์) | ผ่านทั้งหมด (28 ธ.ค. 2569) |
+| System e2e (Playwright) | 28 (5 ไฟล์) | ผ่าน 27 (28 ธ.ค. 2569) ข้อที่ไม่ผ่านคือหน้า 360px ใน `05-general` ท้ายหน้าเกิน 0.25px ยังไม่มีเทสของ flow จัดส่ง ยืนยันการรับ รีวิววัสดุ และแต้ม |
 
 > Vitest อาจล้มด้วย "Test timed out in 5000ms" เมื่อเครื่องมีงานหนักพร้อมกัน ให้รันไฟล์ที่ล้มซ้ำแยกต่างหากก่อนสรุปว่าโค้ดผิด
 
@@ -49,6 +49,8 @@ flowchart TB
 | `src/notifications/notification-messages.spec.ts` | รูปแบบข้อความแจ้งเตือน |
 | `src/deliveries/delivery.rules.spec.ts` | การเรียงคิว กลุ่มวันครบกำหนด และหลักฐานการส่งมอบ (BR-D7) |
 | `src/materials/material-sort.spec.ts` | เรียงตามชื่อ ไทย/อังกฤษ และตามความถี่ |
+| `src/supply-reviews/supply-review.schemas.spec.ts` | ดาว 1–5 และความยาวข้อความ |
+| `src/points/points.rules.spec.ts` | แต้มมารับเอง เพดานวัน/เดือน ข้ามเที่ยงคืนและสิ้นเดือน ใบเก่า และใบที่จ่ายจริง 0 |
 | `src/common/time/bangkok.spec.ts` | แปลง/ช่วงเดือน/parse datetime เวลา Bangkok |
 | `src/common/validation/zod-validation.pipe.spec.ts` | แปลง zod issue เป็น `details[]`, path รูปแบบ `items[0].x` |
 | `src/common/errors/all-exceptions.filter.spec.ts` | map exception → `{error:{code,message}}`, ซ่อน 500 |
@@ -68,8 +70,10 @@ flowchart TB
 | `requisition-documents.e2e-spec.ts` | 1 | ลายเซ็นเป็นส่วนตัว, ออก PDF ของใบที่จัดเตรียมเสร็จ, ลายเซ็นในเอกสารที่ออกแล้วไม่เปลี่ยน |
 | `notifications.e2e-spec.ts` | 11 | แจ้งเตือนตั้งต้น (docs/04 §4.6); 7 ชนิดของใบเบิกและคำขอจัดซื้อ (ผู้รับ + รูปแบบข้อความ; ชนิดของงานจัดส่งอยู่ใน `deliveries.e2e-spec.ts`); เห็นเฉพาะของตัวเอง (BR-9); `?unread=true`, `POST read` → 204, idempotent; ของคนอื่น → 404; จำกัด 20 รายการล่าสุดแต่ `unreadCount` นับทั้งหมด |
 | `reports.e2e-spec.ts` | 8 | ก.ย./ต.ค./พ.ย. 2026 ตรงกับ docs/04 §4.4 (ยกมา/รับ/จ่าย/คงเหลือ + รายการใบเบิก); วัสดุครบทุกตัวเรียงตามชื่อ; ธ.ค. ก่อน demo ไม่มีใบเบิก (PENDING ไม่นับ); หลังรับทราบ+รับเข้า แสดงในเดือนปัจจุบัน และใบยกเลิกไม่นับ |
+| `supply-reviews.e2e-spec.ts` | 12 | ยืนยันการรับ 2 ฝ่าย (รวมกดพร้อมกันและกดซ้ำ), แจ้งเตือน, ตัวกรองรอยืนยัน, รีวิว 1 ครั้งต่อวัสดุ, สิทธิ์ดูรีวิว |
+| `points.e2e-spec.ts` | 21 | การได้แต้มและเพดาน, ใบเก่า, จัดการของขวัญ (รวมแก้ชนกัน), แลก/มอบ/ยกเลิก (รวมกดพร้อมกัน), สิทธิ์, migration บนข้อมูลเดิม |
 
-หมายเหตุ: คอลัมน์ "จำนวน `it`" นับเฉพาะบล็อก `it(` ที่เขียนตรง ๆ (รวม 119 บล็อกใน 8 ไฟล์) ไม่รวมแต่ละเคสที่ขยายจาก `it.each` (เช่น เคส 400 ของใบเบิก, token ที่ไม่ถูกต้อง, query ผิด) จึงน้อยกว่าตัวเลขรวม 173 tests ที่ jest รายงาน — ตัวเลขใน §2 คือผลจริงจาก runner
+หมายเหตุ: คอลัมน์ "จำนวน `it`" นับเฉพาะบล็อก `it(` ที่เขียนตรง ๆ ไม่รวมแต่ละเคสที่ขยายจาก `it.each` (เช่น เคส 400 ของใบเบิก, token ที่ไม่ถูกต้อง, query ผิด) จึงน้อยกว่าตัวเลขรวมที่ jest รายงาน — ตัวเลขใน §2 คือผลจริงจาก runner
 
 ## 5. ชั้นที่ 3 — FE component (`web/src/**/*.test.ts(x)`)
 
@@ -98,6 +102,8 @@ flowchart TB
 | `src/features/purchase/purchase.test.tsx` | 23 | S-05 (autocomplete, สองโหมด, หลายวัสดุ, BR-15, ห้ามวันที่ย้อนหลัง, 400 → field), S-06, S-08 (เริ่มดำเนินการ, ปิดไม่ได้เมื่อยอดไม่พอ, ดำเนินการเสร็จสิ้น, ยกเลิก, 409) |
 | `src/features/stock/stock.test.tsx` | 7 | S-10 balance/available/reserved, ฟอร์มรับเข้า, ปฏิเสธอนาคต/ไม่ใช่จำนวนเต็ม, preselect จาก `?receiveMaterialId=`, ประวัติ |
 | `src/features/reports/monthly-report.test.tsx` | 7 | S-09 ตาราง, รายการเบิก พ.ศ., empty state, เปลี่ยนเดือนไม่ต้อง refresh, ปุ่มก่อนหน้า/ถัดไป |
+| `src/features/supply-reviews/supply-reviews.test.tsx` | – | ปุ่มยืนยันการรับ, ฟอร์มรีวิว, ดาวเฉลี่ยของเจ้าหน้าที่ |
+| `src/features/points/points.test.tsx` | – | หน้าแต้ม, แลก/ยกเลิก, ผลแต้มในใบเบิก, จัดการของขวัญ (รวมแก้ชนกัน) |
 
 ## 6. ชั้นที่ 4 — System e2e (Playwright, `e2e/`)
 
