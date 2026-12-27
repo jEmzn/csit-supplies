@@ -7,6 +7,7 @@ import type {
   CreateRequisitionRequest,
   Budget,
   CreateStockReceiptRequest,
+  CourierAvailability,
   DeliveryJobPage,
   DashboardSummary,
   LoginResponse,
@@ -201,6 +202,9 @@ export const api = {
   startDelivery: (id: number) => apiFetch<Requisition>(`/deliveries/${id}/start`, { method: "POST" }),
   confirmDelivery: (id: number, body: DeliverRequest) =>
     apiFetch<Requisition>(`/deliveries/${id}/deliver`, { method: "POST", body: deliverPayload(body) }),
+  courierAvailability: () => apiFetch<CourierAvailability>("/couriers/me/availability"),
+  setCourierAvailability: (available: boolean) =>
+    apiFetch<CourierAvailability>("/couriers/me/availability", { method: "PUT", body: { available } }),
   /** `url` = DeliveryPhotoRef.url (API path); needs the token, so it is loaded as a blob. */
   deliveryPhoto: (url: string) => apiFetchBlob(url),
 };

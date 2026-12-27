@@ -87,6 +87,8 @@
 | POST | `/deliveries/{id}/release` | COURIER (ผู้รับงาน) | UC-10 | คืนงาน (`ASSIGNED → PREPARED`) |
 | POST | `/deliveries/{id}/start` | COURIER (ผู้รับงาน) | UC-10 | เริ่มจัดส่ง (`ASSIGNED → OUT_FOR_DELIVERY`) ได้เมื่อถึงวันที่ต้องการ |
 | POST | `/deliveries/{id}/deliver` | COURIER (ผู้รับงาน) | UC-10 | multipart (`note`, `photos`): ยืนยันการจัดส่ง (`OUT_FOR_DELIVERY → DELIVERED`) · ใบ `DROP_OFF` ต้องแนบรูป 1 รูปพอดี ใบ `HAND_OVER` ห้ามแนบรูป ผิดกติกาตอบ 400 `photos` |
+| GET / PUT | `/couriers/me/availability` | COURIER | UC-10 | อ่าน / ตั้งสถานะพร้อมรับงานของตัวเอง `{ "available": true }` (ไม่พร้อม = `accept` ตอบ 409) |
+| GET | `/couriers/availability` | REQUESTER | UC-03 | จำนวนผู้จัดส่งที่พร้อมรับงาน `{ "availableCount": 1, "totalCount": 2 }` (หน้าเว็บยังไม่ได้เรียกใช้) |
 | GET | `/requisitions/{id}/delivery-photos/{photoId}` | เจ้าของ / OFFICER / ผู้จัดส่งของงาน | UC-03, UC-10 | รูปหลักฐาน (ต้องมี token) |
 
 `POST /requisitions` รับ `fulfillmentMethod` (default `PICKUP`) + `delivery` และ `GET /requisitions?status=PREPARED` รวมสถานะจัดส่งด้วย — schema เต็มอยู่ใน `openapi.yaml`

@@ -8,6 +8,7 @@ import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { CardSection, PageHeader } from "@/components/patterns/PageSections";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
+import { CourierAvailabilityCard } from "./CourierAvailability";
 import { DeliveryJobCard } from "./DeliveryJobCard";
 
 const REFRESH_MS = 30_000;
@@ -66,6 +67,7 @@ export function CourierDeliveriesScreen() {
   return (
     <>
       <PageHeader title={DELIVERIES_TEXT.queueTitle} />
+      <CourierAvailabilityCard />
       <Tabs
         value={tab}
         onValueChange={(value) => {

@@ -9,7 +9,7 @@
 | ไฟล์ | เนื้อหา | ผู้อ่านหลัก |
 |---|---|---|
 | [01-architecture.md](01-architecture.md) | สถาปัตยกรรมภาพรวม, request lifecycle, auth flow, เหตุผลการเลือกเทคโนโลยี, port/env, โครงสร้างโฟลเดอร์ | ทุกคน |
-| [02-backend.md](02-backend.md) | ทุก module ของ NestJS, การคำนวณ balance/available, state machine ใบเบิก, งานจัดส่ง, concurrency, รายงานรายเดือน, error format, seed, ตาราง BR-1..BR-16 และ BR-D1..BR-D9 → โค้ด | นักพัฒนา BE |
+| [02-backend.md](02-backend.md) | ทุก module ของ NestJS, การคำนวณ balance/available, state machine ใบเบิก, งานจัดส่ง, concurrency, รายงานรายเดือน, error format, seed, ตาราง BR-1..BR-16 และ BR-D1..BR-D10 → โค้ด | นักพัฒนา BE |
 | [03-frontend.md](03-frontend.md) | route map, providers, API client, ตะกร้า, role guard, notification polling, labels/วันที่ พ.ศ., component library | นักพัฒนา FE |
 | [04-testing.md](04-testing.md) | กลยุทธ์ทดสอบ (unit → BE e2e → FE component → system e2e), วิธีรัน, coverage, Playwright trace/video/report, mapping กับ Integration Checklist | QA / นักพัฒนา |
 | [05-user-guide.md](05-user-guide.md) | คู่มือผู้ใช้ทีละขั้นของทั้ง 3 บทบาท | ผู้ใช้ demo |

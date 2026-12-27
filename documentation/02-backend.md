@@ -51,6 +51,8 @@ flowchart TD
 | `GET /requisition-signatures`, `PUT /requisition-signatures/approver`, `PUT /requisition-signatures/officer` | OFFICER | `requisition-signatures.controller.ts` → `RequisitionDocumentsService` |
 | `GET /deliveries?scope=queue\|mine\|history`, `GET /deliveries/:id` | COURIER | `DeliveriesService.list/get` |
 | `POST /deliveries/:id/accept`, `release`, `start`, `deliver` | COURIER | `DeliveriesService.accept/release/start/deliver` |
+| `GET/PUT /couriers/me/availability` | COURIER | `CourierAvailabilityService.isAvailable/set` |
+| `GET /couriers/availability` | REQUESTER | `CourierAvailabilityService.summary` |
 | `POST /purchase-requests` | REQUESTER | `PurchaseRequestsService.create` |
 | `GET /purchase-requests/mine` | REQUESTER | `listMine` |
 | `GET /purchase-requests` | OFFICER | `listAll` |
@@ -344,7 +346,7 @@ query params ผ่าน helper `queryInt/queryText/queryBool` (ว่าง = 
 ยอดหลัง seed (ตรวจใน `test/catalog-materials.e2e-spec.ts`): ST-001 = 30/28, PP-001 = 0/0, ST-004 = 8 (ใบแรกที่ส่งหลังจากนี้จะได้เลข `REQ-202612-0002` ถ้าอยู่ในเดือน ธ.ค. 2026)
 รูปวัสดุสร้างด้วย `npm run images:generate` (ใช้ `sharp`, เก็บใน `static/materials/` อยู่แล้ว ไม่ต้องรันซ้ำ)
 
-## 11. ตาราง BR-1..BR-16 และ BR-D1..BR-D9 → จุดบังคับใช้ในโค้ด
+## 11. ตาราง BR-1..BR-16 และ BR-D1..BR-D10 → จุดบังคับใช้ในโค้ด
 
 (ข้อความกฎเต็มดู [`../docs/01-domain.md`](../docs/01-domain.md) ส่วนกฎธุรกิจ และ [`process.md`](../docs/feat-delivery/p3/process.md) ข้อ 4 สำหรับ BR-D; คอลัมน์ FE อ้างถึง `web/src`)
 
@@ -372,3 +374,4 @@ query params ผ่าน helper `queryInt/queryText/queryBool` (ว่าง = 
 | BR-D7 | ส่งมอบตามวิธีที่ผู้เบิกเลือก `DROP_OFF` ต้องมีรูป 1 รูป `HAND_OVER` ไม่แนบรูป | `delivery.rules.ts` `validateDeliveryEvidence` | `DeliverForm.tsx`, `deliver-form.ts` |
 | BR-D8 | การจัดส่งไม่เปลี่ยนยอด | `stock.calc.ts` `ISSUED_STATUSES` รวมสถานะจัดส่ง | – |
 | BR-D9 | ผู้จัดส่งเห็นเฉพาะงานในคิวและงานของตัวเอง | `@Roles('COURIER')` ที่ `/deliveries`; ใบเบิก คลัง รายงาน และคำขอจัดซื้อจำกัด role อื่น | `lib/nav.ts` `isPathAllowed` |
+| BR-D10 | ผู้จัดส่งตั้งสถานะพร้อม / ไม่พร้อมรับงาน ไม่พร้อมแล้วรับงานใหม่ไม่ได้ | `DeliveriesService.accept` (409), `CourierAvailabilityService` | `CourierAvailability.tsx`, ปุ่ม "รับงาน" ใน `CourierDeliveryDetailScreen` |

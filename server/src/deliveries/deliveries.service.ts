@@ -15,6 +15,7 @@ import {
   requisitionInclude,
   toRequisitionDto,
 } from '../requisitions/requisition.mapper';
+import { CourierAvailabilityService } from './courier-availability.service';
 import { deliveryJobInclude, DeliveryJobDto, toDeliveryJobDto } from './delivery.mapper';
 import {
   assertDeliveryDateReached,
@@ -50,6 +51,7 @@ export class DeliveriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly availability: CourierAvailabilityService,
   ) {}
 
   // ---------------------------------------------------------------- queries
@@ -127,10 +129,15 @@ export class DeliveriesService {
 
   // ---------------------------------------------------------------- status changes
 
-  /** POST /deliveries/{id}/accept — PREPARED → ASSIGNED; only one courier wins a race. */
+  /** POST /deliveries/{id}/accept — PREPARED → ASSIGNED; only one courier wins a race (BR-D4, BR-D10). */
   async accept(user: AuthUser, id: number): Promise<RequisitionDto> {
     const r = await this.findJob(id);
     assertTransition(r.status, 'assign');
+    if (!(await this.availability.isAvailable(user.id))) {
+      throw AppException.invalidTransition(
+        'คุณตั้งสถานะเป็น "ไม่พร้อมรับงาน" กรุณาเปลี่ยนเป็น "พร้อมรับงาน" ก่อนรับงาน',
+      );
+    }
     await this.prisma.$transaction((tx) =>
       transitionRequisition(
         tx,
