@@ -1,3 +1,5 @@
+import type { PickupPointsResult } from '@prisma/client';
+
 /** Message formats from 03-api-contract.md (GET /notifications). */
 
 export interface QtyLine {
@@ -25,6 +27,12 @@ export function formatThaiDateOnly(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   return thaiShortDate.format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+const NO_PICKUP_POINTS: Record<Exclude<PickupPointsResult, 'AWARDED'>, string> = {
+  DAILY_CAP: 'วันนี้ได้แต้มมารับเองครบแล้ว',
+  MONTHLY_CAP: 'เดือนนี้ได้แต้มมารับเองครบแล้ว',
+  BEFORE_START: 'ใบเบิกนี้สร้างก่อนเริ่มใช้ระบบแต้ม',
+};
 
 const purchaseMaterials = (line: QtyLine, additionalCount: number) =>
   `${formatQtyLine(line)}${additionalCount ? ` และอีก ${additionalCount} รายการ` : ''}`;
@@ -56,6 +64,15 @@ export const NotificationMessages = {
     `${requesterName} ยืนยันว่ารับวัสดุตามใบเบิก ${number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว`,
   supplyReviewReminder: (number: string, count: number) =>
     `ได้รับวัสดุตามใบเบิก ${number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ ${count} รายการ`,
+  pickupPoints: (number: string, result: PickupPointsResult, points: number) =>
+    result === 'AWARDED'
+      ? `ได้รับ ${points} แต้มจากการมารับวัสดุตามใบเบิก ${number}`
+      : `ใบเบิก ${number} ไม่ได้แต้มเพิ่ม เพราะ${NO_PICKUP_POINTS[result]}`,
+  newRedemption: (requesterName: string, rewardName: string) =>
+    `${requesterName} แลกของขวัญ ${rewardName} รอมารับ`,
+  redemptionHandedOver: (rewardName: string) => `ได้รับของขวัญ ${rewardName} แล้ว`,
+  redemptionCancelled: (rewardName: string, points: number) =>
+    `เจ้าหน้าที่พัสดุยกเลิกการแลก ${rewardName} คืน ${points} แต้มให้แล้ว`,
   requisitionAutoCreated: (number: string, purchaseCode: string) =>
     `ระบบสร้างใบเบิกวัสดุ ${number} ให้แล้วจากคำขอจัดซื้อเพิ่ม ${purchaseCode} รอเจ้าหน้าที่พัสดุรับทราบ`,
 };

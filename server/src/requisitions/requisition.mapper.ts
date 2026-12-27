@@ -62,6 +62,7 @@ export function toReceiptInfo(r: RequisitionWithRelations) {
     officerConfirmedBy: r.officerConfirmedBy,
     requesterConfirmedAt: toBangkokIsoOrNull(r.requesterConfirmedAt),
     receivedAt: toBangkokIsoOrNull(r.receivedAt),
+    pointsResult: r.pickupPointsResult,
   };
 }
 

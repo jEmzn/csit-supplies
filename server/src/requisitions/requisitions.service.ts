@@ -6,6 +6,7 @@ import { bangkokMonthRange } from '../common/time/bangkok';
 import type { AuthUser } from '../auth/auth.types';
 import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PointsService } from '../points/points.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { StockService } from '../stock/stock.service';
 import { SupplyReviewsService } from '../supply-reviews/supply-reviews.service';
@@ -44,6 +45,7 @@ export class RequisitionsService {
     private readonly stock: StockService,
     private readonly notifications: NotificationsService,
     private readonly supplyReviews: SupplyReviewsService,
+    private readonly points: PointsService,
   ) {}
 
   // ---------------------------------------------------------------- create (F1)
@@ -156,6 +158,7 @@ export class RequisitionsService {
           : undefined,
         status: 'PENDING',
         requestedAt,
+        pointsEligible: true, // BR-P4: created after the points system went live
         items: {
           create: data.items.map((i) => ({
             materialId: i.materialId,
@@ -442,6 +445,7 @@ export class RequisitionsService {
 
       if (current.officerConfirmedAt && current.requesterConfirmedAt) {
         await transitionRequisition(tx, id, 'receive', { receivedAt: now });
+        await this.points.awardPickupInTx(tx, id, now);
         await this.supplyReviews.remindInTx(tx, id);
       } else if (byOfficer) {
         await this.notifications.notifyUser(tx, r.requesterId, {

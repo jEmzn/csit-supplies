@@ -223,9 +223,20 @@ const REQUISITIONS: SeedRequisition[] = [
   },
 ];
 
+/** ของขวัญตัวอย่าง (มติ P2) */
+export const SEED_REWARDS = [
+  { id: 1, name: 'สมุดโน้ต A5', description: 'ปกแข็ง 80 แผ่น', pointCost: 20, stock: 20 },
+  { id: 2, name: 'แก้วน้ำเก็บอุณหภูมิ', description: 'ขนาด 500 มล.', pointCost: 60, stock: 10 },
+  { id: 3, name: 'ร่มพับ', description: 'พับ 3 ตอน', pointCost: 80, stock: 8 },
+  { id: 4, name: 'กระเป๋าผ้า', description: 'ใส่เอกสารขนาด A4 ได้', pointCost: 40, stock: 15 },
+];
+
 const TABLES = [
   'Budget',
   'Notification',
+  'PointTransaction',
+  'RewardRedemption',
+  'Reward',
   'SupplyReview',
   'DeliveryPhoto',
   'PurchaseRequestItem',
@@ -274,6 +285,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
         imageUrl: `/static/materials/${code}.jpg`,
       })),
     });
+    await tx.reward.createMany({ data: SEED_REWARDS });
     for (const b of SEED_BUDGETS) {
       await tx.budget.create({ data: { ...b, updatedById: HEAD_ID } });
     }

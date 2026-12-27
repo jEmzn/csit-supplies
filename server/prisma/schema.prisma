@@ -79,11 +79,37 @@ enum NotificationType {
   RECEIPT_CONFIRMED_BY_OFFICER
   RECEIPT_CONFIRMED_BY_REQUESTER
   SUPPLY_REVIEW_REMINDER
+  PICKUP_POINTS
+  NEW_REDEMPTION
+  REDEMPTION_HANDED_OVER
+  REDEMPTION_CANCELLED
 }
 
 enum NotificationRefType {
   REQUISITION
   PURCHASE_REQUEST
+  REDEMPTION
+}
+
+/// ผลการให้แต้มมารับเองของใบเบิก (BR-P1, BR-P2)
+enum PickupPointsResult {
+  AWARDED
+  DAILY_CAP
+  MONTHLY_CAP
+  BEFORE_START
+}
+
+enum PointTransactionType {
+  PICKUP
+  SUPPLY_REVIEW
+  REDEMPTION
+  REDEMPTION_REFUND
+}
+
+enum RedemptionStatus {
+  PENDING
+  HANDED_OVER
+  CANCELLED
 }
 
 model User {
@@ -98,19 +124,23 @@ model User {
   /// COURIER only: พร้อมรับงานจัดส่งใหม่หรือไม่ (BR-D10) ผู้จัดส่งกดเปลี่ยนเอง
   courierAvailable     Boolean  @default(false)
 
-  requisitions             Requisition[]     @relation("RequisitionRequester")
-  acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
-  preparedRequisitions     Requisition[]     @relation("RequisitionPreparedBy")
-  deliveryJobs             Requisition[]     @relation("RequisitionCourier")
-  confirmedReceipts        Requisition[]     @relation("RequisitionReceiptOfficer")
-  purchaseRequests         PurchaseRequest[] @relation("PurchaseRequestRequester")
-  startedPurchaseReqs      PurchaseRequest[] @relation("PurchaseRequestStartedBy")
-  completedPurchaseReqs    PurchaseRequest[] @relation("PurchaseRequestCompletedBy")
+  requisitions             Requisition[]      @relation("RequisitionRequester")
+  acknowledgedRequisitions Requisition[]      @relation("RequisitionAcknowledgedBy")
+  preparedRequisitions     Requisition[]      @relation("RequisitionPreparedBy")
+  deliveryJobs             Requisition[]      @relation("RequisitionCourier")
+  confirmedReceipts        Requisition[]      @relation("RequisitionReceiptOfficer")
+  purchaseRequests         PurchaseRequest[]  @relation("PurchaseRequestRequester")
+  startedPurchaseReqs      PurchaseRequest[]  @relation("PurchaseRequestStartedBy")
+  completedPurchaseReqs    PurchaseRequest[]  @relation("PurchaseRequestCompletedBy")
   stockReceipts            StockReceipt[]
   openingStocks            OpeningStock[]
   notifications            Notification[]
   budgets                  Budget[]
   supplyReviews            SupplyReview[]
+  pointTransactions        PointTransaction[]
+  redemptions              RewardRedemption[] @relation("RedemptionRequester")
+  handedOverRedemptions    RewardRedemption[] @relation("RedemptionHandedOverBy")
+  cancelledRedemptions     RewardRedemption[] @relation("RedemptionCancelledBy")
 }
 
 model Category {
@@ -227,11 +257,18 @@ model Requisition {
   requesterConfirmedAt DateTime?
   receivedAt           DateTime? // set once, when the second side confirms
 
+  // ---- points (BR-P1, BR-P4)
+  /// true = created after the points system went live. Rows that existed at the migration stay false.
+  pointsEligible     Boolean             @default(false)
+  /// set together with RECEIVED: whether the pickup earned points, or why not
+  pickupPointsResult PickupPointsResult?
+
   items              RequisitionItem[]
   deliveryPhotos     DeliveryPhoto[]
   purchaseRequest    PurchaseRequest?               @relation("PurchaseRequestRequisition")
   documentSignatures RequisitionDocumentSignatures?
   requesterSignature RequisitionRequesterSignature?
+  pointTransaction   PointTransaction?
 
   @@index([requesterId])
   @@index([status])
@@ -250,6 +287,8 @@ model SupplyReview {
   comment    String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  pointTransaction PointTransaction?
 
   @@unique([reviewerId, materialId])
   @@index([materialId])
@@ -374,4 +413,62 @@ model Budget {
   updatedBy   User       @relation(fields: [updatedById], references: [id])
 
   @@id([fiscalYear, fundSource])
+}
+
+/// รายการเดินแต้ม: the balance is always SUM(amount), never stored (BR-P8). Rows are only ever added.
+model PointTransaction {
+  id             Int                  @id @default(autoincrement())
+  userId         Int
+  user           User                 @relation(fields: [userId], references: [id])
+  type           PointTransactionType
+  amount         Int // > 0 earned or refunded, < 0 spent
+  /// PICKUP only: Bangkok calendar date "YYYY-MM-DD". Unique per user = at most one paid pickup a day.
+  pickupDay      String?
+  requisitionId  Int?                 @unique
+  requisition    Requisition?         @relation(fields: [requisitionId], references: [id])
+  supplyReviewId Int?                 @unique
+  supplyReview   SupplyReview?        @relation(fields: [supplyReviewId], references: [id])
+  redemptionId   Int?
+  redemption     RewardRedemption?    @relation(fields: [redemptionId], references: [id])
+  createdAt      DateTime             @default(now())
+
+  @@unique([userId, pickupDay])
+  @@unique([redemptionId, type]) // one charge and at most one refund per redemption
+  @@index([userId, createdAt])
+}
+
+/// ของขวัญ: separate from the materials stock. `stock` = pieces that can still be redeemed.
+model Reward {
+  id          Int                @id @default(autoincrement())
+  name        String
+  description String?
+  pointCost   Int
+  stock       Int
+  isActive    Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  redemptions RewardRedemption[]
+}
+
+model RewardRedemption {
+  id             Int              @id @default(autoincrement())
+  userId         Int
+  user           User             @relation("RedemptionRequester", fields: [userId], references: [id])
+  rewardId       Int
+  reward         Reward           @relation(fields: [rewardId], references: [id])
+  rewardName     String // as shown when redeemed
+  pointsSpent    Int // charged when redeemed = refunded when cancelled
+  status         RedemptionStatus @default(PENDING)
+  createdAt      DateTime         @default(now())
+  handedOverAt   DateTime?
+  handedOverById Int?
+  handedOverBy   User?            @relation("RedemptionHandedOverBy", fields: [handedOverById], references: [id])
+  cancelledAt    DateTime?
+  cancelledById  Int?
+  cancelledBy    User?            @relation("RedemptionCancelledBy", fields: [cancelledById], references: [id])
+
+  transactions PointTransaction[]
+
+  @@index([userId])
+  @@index([status])
 }

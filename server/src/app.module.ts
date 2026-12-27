@@ -5,6 +5,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { DeliveriesModule } from './deliveries/deliveries.module';
 import { MaterialsModule } from './materials/materials.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PointsModule } from './points/points.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PurchaseRequestsModule } from './purchase-requests/purchase-requests.module';
 import { ReportsModule } from './reports/reports.module';
@@ -24,6 +25,7 @@ import { SupplyReviewsModule } from './supply-reviews/supply-reviews.module';
     RequisitionsModule,
     DeliveriesModule,
     SupplyReviewsModule,
+    PointsModule,
     PurchaseRequestsModule,
     StockReceiptsModule,
     ReportsModule,

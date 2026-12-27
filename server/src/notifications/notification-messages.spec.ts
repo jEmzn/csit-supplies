@@ -42,6 +42,15 @@ describe('notification messages (03-api-contract)', () => {
       'ปากกาเลเซอร์ 2',
     );
   });
+  it('points messages', () => {
+    expect(M.pickupPoints('REQ-202612-0002', 'AWARDED', 10)).toBe(
+      'ได้รับ 10 แต้มจากการมารับวัสดุตามใบเบิก REQ-202612-0002',
+    );
+    expect(M.pickupPoints('REQ-202612-0002', 'MONTHLY_CAP', 10)).toBe(
+      'ใบเบิก REQ-202612-0002 ไม่ได้แต้มเพิ่ม เพราะเดือนนี้ได้แต้มมารับเองครบแล้ว',
+    );
+    expect(M.redemptionCancelled('แก้วน้ำ', 40)).toContain('คืน 40 แต้ม');
+  });
   it('delivery messages', () => {
     expect(formatThaiDateOnly('2026-12-25')).toBe('25 ธ.ค. 2569');
     expect(M.newDeliveryJob('REQ-202612-0002', 'SC2-201', '2026-12-25')).toBe(

@@ -29,7 +29,7 @@ describe('Notifications (e2e) — all 7 types', () => {
   it('seeded notifications (04 §4.6)', async () => {
     const officer = await list('officer');
     expect(officer.unreadCount).toBe(2);
-    expect(officer.unreadByRefType).toEqual({ REQUISITION: 1, PURCHASE_REQUEST: 1 });
+    expect(officer.unreadByRefType).toEqual({ REQUISITION: 1, PURCHASE_REQUEST: 1, REDEMPTION: 0 });
     expect(officer.items).toEqual([
       {
         id: 1,
@@ -239,6 +239,6 @@ describe('Notifications (e2e) — all 7 types', () => {
     expect(res.items).toHaveLength(20);
     expect(res.items[0].message).toBe('bulk 24');
     expect(res.unreadCount).toBe(27); // 25 bulk + PURCHASE_REQUEST_DONE + REQUISITION_AUTO_CREATED
-    expect(res.unreadByRefType).toEqual({ REQUISITION: 26, PURCHASE_REQUEST: 1 });
+    expect(res.unreadByRefType).toEqual({ REQUISITION: 26, PURCHASE_REQUEST: 1, REDEMPTION: 0 });
   });
 });

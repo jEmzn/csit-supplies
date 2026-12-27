@@ -71,11 +71,11 @@ export class NotificationsService {
         _count: { _all: true },
       }),
     ]);
-    const unreadByRefType = { REQUISITION: 0, PURCHASE_REQUEST: 0 };
+    const unreadByRefType = { REQUISITION: 0, PURCHASE_REQUEST: 0, REDEMPTION: 0 };
     for (const count of counts) unreadByRefType[count.refType] = count._count._all;
     return {
       items: items.map(toNotificationDto),
-      unreadCount: unreadByRefType.REQUISITION + unreadByRefType.PURCHASE_REQUEST,
+      unreadCount: Object.values(unreadByRefType).reduce((sum, n) => sum + n, 0),
       unreadByRefType,
     };
   }

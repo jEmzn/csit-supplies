@@ -4,6 +4,7 @@ import { AppException } from '../common/errors/app.exception';
 import { toBangkokIso } from '../common/time/bangkok';
 import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PointsService } from '../points/points.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import type { SaveSupplyReviewInput } from './supply-review.schemas';
 
@@ -30,6 +31,7 @@ export class SupplyReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly points: PointsService,
   ) {}
 
   /** GET /supply-reviews/mine — at most one per material, so no pagination. */
@@ -57,19 +59,21 @@ export class SupplyReviewsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      let pointsEarned = 0;
       // write first: SQLite then holds the lock, so a double click cannot create two reviews
       const edited = await tx.supplyReview.updateMany({
         where: { reviewerId, materialId },
         data: input,
       });
       if (edited.count === 0) {
-        // first review of this material by this requester
-        await tx.supplyReview.create({ data: { reviewerId, materialId, ...input } });
+        // first review of this material by this requester: the only one that earns points (BR-P3)
+        const created = await tx.supplyReview.create({ data: { reviewerId, materialId, ...input } });
+        pointsEarned = await this.points.awardReviewInTx(tx, reviewerId, created.id);
       }
       const saved = await tx.supplyReview.findUniqueOrThrow({
         where: { reviewerId_materialId: { reviewerId, materialId } },
       });
-      return toSupplyReviewDto(saved);
+      return { ...toSupplyReviewDto(saved), pointsEarned };
     });
   }
 

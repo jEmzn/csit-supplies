@@ -115,6 +115,7 @@ describe('Requisitions (e2e)', () => {
           officerConfirmedBy: null,
           requesterConfirmedAt: null,
           receivedAt: null,
+          pointsResult: null,
         },
         items: [
           {
