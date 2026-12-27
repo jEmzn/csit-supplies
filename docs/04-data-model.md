@@ -11,6 +11,8 @@ erDiagram
     User ||--o{ StockReceipt : "บันทึก (officer)"
     User ||--o{ Notification : "ได้รับ"
     User ||--o{ Requisition : "จัดส่ง (courier)"
+    User ||--o{ SupplyReview : "รีวิว (requester)"
+    Material ||--o{ SupplyReview : "ถูกรีวิว"
     Room ||--o{ Requisition : "ใช้ที่ / ส่งที่ (ถ้าเลือกห้อง)"
     Room ||--o{ PurchaseRequest : "ใช้ที่ (ถ้าเลือกห้อง)"
     Category ||--o{ Material : มี
@@ -113,7 +115,7 @@ erDiagram
 | officialTask | string? | ข้อมูลเดิม ระบบไม่ถามแล้ว (ค่าใหม่เป็น null) |
 | purpose | string? | |
 | fundSource | enum? `STATE_BUDGET` \| `REVENUE` | แหล่งเงิน เลือกตอนรับทราบ (null = ยังไม่รับทราบ หรือใบเก่า) |
-| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `DELIVERED` \| `CANCELLED` | default `PENDING` |
+| status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `DELIVERED` \| `RECEIVED` \| `CANCELLED` | default `PENDING` |
 | requestedAt | datetime | default now |
 | acknowledgedAt | datetime? | **= วันที่จ่ายจริง** (ใช้ในรายงานรายเดือน) |
 | acknowledgedById | int? FK → User | |
@@ -129,6 +131,9 @@ erDiagram
 | courierId | int? FK → User (COURIER) | ผู้รับงาน (ล้างเมื่อคืนงาน) |
 | assignedAt / outForDeliveryAt / deliveredAt | datetime? | |
 | deliveryResultNote | string? | หมายเหตุจากผู้จัดส่ง (ไม่บังคับ) |
+| officerConfirmedAt / officerConfirmedById | datetime? / int? FK → User | เจ้าหน้าที่ยืนยันการรับ (เฉพาะ `PICKUP`) |
+| requesterConfirmedAt | datetime? | ผู้เบิกยืนยันการรับ (เฉพาะ `PICKUP`) |
+| receivedAt | datetime? | เวลาที่ยืนยันครบทั้ง 2 ฝ่าย = เวลาที่เป็น `RECEIVED` |
 
 ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1 รูป (เฉพาะใบที่เลือก `DROP_OFF`)
 
@@ -177,12 +182,24 @@ erDiagram
 
 วัสดุรายการแรกอยู่ในแถว `PurchaseRequest` เอง รายการที่ 2 เป็นต้นไปอยู่ในตาราง `PurchaseRequestItem (id, purchaseRequestId, materialId?, materialName, spec?, unit?, quantity)`
 
+### SupplyReview (รีวิววัสดุ)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| reviewerId | int FK → User | unique ร่วมกับ materialId (1 คนต่อ 1 วัสดุ มี 1 รีวิว) |
+| materialId | int FK → Material | มี index |
+| rating | int 1–5 | |
+| comment | string? | ไม่เกิน 500 ตัวอักษร |
+| createdAt / updatedAt | datetime | |
+
+ดาวเฉลี่ยคำนวณตอนอ่าน ไม่เก็บในตาราง
+
 ### Notification
 | Field | Type | หมายเหตุ |
 |---|---|---|
 | id | int PK | |
 | userId | int FK → User | ผู้รับ |
-| type | enum (10 ค่า ตาม [01](01-domain.md#notificationtype)) | |
+| type | enum (13 ค่า ตาม [01](01-domain.md#notificationtype)) | |
 | message | string | สร้างตอน insert (รูปแบบอยู่ใน [03](03-api-contract.md#get-notifications)) |
 | refType | enum `REQUISITION` \| `PURCHASE_REQUEST` | |
 | refId | int | |
@@ -196,7 +213,7 @@ erDiagram
 ```
 opening   = COALESCE(OpeningStock.quantity, 0)
 received  = SUM(StockReceipt.quantity)
-issued    = SUM(RequisitionItem.issuedQty)    WHERE Requisition.status IN ('ACKNOWLEDGED','PREPARED','ASSIGNED','OUT_FOR_DELIVERY','DELIVERED')
+issued    = SUM(RequisitionItem.issuedQty)    WHERE Requisition.status IN ('ACKNOWLEDGED','PREPARED','ASSIGNED','OUT_FOR_DELIVERY','DELIVERED','RECEIVED')
 balance   = opening + received - issued
 
 reserved  = SUM(RequisitionItem.requestedQty) WHERE Requisition.status = 'PENDING'

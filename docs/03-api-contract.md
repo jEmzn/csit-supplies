@@ -56,12 +56,13 @@
 | GET | `/materials/{id}/image` | – (สาธารณะ) | F1, F6 | รูปวัสดุที่อัปโหลด (webp) |
 | POST | `/requisitions` | REQUESTER | F1 | ส่งใบเบิก |
 | GET | `/requisitions/mine` | REQUESTER | F4, F5 | ใบเบิกของฉัน |
-| GET | `/requisitions?month&requester&location&number&status` | OFFICER | F4 | รายการใบเบิกทั้งหมด |
+| GET | `/requisitions?month&requester&location&number&status&awaitingReceipt` | OFFICER | F4 | รายการใบเบิกทั้งหมด (`awaitingReceipt=true` = ใบมารับเองที่ยังยืนยันการรับไม่ครบ) |
 | GET | `/requisitions/{id}` | OFFICER / เจ้าของ | F1, F4, F5 | รายละเอียดใบเบิก |
 | PATCH | `/requisitions/{id}/location` | OFFICER | F4 | แก้สถานที่ใช้งาน (เฉพาะ `ROOM_ACTIVITY` ใบราชการตอบ 400) |
 | POST | `/requisitions/{id}/cancel` | REQUESTER (เจ้าของ) | F5 | ยกเลิก (`PENDING → CANCELLED`) |
 | POST | `/requisitions/{id}/acknowledge` | OFFICER | F4 | รับทราบ + จ่ายจริง + แหล่งเงิน (`fundSource` บังคับ) (`PENDING → ACKNOWLEDGED`) |
 | POST | `/requisitions/{id}/prepare` | OFFICER | F4 | จัดเตรียมเสร็จสิ้น (`ACKNOWLEDGED → PREPARED`) |
+| POST | `/requisitions/{id}/confirm-receipt` | OFFICER / REQUESTER (เจ้าของ) | F4 | ยืนยันการรับวัสดุแบบมารับเอง ครบ 2 ฝ่ายแล้ว `PREPARED → RECEIVED` |
 | GET, POST | `/requisitions/{id}/pdf` | OFFICER | PDF | ดูตัวอย่าง (GET) และบันทึก (POST) ใบเบิก PDF ตั้งแต่ `PREPARED` ขึ้นไป |
 | GET | `/requisition-signatures` | OFFICER | PDF | ลายเซ็นที่ตั้งไว้ |
 | PUT | `/requisition-signatures/approver` | OFFICER | PDF | ชื่อและลายเซ็นผู้อนุมัติ (multipart) |
@@ -90,8 +91,12 @@
 | GET / PUT | `/couriers/me/availability` | COURIER | UC-10 | อ่าน / ตั้งสถานะพร้อมรับงานของตัวเอง `{ "available": true }` (ไม่พร้อม = `accept` ตอบ 409) |
 | GET | `/couriers/availability` | REQUESTER | UC-03 | จำนวนผู้จัดส่งที่พร้อมรับงาน `{ "availableCount": 1, "totalCount": 2 }` (หน้าเว็บยังไม่ได้เรียกใช้) |
 | GET | `/requisitions/{id}/delivery-photos/{photoId}` | เจ้าของ / OFFICER / ผู้จัดส่งของงาน | UC-03, UC-10 | รูปหลักฐาน (ต้องมี token) |
+| GET | `/supply-reviews/mine` | REQUESTER | รีวิววัสดุ | รีวิวทั้งหมดของฉัน |
+| PUT | `/supply-reviews/materials/{materialId}/mine` | REQUESTER | รีวิววัสดุ | ส่งหรือแก้รีวิวของฉัน `{ "rating": 4, "comment": "…" }` |
+| GET | `/supply-reviews/summary` | OFFICER | รีวิววัสดุ | ดาวเฉลี่ยและจำนวนรีวิวของวัสดุที่มีรีวิว |
+| GET | `/supply-reviews/materials/{materialId}?page&pageSize` | OFFICER | รีวิววัสดุ | รีวิวของวัสดุ พร้อมชื่อผู้รีวิว |
 
-`POST /requisitions` รับ `fulfillmentMethod` (default `PICKUP`) + `delivery` และ `GET /requisitions?status=PREPARED` รวมสถานะจัดส่งด้วย — schema เต็มอยู่ใน `openapi.yaml`
+`POST /requisitions` รับ `fulfillmentMethod` (default `PICKUP`) + `delivery` และ `GET /requisitions?status=PREPARED` รวมสถานะจัดส่งและ `RECEIVED` ด้วย — schema เต็มอยู่ใน `openapi.yaml`
 รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
 
 ## 3. รายละเอียด Endpoint สำคัญ
@@ -202,6 +207,15 @@ BE:
 - `cancel`: REQUESTER เจ้าของใบ (ใบคนอื่นตอบ 404), ใบต้องเป็น `PENDING` → `CANCELLED`, `cancelledAt` → แจ้งเจ้าหน้าที่ทุกคน (`REQUISITION_CANCELLED`)
 - สถานะไม่ตรงตอบ 409 `INVALID_STATUS_TRANSITION` พร้อม message ภาษาไทยที่บอกเหตุผล
 
+### `POST /requisitions/{id}/confirm-receipt`
+ไม่มี body · ระบบรู้ฝ่ายจาก role · ใบต้องเป็น `PICKUP` และ `PREPARED`
+- ฝ่ายแรก: บันทึกเวลา (`receipt.officerConfirmedAt` หรือ `receipt.requesterConfirmedAt`) สถานะยังเป็น `PREPARED` แล้วแจ้งอีกฝ่าย
+- ฝ่ายที่สอง: `PREPARED → RECEIVED`, `receipt.receivedAt` แล้วแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
+- ใบของคนอื่น (ผู้เบิก) ตอบ 404 · กดซ้ำ ใบที่ให้จัดส่ง หรือสถานะไม่ตรง ตอบ 409 `INVALID_STATUS_TRANSITION`
+
+### `PUT /supply-reviews/materials/{materialId}/mine`
+`rating` จำนวนเต็ม 1–5 (บังคับ), `comment` ไม่เกิน 500 ตัวอักษร (ไม่บังคับ) · ไม่มีวัสดุนี้ตอบ 404 · ยังไม่เคยได้รับวัสดุนี้ตอบ 409 `INVALID_STATUS_TRANSITION`
+
 ### `POST /purchase-requests`
 ```json
 { "materialId": 3, "quantity": 10, "reason": "ใช้ในงานสัมมนาปลายภาค", "neededDate": "2026-12-28",
@@ -264,6 +278,9 @@ BE:
 | `NEW_DELIVERY_JOB` | `งานจัดส่งใหม่ {number}: ส่งที่ {สถานที่จัดส่ง} วันที่ {25 ธ.ค. 2569}` |
 | `DELIVERY_STARTED` | `{ชื่อผู้จัดส่ง} เริ่มจัดส่งวัสดุตามใบเบิก {number} แล้ว` |
 | `DELIVERED` | วางไว้: `ใบเบิกวัสดุ {number} จัดส่งแล้ว (วางไว้ ณ จุดที่ระบุ ดูรูปหลักฐานได้ในใบเบิก)`<br>ส่งถึงมือ: `ใบเบิกวัสดุ {number} จัดส่งถึงมือแล้ว` |
+| `RECEIPT_CONFIRMED_BY_OFFICER` | `เจ้าหน้าที่พัสดุยืนยันว่าคุณมารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันการรับวัสดุ` |
+| `RECEIPT_CONFIRMED_BY_REQUESTER` | `{ชื่อผู้เบิก} ยืนยันว่ารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว` |
+| `SUPPLY_REVIEW_REMINDER` | `ได้รับวัสดุตามใบเบิก {number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ {N} รายการ` |
 
 ### `GET /reports/monthly?year=2026&month=11`
 ```json

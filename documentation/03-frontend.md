@@ -16,15 +16,15 @@ screen ID (S-01…S-10, C-01, C-02) อ้างอิงจาก [`../docs/02-
 | `/requisitions/new?purchase=<id\|new>` | REQUESTER | S-05 | `purchase/PurchaseRequestDialog.tsx` (dialog บน S-02, + `MaterialAutocomplete.tsx`) | `materials`, `rooms`, `createPurchaseRequest` |
 | `/requisitions/new/review` | REQUESTER | S-03 | `requisitions/ReviewScreen.tsx` (+ `RequisitionTypeFields.tsx`, `FulfillmentFields.tsx`) | `rooms`, วัสดุล่าสุดทุก 10 วินาที, `createRequisition` |
 | `/requisitions/status` (`?tab=purchases`) | REQUESTER | S-04, S-06 | `status/RequesterStatusScreen.tsx` → `requisitions/MyRequisitionsScreen.tsx`, `purchase/MyPurchaseRequestsScreen.tsx` | `myRequisitions`, `myPurchaseRequests` |
-| `/requisitions/[id]` | REQUESTER | S-04 | `requisitions/MyRequisitionDetailScreen.tsx` | `requisition`, `cancelRequisition`, `deliveryPhoto` |
+| `/requisitions/[id]` | REQUESTER | S-04 | `requisitions/MyRequisitionDetailScreen.tsx` | `requisition`, `cancelRequisition`, `confirmReceipt`, `mySupplyReviews`, `saveSupplyReview`, `deliveryPhoto` |
 | `/purchase-requests/[id]` | REQUESTER | S-06 | `purchase/MyPurchaseRequestDetailScreen.tsx` | `purchaseRequest`, `cancelPurchaseRequest` |
 | `/officer/requisitions` | OFFICER | S-07 | `requisitions/OfficerRequisitionsScreen.tsx` (+ `RequisitionTable.tsx`) | `requisitions` (filter month/requester/location/number/status) |
-| `/officer/requisitions/[id]` | OFFICER | S-07 | `requisitions/OfficerRequisitionDetailScreen.tsx` (+ `OfficerRequisitionLocationEditor.tsx`, `OfficerRequisitionPdfDialog.tsx`) | `requisition`, `allMaterials`, `acknowledgeRequisition`, `prepareRequisition`, `updateRequisitionLocation`, `previewRequisitionPdf`, `exportRequisitionPdf` |
+| `/officer/requisitions/[id]` | OFFICER | S-07 | `requisitions/OfficerRequisitionDetailScreen.tsx` (+ `OfficerRequisitionLocationEditor.tsx`, `OfficerRequisitionPdfDialog.tsx`) | `requisition`, `allMaterials`, `acknowledgeRequisition`, `prepareRequisition`, `confirmReceipt`, `updateRequisitionLocation`, `previewRequisitionPdf`, `exportRequisitionPdf` |
 | `/officer/requisition-signatures` | OFFICER | – | `requisitions/RequisitionSignatureSettingsScreen.tsx` | `requisitionSignatures`, `saveRequisitionSignature` |
 | `/officer/purchase-requests` | OFFICER | S-08 | `purchase/OfficerPurchaseRequestsScreen.tsx` (+ `PurchaseTable.tsx`) | `purchaseRequests` |
-| `/officer/purchase-requests/[id]` | OFFICER | S-08 | `purchase/OfficerPurchaseRequestDetailScreen.tsx` | `purchaseRequest`, `updatePurchaseRequestStatus` |
+| `/officer/purchase-requests/[id]` | OFFICER | S-08 | `purchase/OfficerPurchaseRequestDetailScreen.tsx` | `purchaseRequest`, `updatePurchaseRequestStatus`, `supplyReviewSummary`, `supplyReviews` |
 | `/officer/reports/monthly` | OFFICER | S-09 | `reports/MonthlyReportScreen.tsx` + `MonthlyReportOverview.tsx`, `MonthlyReportView.tsx` | `monthlyReport` |
-| `/officer/stock` | OFFICER | S-10 | `stock/StockScreen.tsx` + `ReceiveModal.tsx`, `MaterialDialogs.tsx` (รับ `?receiveMaterialId=`) | `categories`, `materials`, `stockReceipts`, `createStockReceipt`, `createMaterial`, `updateMaterial`, `removeMaterial` |
+| `/officer/stock` | OFFICER | S-10 | `stock/StockScreen.tsx` + `ReceiveModal.tsx`, `MaterialDialogs.tsx` (รับ `?receiveMaterialId=`) | `categories`, `materials`, `stockReceipts`, `createStockReceipt`, `createMaterial`, `updateMaterial`, `removeMaterial`, `supplyReviewSummary`, `supplyReviews` |
 | `/courier/deliveries` | COURIER | UC-10 | `deliveries/CourierDeliveriesScreen.tsx` (+ `DeliveryJobCard.tsx`) | `deliveries` (`queue`, `mine`) |
 | `/courier/deliveries/history` | COURIER | UC-10 | `deliveries/CourierDeliveriesScreen.tsx` | `deliveries` (`history`) |
 | `/courier/deliveries/[id]` | COURIER | UC-10 | `deliveries/CourierDeliveryDetailScreen.tsx` (+ `DeliverForm.tsx`) | `delivery`, `acceptDelivery`, `releaseDelivery`, `startDelivery`, `confirmDelivery` |
@@ -125,7 +125,7 @@ app/layout.tsx            html lang="th", ฟอนต์ Sarabun, skip-link, <P
 |---|---|
 | `ROLE_LABEL` | `REQUESTER` → ผู้เบิก, `OFFICER` → เจ้าหน้าที่พัสดุ, `COURIER` → ผู้จัดส่งวัสดุ |
 | `REQUISITION_TYPE_LABEL` | `ROOM_ACTIVITY` → เพื่อใช้ในห้องต่าง ๆ และการจัดกิจกรรม, `OFFICIAL` → เพื่อใช้ในงานราชการ |
-| `REQUISITION_STATUS_LABEL` | `PENDING` → ยังไม่ได้จัดเตรียม; `ACKNOWLEDGED` → กำลังจัดเตรียม; `PREPARED` → จัดเตรียมเสร็จสิ้น (ใบที่ให้จัดส่งต่อท้ายว่า "(รอจัดส่ง)"); `ASSIGNED` → ผู้จัดส่งรับงานแล้ว; `OUT_FOR_DELIVERY` → กำลังจัดส่ง; `DELIVERED` → จัดส่งแล้ว; `CANCELLED` → ยกเลิก |
+| `REQUISITION_STATUS_LABEL` | `PENDING` → ยังไม่ได้จัดเตรียม; `ACKNOWLEDGED` → กำลังจัดเตรียม; `PREPARED` → จัดเตรียมเสร็จสิ้น (ใบที่ให้จัดส่งต่อท้ายว่า "(รอจัดส่ง)"); `ASSIGNED` → ผู้จัดส่งรับงานแล้ว; `OUT_FOR_DELIVERY` → กำลังจัดส่ง; `DELIVERED` → จัดส่งแล้ว; `RECEIVED` → รับวัสดุแล้ว; `CANCELLED` → ยกเลิก |
 | `PURCHASE_STATUS_LABEL` | `PENDING` → รอดำเนินการ, `IN_PROGRESS` → กำลังดำเนินการ, `DONE` → เสร็จสิ้น, `CANCELLED` → ยกเลิก |
 | `FULFILLMENT_METHOD_LABEL`, `DELIVERY_SLOT_LABEL`, `HANDOVER_METHOD_LABEL` | มารับเอง / ให้จัดส่ง; ช่วงเช้า / ช่วงบ่าย / ไม่ระบุช่วงเวลา; ส่งถึงมือ / วางไว้ ณ จุดที่ระบุ |
 | `NOTIFICATION_TYPE_LABEL` | 10 ชนิด |

@@ -93,7 +93,7 @@ stateDiagram-v2
 | `OUT_FOR_DELIVERY` | กำลังจัดส่ง | ผู้จัดส่งคนที่รับงาน → `DELIVERED` |
 | `DELIVERED` | จัดส่งแล้ว | – (สถานะสุดท้าย) |
 
-ใบที่มารับเองใช้วงจรเดิม ยังจบที่ `PREPARED` (จัดเตรียมเสร็จสิ้น)
+ใบที่มารับเองไปต่อจาก `PREPARED` เป็น `RECEIVED` (รับวัสดุแล้ว) เมื่อยืนยันการรับครบ 2 ฝ่าย ดู [feat-supply-review/process.md](../../feat-supply-review/process.md)
 
 ## 4. กติกาธุรกิจที่เพิ่ม
 

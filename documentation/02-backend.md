@@ -46,6 +46,7 @@ flowchart TD
 | `POST /requisitions/:id/cancel` | REQUESTER | `cancel` |
 | `POST /requisitions/:id/acknowledge` | OFFICER | `acknowledge` |
 | `POST /requisitions/:id/prepare` | OFFICER | `prepare` |
+| `POST /requisitions/:id/confirm-receipt` | REQUESTER (เฉพาะของตัวเอง), OFFICER | `confirmReceipt` |
 | `GET`, `POST /requisitions/:id/pdf` | OFFICER | `RequisitionDocumentsService.getPdf` |
 | `GET /requisitions/:id/delivery-photos/:photoId` | ผู้มีสิทธิ์เห็นใบเบิกหรืองานนั้น | `DeliveriesService.photo` |
 | `GET /requisition-signatures`, `PUT /requisition-signatures/approver`, `PUT /requisition-signatures/officer` | OFFICER | `requisition-signatures.controller.ts` → `RequisitionDocumentsService` |
@@ -53,6 +54,8 @@ flowchart TD
 | `POST /deliveries/:id/accept`, `release`, `start`, `deliver` | COURIER | `DeliveriesService.accept/release/start/deliver` |
 | `GET/PUT /couriers/me/availability` | COURIER | `CourierAvailabilityService.isAvailable/set` |
 | `GET /couriers/availability` | REQUESTER | `CourierAvailabilityService.summary` |
+| `GET /supply-reviews/mine`, `PUT /supply-reviews/materials/:materialId/mine` | REQUESTER | `SupplyReviewsService` |
+| `GET /supply-reviews/summary`, `GET /supply-reviews/materials/:materialId` | OFFICER | `SupplyReviewsService` |
 | `POST /purchase-requests` | REQUESTER | `PurchaseRequestsService.create` |
 | `GET /purchase-requests/mine` | REQUESTER | `listMine` |
 | `GET /purchase-requests` | OFFICER | `listAll` |
@@ -177,7 +180,7 @@ reserved  = Σ requestedQty                                     (เฉพาะ
 available = balance − reserved
 ```
 
-- `ISSUED_STATUSES = ['ACKNOWLEDGED','PREPARED','ASSIGNED','OUT_FOR_DELIVERY','DELIVERED']` (export จาก `stock.calc.ts` ใช้ซ้ำใน `ReportsService`)
+- `ISSUED_STATUSES = ['ACKNOWLEDGED','PREPARED','ASSIGNED','OUT_FOR_DELIVERY','DELIVERED','RECEIVED']` (export จาก `stock.calc.ts` ใช้ซ้ำใน `ReportsService`)
 - ใบ `CANCELLED` ไม่นับทั้ง reserved และ issued → ยกเลิกแล้ว available คืนทันที (BR-12)
 - `StockService.getStockSummary(materialIds?, db = prisma)` ทำ 3 query แบบขนาน: `openingStock`, `stockReceipt.groupBy(_sum)`, `requisitionItem` ของใบที่เป็น `PENDING` หรืออยู่ใน `ISSUED_STATUSES` → ส่งเข้า `computeStockFigures` ที่คืน `Map<materialId, {opening, received, issued, reserved, balance, available}>`
 - `getOne(materialId, db)` เป็น wrapper หนึ่งวัสดุ
@@ -207,7 +210,8 @@ stateDiagram-v2
   ASSIGNED --> OUT_FOR_DELIVERY: start (ถึงวันที่ต้องการรับของ)
   OUT_FOR_DELIVERY --> DELIVERED: deliver
   CANCELLED --> [*]
-  PREPARED --> [*]: มารับเอง
+  PREPARED --> RECEIVED: receive (เฉพาะใบ PICKUP, ยืนยันครบ 2 ฝ่าย)
+  RECEIVED --> [*]
   DELIVERED --> [*]
 ```
 
@@ -222,11 +226,12 @@ stateDiagram-v2
 | `release` | `ASSIGNED` | `PREPARED` |
 | `start` | `ASSIGNED` | `OUT_FOR_DELIVERY` |
 | `deliver` | `OUT_FOR_DELIVERY` | `DELIVERED` |
+| `receive` | `PREPARED` (ใบ `PICKUP`) | `RECEIVED` |
 
 การทำ action จากสถานะอื่น → `assertTransition` throw `409 INVALID_STATUS_TRANSITION` พร้อมข้อความไทยเฉพาะกรณี เช่น
 "ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว", "ใบเบิกนี้ได้รับการรับทราบไปแล้ว", "ต้องรับทราบใบเบิกก่อน จึงจะกดจัดเตรียมเสร็จสิ้นได้"
 
-เวลาที่บันทึกต่อสถานะ: `requestedAt` (ตอนสร้าง), `acknowledgedAt/acknowledgedById`, `preparedAt/preparedById`, `cancelledAt`, `assignedAt/courierId`, `outForDeliveryAt`, `deliveredAt`
+เวลาที่บันทึกต่อสถานะ: `requestedAt` (ตอนสร้าง), `acknowledgedAt/acknowledgedById`, `preparedAt/preparedById`, `cancelledAt`, `assignedAt/courierId`, `outForDeliveryAt`, `deliveredAt`, `officerConfirmedAt/officerConfirmedById`, `requesterConfirmedAt`, `receivedAt`
 `acknowledgedAt` คือ "วันที่จ่ายจริง" ที่รายงานรายเดือนใช้
 
 ## 5. Concurrency
@@ -240,6 +245,7 @@ stateDiagram-v2
 | กดรับทราบ/ยกเลิก/จัดเตรียมพร้อมกัน | conditional update: `updateMany({ where: { id, status: from }, data: { status: to, ... } })` ถ้า `count === 0` แปลว่ามีคนเปลี่ยนไปก่อน → อ่านสถานะปัจจุบัน แล้ว `assertTransition` เพื่อสร้าง 409 ที่ตรงกับสถานะที่ชนะ | `requisitions/requisition-transition.ts` `transitionRequisition()` |
 | ยกเลิก vs รับทราบพร้อมกัน | ใช้กลไกเดียวกัน — สองการกระทำนี้มี `from = PENDING` เหมือนกัน จึงชนะได้เพียงฝ่ายเดียว | `cancel`, `acknowledge` |
 | ผู้จัดส่ง 2 คนกดรับงานพร้อมกัน (BR-D4) | กลไกเดียวกัน (`from = PREPARED`) สำเร็จคนเดียว อีกคนได้ 409 | `deliveries.service.ts` `accept` |
+| เจ้าหน้าที่และผู้เบิกยืนยันการรับพร้อมกัน (BR-R1) | แต่ละฝ่าย `updateMany` ช่องของตัวเองก่อน (เฉพาะที่ยังว่าง) แล้วจึงอ่านว่าครบหรือยัง ใน transaction เดียว คนที่เขียนทีหลังเห็นว่าครบและเปลี่ยนเป็น `RECEIVED` จึงเกิดครั้งเดียว | `requisitions.service.ts` `confirmReceipt` |
 | กดเปลี่ยนสถานะคำขอจัดซื้อซ้ำ หรือชนกับการยกเลิก | `updateMany` ที่มีเงื่อนไขสถานะเดิม ถ้า `count === 0` → 409; `DONE` ต่อคิว `runExclusive` ด้วยเพราะต้องจองยอด | `purchase-requests.service.ts` `updateStatus`, `cancel` |
 | การเปลี่ยนสถานะ + แจ้งเตือน + `issuedQty` ต้องสำเร็จพร้อมกัน | ทั้งหมดอยู่ใน `$transaction` เดียว | `cancel`, `acknowledge`, `prepare`, `updateStatus`, `create`, `start`, `deliver` |
 
@@ -265,6 +271,9 @@ stateDiagram-v2
 | `NEW_DELIVERY_JOB` | ผู้จัดส่งทุกคน | `prepare` (ใบ `DELIVERY`) | `งานจัดส่งใหม่ {number}: ส่งที่ {สถานที่} วันที่ {25 ธ.ค. 2569}` | `/courier/deliveries/:refId` |
 | `DELIVERY_STARTED` | ผู้เบิกเจ้าของใบ | `DeliveriesService.start` | `{ผู้จัดส่ง} เริ่มจัดส่งวัสดุตามใบเบิก {number} แล้ว` | `/requisitions/:refId` |
 | `DELIVERED` | ผู้เบิกเจ้าของใบ | `DeliveriesService.deliver` | `ใบเบิกวัสดุ {number} จัดส่งถึงมือแล้ว` หรือ `… จัดส่งแล้ว (วางไว้ ณ จุดที่ระบุ ดูรูปหลักฐานได้ในใบเบิก)` | `/requisitions/:refId` |
+| `RECEIPT_CONFIRMED_BY_OFFICER` | ผู้เบิกเจ้าของใบ | `confirmReceipt` (เจ้าหน้าที่กดก่อน) | `เจ้าหน้าที่พัสดุยืนยันว่าคุณมารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันการรับวัสดุ` | `/requisitions/:refId` |
+| `RECEIPT_CONFIRMED_BY_REQUESTER` | เจ้าหน้าที่ทุกคน | `confirmReceipt` (ผู้เบิกกดก่อน) | `{ชื่อ} ยืนยันว่ารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว` | `/officer/requisitions/:refId` |
+| `SUPPLY_REVIEW_REMINDER` | ผู้เบิกเจ้าของใบ | `SupplyReviewsService.remindInTx` (ตอนเป็น `RECEIVED` หรือ `DELIVERED`) | `ได้รับวัสดุตามใบเบิก {number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ {N} รายการ` | `/requisitions/:refId` |
 | `NEW_PURCHASE_REQUEST` | เจ้าหน้าที่ทุกคน | `PurchaseRequestsService.create` | `คำขอจัดซื้อเพิ่มใหม่จาก {ชื่อ}: {วัสดุ จำนวน หน่วย}[ และอีก N รายการ]` | `/officer/purchase-requests/:refId` |
 | `PURCHASE_REQUEST_DONE` | ผู้เบิกเจ้าของคำขอ | `updateStatus` | `คำขอจัดซื้อเพิ่ม {วัสดุ จำนวน หน่วย}[ และอีก N รายการ] ดำเนินการเสร็จสิ้นแล้ว` | `/requisitions/status?tab=purchases` |
 | `REQUISITION_AUTO_CREATED` | ผู้เบิกเจ้าของคำขอ | `updateStatus` (`createRequisition`) | `ระบบสร้างใบเบิกวัสดุ {number} ให้แล้วจากคำขอจัดซื้อเพิ่ม PR-{NNNN} รอเจ้าหน้าที่พัสดุรับทราบ` | `/requisitions/:refId` |
@@ -375,3 +384,7 @@ query params ผ่าน helper `queryInt/queryText/queryBool` (ว่าง = 
 | BR-D8 | การจัดส่งไม่เปลี่ยนยอด | `stock.calc.ts` `ISSUED_STATUSES` รวมสถานะจัดส่ง | – |
 | BR-D9 | ผู้จัดส่งเห็นเฉพาะงานในคิวและงานของตัวเอง | `@Roles('COURIER')` ที่ `/deliveries`; ใบเบิก คลัง รายงาน และคำขอจัดซื้อจำกัด role อื่น | `lib/nav.ts` `isPathAllowed` |
 | BR-D10 | ผู้จัดส่งตั้งสถานะพร้อม / ไม่พร้อมรับงาน ไม่พร้อมแล้วรับงานใหม่ไม่ได้ | `DeliveriesService.accept` (409), `CourierAvailabilityService` | `CourierAvailability.tsx`, ปุ่ม "รับงาน" ใน `CourierDeliveryDetailScreen` |
+| BR-R1, R2 | ยืนยันการรับครบ 2 ฝ่าย / ตัวกรองใบที่ยังไม่ครบ | `RequisitionsService.confirmReceipt`, `awaitingReceipt` ใน `listAll` | `MyRequisitionDetailScreen`, `OfficerRequisitionDetailScreen`, `OfficerRequisitionsScreen` |
+| BR-R3, R4 | 1 รีวิวต่อวัสดุ แก้ได้ เฉพาะวัสดุที่ได้รับจริง | `SupplyReviewsService.save` | `features/supply-reviews/` |
+| BR-R5 | เตือนให้รีวิวครั้งเดียวต่อใบ | `SupplyReviewsService.remindInTx` | – |
+| BR-R6 | เฉพาะเจ้าหน้าที่เห็นรีวิวของผู้อื่น | `@Roles` ใน `supply-reviews.controller.ts` | `SupplyRating` ใช้เฉพาะหน้าของเจ้าหน้าที่ |

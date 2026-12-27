@@ -30,6 +30,8 @@
 | จำนวนที่จ่ายจริง | Issued Quantity | `issuedQty` | บันทึกตอนรับทราบ, `null` = ยังไม่รับทราบ |
 | การรับทราบใบเบิก | Requisition Acknowledgement | `acknowledge` / `acknowledgedAt` | **= การจ่ายวัสดุ** ยอดคงเหลือลดตอนนี้ |
 | จัดเตรียมเสร็จสิ้น | Prepared | `prepare` / `preparedAt` | ผู้เบิกมารับของได้ หรือเข้าคิวงานจัดส่งถ้าเลือกให้จัดส่ง |
+| ยืนยันการรับวัสดุ | Receipt Confirmation | `confirm-receipt` / `receivedAt` | เฉพาะใบที่มารับเอง เจ้าหน้าที่และผู้เบิกต้องยืนยันครบทั้ง 2 ฝ่าย (BR-R1) |
+| รีวิววัสดุ | Supply Review | `SupplyReview` | ดาวและความเห็นต่อคุณภาพวัสดุที่ได้รับแล้ว ดู [อภิธานศัพท์ส่วนเพิ่ม](feat-supply-review/GLOSSARY.md) |
 | ยกเลิกใบเบิก | Cancel | `cancel` / `cancelledAt` | ทำได้ก่อนรับทราบเท่านั้น |
 | ประเภทการเบิก | Requisition Type | `type` | ดู enum ด้านล่าง |
 | สถานที่ใช้งาน (สำหรับแสดงผล) | Location | `location` | BE สร้างให้จากห้อง / สถานที่อื่น (ราชการ = ค่าว่าง) |
@@ -71,7 +73,8 @@ stateDiagram-v2
     PENDING --> CANCELLED : ผู้เบิกยกเลิก (คืนยอดที่เบิกได้)
     PENDING --> ACKNOWLEDGED : เจ้าหน้าที่รับทราบ + บันทึกจำนวนจ่ายจริง (ตัดยอดคงเหลือ)
     ACKNOWLEDGED --> PREPARED : เจ้าหน้าที่กดจัดเตรียมเสร็จสิ้น
-    PREPARED --> [*] : มารับเอง (PICKUP)
+    PREPARED --> RECEIVED : มารับเอง: ยืนยันการรับครบ 2 ฝ่าย
+    RECEIVED --> [*]
     PREPARED --> ASSIGNED : ให้จัดส่ง: ผู้จัดส่งรับงาน
     ASSIGNED --> PREPARED : ผู้จัดส่งคืนงาน
     ASSIGNED --> OUT_FOR_DELIVERY : เริ่มจัดส่ง (ถึงวันที่ต้องการแล้ว)
@@ -84,7 +87,8 @@ stateDiagram-v2
 |---|---|---|---|
 | `PENDING` | ยังไม่ได้จัดเตรียม | เหลือง | ผู้เบิก → `CANCELLED` · เจ้าหน้าที่ → `ACKNOWLEDGED` |
 | `ACKNOWLEDGED` | กำลังจัดเตรียม | ฟ้า | เจ้าหน้าที่ → `PREPARED` |
-| `PREPARED` | จัดเตรียมเสร็จสิ้น / **จัดเตรียมเสร็จสิ้น (รอจัดส่ง)** ถ้าให้จัดส่ง | เขียว | ให้จัดส่ง: ผู้จัดส่ง → `ASSIGNED` |
+| `PREPARED` | จัดเตรียมเสร็จสิ้น / **จัดเตรียมเสร็จสิ้น (รอจัดส่ง)** ถ้าให้จัดส่ง | เขียว | มารับเอง: เจ้าหน้าที่และผู้เบิกยืนยันครบ → `RECEIVED` · ให้จัดส่ง: ผู้จัดส่ง → `ASSIGNED` |
+| `RECEIVED` | รับวัสดุแล้ว | เขียว | – |
 | `ASSIGNED` | ผู้จัดส่งรับงานแล้ว | ฟ้า | ผู้จัดส่งที่รับงาน → `OUT_FOR_DELIVERY` หรือคืนงาน → `PREPARED` |
 | `OUT_FOR_DELIVERY` | กำลังจัดส่ง | ฟ้า | ผู้จัดส่งที่รับงาน → `DELIVERED` |
 | `DELIVERED` | จัดส่งแล้ว | เขียว | – |
@@ -92,6 +96,7 @@ stateDiagram-v2
 
 การเปลี่ยนสถานะอื่นนอกจากตารางนี้ BE ต้องตอบ `409 INVALID_STATUS_TRANSITION`
 `ASSIGNED` / `OUT_FOR_DELIVERY` / `DELIVERED` ใช้เฉพาะใบเบิก `fulfillmentMethod = DELIVERY` และนับเป็น "จ่ายแล้ว" ในสูตรยอดคงเหลือเหมือน `ACKNOWLEDGED`/`PREPARED`
+`RECEIVED` ใช้เฉพาะใบเบิก `fulfillmentMethod = PICKUP` นับเป็น "จ่ายแล้ว" เช่นกัน และไม่เปลี่ยนยอดคงเหลือ
 
 ### วิธีรับวัสดุ (`FulfillmentMethod`, UC-03 ส่วนต่อเติม)
 | ค่า | Label | ข้อมูลเพิ่ม |
@@ -126,6 +131,9 @@ stateDiagram-v2
 | `NEW_DELIVERY_JOB` | ผู้จัดส่งวัสดุทุกคน | เจ้าหน้าที่กดจัดเตรียมเสร็จสิ้นใบเบิกที่ให้จัดส่ง | `/courier/deliveries/{refId}` |
 | `DELIVERY_STARTED` | ผู้เบิกเจ้าของใบ | ผู้จัดส่งกดเริ่มจัดส่ง | `/requisitions/{refId}` |
 | `DELIVERED` | ผู้เบิกเจ้าของใบ | ผู้จัดส่งยืนยันการจัดส่ง | `/requisitions/{refId}` |
+| `RECEIPT_CONFIRMED_BY_OFFICER` | ผู้เบิกเจ้าของใบ | เจ้าหน้าที่ยืนยันการรับเป็นฝ่ายแรก | `/requisitions/{refId}` |
+| `RECEIPT_CONFIRMED_BY_REQUESTER` | เจ้าหน้าที่พัสดุทุกคน | ผู้เบิกยืนยันการรับเป็นฝ่ายแรก | `/officer/requisitions/{refId}` |
+| `SUPPLY_REVIEW_REMINDER` | ผู้เบิกเจ้าของใบ | ใบเป็น `RECEIVED` หรือ `DELIVERED` และมีวัสดุที่ยังไม่เคยรีวิว | `/requisitions/{refId}` |
 
 ## 3. กติกาธุรกิจ (Business Rules)
 
@@ -151,11 +159,12 @@ BE เป็นคนบังคับใช้กติกาทุกข้�
 | BR-16 | ผู้เบิกยกเลิกคำขอจัดซื้อเพิ่มได้เฉพาะคำขอของตัวเองที่ยังเป็น `PENDING` (คำขอของคนอื่นตอบ 404, สถานะอื่นตอบ `409 INVALID_STATUS_TRANSITION`) · ไม่ต้องกรอกเหตุผล ไม่แจ้งเตือนเจ้าหน้าที่ · เจ้าหน้าที่ยังเห็นคำขอนั้นแต่ดำเนินการต่อไม่ได้ · ไม่นับในจำนวนคำขอจัดซื้อเพิ่มของรายงานประจำเดือน | FE + BE |
 
 กติกาของการจัดส่ง (BR-D1 ถึง BR-D10) อยู่ใน [feat-delivery/p3/process.md](feat-delivery/p3/process.md) ข้อ 4
+กติกาของการยืนยันการรับและรีวิววัสดุ (BR-R1 ถึง BR-R6) อยู่ใน [feat-supply-review/process.md](feat-supply-review/process.md)
 
 ### 3.1 สูตรยอดคงเหลือและยอดที่เบิกได้
 
 ```
-balance   = ยอดตั้งต้น + ผลรวมรับเข้าทั้งหมด − ผลรวม issuedQty ของใบเบิกที่ status ∈ {ACKNOWLEDGED, PREPARED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED}
+balance   = ยอดตั้งต้น + ผลรวมรับเข้าทั้งหมด − ผลรวม issuedQty ของใบเบิกที่ status ∈ {ACKNOWLEDGED, PREPARED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, RECEIVED}
 reserved  = ผลรวม requestedQty ของใบเบิกที่ status = PENDING
 available = balance − reserved
 ```
