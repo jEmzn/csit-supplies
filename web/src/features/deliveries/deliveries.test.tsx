@@ -29,6 +29,8 @@ const job = (over: Partial<DeliveryJob> = {}): DeliveryJob => ({
 });
 const page = (items: DeliveryJob[]) => ({ body: { items, total: items.length, page: 1, pageSize: 50 } });
 const notifications = { body: { items: [], unreadCount: 0 } };
+const ready = { body: { available: true } };
+const notReady = { body: { available: false } };
 
 describe("courier queue (UC-10)", () => {
   it("groups jobs into overdue / today / upcoming, keeping the API order", () => {
@@ -39,6 +41,7 @@ describe("courier queue (UC-10)", () => {
   it("shows the queue with counts and switches to my jobs", async () => {
     mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries": ({ url }) => (url.searchParams.get("scope") === "mine"
         ? page([job({ id: 9, number: "REQ-202612-0009", status: "ASSIGNED", courier: { id: 4, name: courier.name } })])
         : page([job({ id: 1 }), job({ id: 2, number: "REQ-202612-0005", due: "UPCOMING", slot: "AFTERNOON", handoverMethod: "HAND_OVER" })])),
@@ -58,6 +61,7 @@ describe("courier queue (UC-10)", () => {
   it("shows an empty queue and the delivery history", async () => {
     mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries": ({ url }) => (url.searchParams.get("scope") === "history"
         ? page([job({ status: "DELIVERED", due: null, deliveredAt: "2026-12-08T10:00:00+07:00", handoverMethod: "HAND_OVER" })])
         : page([])),
@@ -79,6 +83,7 @@ describe("courier job detail (UC-10)", () => {
     navState.params = { id: "7" };
     const { calls } = mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries/7": { body: deliveryRequisition() },
       "POST /deliveries/7/accept": { body: assigned(todayBangkok()) },
       "GET /deliveries": page([]),
@@ -86,6 +91,7 @@ describe("courier job detail (UC-10)", () => {
     renderWithProviders(<CourierDeliveryDetailScreen />, { user: courier });
     expect(await screen.findByTestId("delivery-requester")).toHaveTextContent("อ.สมชาย ใจดี");
     expect(screen.getByTestId("delivery-items")).toHaveTextContent("2 ด้าม");
+    await waitFor(() => expect(screen.getByTestId("accept-delivery")).toBeEnabled());
     await userEvent.click(screen.getByTestId("accept-delivery"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("start-delivery")).toBeEnabled();
@@ -97,6 +103,7 @@ describe("courier job detail (UC-10)", () => {
     navState.params = { id: "7" };
     mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries/7": { body: assigned("2099-01-01") },
       "POST /deliveries/7/release": { body: deliveryRequisition() },
       "GET /deliveries": page([]),
@@ -113,12 +120,14 @@ describe("courier job detail (UC-10)", () => {
     navState.params = { id: "7" };
     mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries/7": { body: deliveryRequisition() },
       "POST /deliveries/7/accept": { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "มีผู้จัดส่งรับงานนี้ไปแล้ว" } } },
       "GET /deliveries": page([]),
     });
     renderWithProviders(<CourierDeliveryDetailScreen />, { user: courier });
-    await userEvent.click(await screen.findByTestId("accept-delivery"));
+    await waitFor(() => expect(screen.getByTestId("accept-delivery")).toBeEnabled());
+    await userEvent.click(screen.getByTestId("accept-delivery"));
     await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
     expect(await screen.findByTestId("status-notice")).toHaveTextContent("มีผู้จัดส่งรับงานนี้ไปแล้ว");
   });
@@ -128,6 +137,7 @@ describe("courier job detail (UC-10)", () => {
     const out = deliveryRequisition({ status: "OUT_FOR_DELIVERY" }, { courier: { id: 4, name: courier.name }, outForDeliveryAt: "2026-12-08T09:00:00+07:00" });
     const { calls } = mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries/7": { body: out },
       "POST /deliveries/7/deliver": { body: { ...out, status: "DELIVERED" } },
       "GET /deliveries": page([]),
@@ -157,6 +167,7 @@ describe("courier job detail (UC-10)", () => {
     const out = deliveryRequisition({ status: "OUT_FOR_DELIVERY" }, { handoverMethod: "HAND_OVER", courier: { id: 4, name: courier.name } });
     const { calls } = mockFetch({
       "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
       "GET /deliveries/7": { body: out },
       "POST /deliveries/7/deliver": { body: { ...out, status: "DELIVERED" } },
       "GET /deliveries": page([]),
@@ -170,6 +181,66 @@ describe("courier job detail (UC-10)", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/deliveries/7/deliver")).toBe(true));
     const form = calls.find((c) => c.path === "/deliveries/7/deliver")!.body as FormData;
     expect(form.getAll("photos")).toHaveLength(0);
+  });
+});
+
+describe("courier availability (BR-D10)", () => {
+  it("switches between not ready and ready", async () => {
+    const { calls } = mockFetch({
+      "GET /notifications": notifications,
+      "GET /couriers/me/availability": notReady,
+      "PUT /couriers/me/availability": ({ body }) => ({ body }),
+      "GET /deliveries": page([job()]),
+    });
+    renderWithProviders(<CourierDeliveriesScreen />, { user: courier });
+    await waitFor(() => expect(screen.getByTestId("availability-status")).toHaveTextContent("ไม่พร้อมรับงาน"));
+    expect(await screen.findByTestId("delivery-job")).toBeInTheDocument(); // the queue stays visible
+    const toggle = screen.getByRole("switch", { name: "พร้อมรับงาน" });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(screen.getByTestId("availability-status")).toHaveTextContent(/^พร้อมรับงาน$/);
+    expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ available: true });
+  });
+
+  it("keeps the old status when saving fails", async () => {
+    mockFetch({
+      "GET /notifications": notifications,
+      "GET /couriers/me/availability": ready,
+      "PUT /couriers/me/availability": { status: 500, body: { error: { code: "INTERNAL_ERROR", message: "เกิดข้อผิดพลาด กรุณาลองใหม่" } } },
+      "GET /deliveries": page([]),
+    });
+    renderWithProviders(<CourierDeliveriesScreen />, { user: courier });
+    const toggle = await screen.findByRole("switch");
+    await waitFor(() => expect(toggle).toBeChecked());
+    await userEvent.click(toggle);
+    expect(await screen.findByTestId("toast")).toHaveTextContent("เกิดข้อผิดพลาด");
+    expect(toggle).toBeChecked();
+  });
+
+  it("not ready: the job opens but accepting is disabled with the reason", async () => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": notifications,
+      "GET /couriers/me/availability": notReady,
+      "GET /deliveries/7": { body: deliveryRequisition() },
+    });
+    renderWithProviders(<CourierDeliveryDetailScreen />, { user: courier });
+    expect(await screen.findByTestId("accept-not-ready")).toHaveTextContent("ไม่พร้อมรับงาน");
+    expect(screen.getByTestId("accept-delivery")).toBeDisabled();
+  });
+
+  it("not ready: a job already taken can still be started or released", async () => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /notifications": notifications,
+      "GET /couriers/me/availability": notReady,
+      "GET /deliveries/7": { body: deliveryRequisition({ status: "ASSIGNED" }, { date: todayBangkok(), courier: { id: 4, name: courier.name } }) },
+    });
+    renderWithProviders(<CourierDeliveryDetailScreen />, { user: courier });
+    expect(await screen.findByTestId("start-delivery")).toBeEnabled();
+    expect(screen.getByTestId("release-delivery")).toBeEnabled();
+    expect(screen.queryByTestId("accept-not-ready")).not.toBeInTheDocument();
   });
 });
 

@@ -976,6 +976,7 @@ paths:
       description: |
         Role: COURIER. PREPARED → ASSIGNED, courier = ผู้กด, assignedAt = now
         กดพร้อมกันหลายคน: สำเร็จคนเดียว คนอื่นได้ 409
+        ผู้กดตั้งสถานะ "ไม่พร้อมรับงาน" อยู่: 409 (BR-D10)
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -1069,6 +1070,64 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/InvalidStatusTransition'
+
+  /couriers/availability:
+    get:
+      tags: [Deliveries]
+      summary: จำนวนผู้จัดส่งที่พร้อมรับงาน (BR-D10)
+      description: |
+        Role: REQUESTER — ใช้ประกอบการเลือกวิธีรับวัสดุ (availableCount = 0 คือไม่มีผู้จัดส่งพร้อมรับงาน)
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierAvailabilitySummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /couriers/me/availability:
+    get:
+      tags: [Deliveries]
+      summary: สถานะพร้อมรับงานของฉัน (BR-D10)
+      description: 'Role: COURIER'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierAvailability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Deliveries]
+      summary: ตั้งสถานะพร้อม / ไม่พร้อมรับงานของฉัน (BR-D10)
+      description: 'Role: COURIER — ไม่มีผลกับงานที่รับไว้แล้ว'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierAvailability'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierAvailability'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /notifications:
     get:
@@ -1896,6 +1955,17 @@ components:
           allOf:
             - $ref: '#/components/schemas/DeliveryDue'
           nullable: true
+    CourierAvailability:
+      type: object
+      required: [available]
+      properties:
+        available: { type: boolean, description: 'true = พร้อมรับงาน, false = ไม่พร้อมรับงาน (ค่าเริ่มต้น)' }
+    CourierAvailabilitySummary:
+      type: object
+      required: [availableCount, totalCount]
+      properties:
+        availableCount: { type: integer, description: จำนวนผู้จัดส่งที่พร้อมรับงาน }
+        totalCount: { type: integer, description: จำนวนผู้จัดส่งทั้งหมด }
     DeliveryJobPage:
       type: object
       required: [items, total, page, pageSize]

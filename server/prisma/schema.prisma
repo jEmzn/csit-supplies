@@ -91,6 +91,8 @@ model User {
   position             String?
   createdAt            DateTime @default(now())
   requisitionSignature Bytes?
+  /// COURIER only: พร้อมรับงานจัดส่งใหม่หรือไม่ (BR-D10) ผู้จัดส่งกดเปลี่ยนเอง
+  courierAvailable     Boolean  @default(false)
 
   requisitions             Requisition[]     @relation("RequisitionRequester")
   acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")

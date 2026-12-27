@@ -23,3 +23,8 @@ export const deliverSchema = z.preprocess(
   }),
 );
 export type DeliverInput = z.output<typeof deliverSchema>;
+
+export const courierAvailabilitySchema = z.strictObject({
+  available: z.boolean({ error: 'กรุณาระบุสถานะพร้อมรับงานหรือไม่พร้อมรับงาน' }),
+});
+export type CourierAvailabilityInput = z.output<typeof courierAvailabilitySchema>;

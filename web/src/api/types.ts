@@ -51,6 +51,7 @@ export type DeliveryRequest = S["DeliveryRequest"];
 export type DeliveryInfo = S["DeliveryInfo"];
 export type DeliveryPhotoRef = S["DeliveryPhotoRef"];
 export type DeliveryJob = S["DeliveryJob"];
+export type CourierAvailability = S["CourierAvailability"];
 export type DeliveryJobPage = S["DeliveryJobPage"];
 
 export type InsufficientItem = {
