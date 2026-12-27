@@ -39,6 +39,7 @@ erDiagram
 | role | enum `REQUESTER` \| `OFFICER` \| `COURIER` \| `HEAD` | 1 บัญชีมีบทบาทเดียว |
 | position | string? | ตำแหน่ง |
 | requisitionSignature | bytes? | รูปลายเซ็นของเจ้าหน้าที่ ใช้ใน PDF |
+| courierAvailable | boolean = false | เฉพาะ `COURIER`: พร้อมรับงานจัดส่งใหม่หรือไม่ (BR-D10) |
 | createdAt | datetime | |
 
 ### Category

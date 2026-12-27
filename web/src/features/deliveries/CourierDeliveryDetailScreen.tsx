@@ -22,6 +22,7 @@ import { requisitionStatusText } from "@/lib/labels";
 import { COURIER_DELIVERIES_PATH } from "@/lib/nav";
 import { useToast } from "@/providers/ToastProvider";
 import { RequisitionTimeline } from "@/features/requisitions/RequisitionParts";
+import { COURIER_AVAILABILITY_KEY, useCourierAvailability } from "./CourierAvailability";
 import { DeliverForm } from "./DeliverForm";
 import { deliveryInfoItems } from "./DeliveryParts";
 import { DeliveryPhotos } from "./DeliveryPhotos";
@@ -71,11 +72,15 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
     if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [notice]);
   const isPhone = useIsPhone();
+  const availability = useCourierAvailability();
+  // if the status cannot be loaded, leave the button on: the server checks it again (BR-D10)
+  const canAccept = availability.data?.available ?? availability.isError;
   const d = r.delivery!;
   const notYetDue = d.date > todayBangkok();
 
   const afterChange = (updated: Requisition | null) => {
     if (!updated) {
+      void queryClient.invalidateQueries({ queryKey: COURIER_AVAILABILITY_KEY });
       void queryClient.invalidateQueries({ queryKey: ["deliveries"] });
       return;
     }
@@ -121,7 +126,20 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
   const actions = (r.status === "PREPARED" || r.status === "ASSIGNED") && (
     <>
       {r.status === "PREPARED" && (
-        <Button variant="accent" size={actionSize} onClick={() => setConfirm("accept")} data-testid="accept-delivery"><PackageCheck aria-hidden />{DELIVERIES_TEXT.accept}</Button>
+        <>
+          {availability.data?.available === false && <p id="accept-not-ready" className="text-sm text-muted" data-testid="accept-not-ready">{DELIVERIES_TEXT.acceptNotReady}</p>}
+          <Button
+            variant="accent"
+            size={actionSize}
+            className="disabled:bg-line disabled:text-muted disabled:opacity-100"
+            onClick={() => setConfirm("accept")}
+            disabled={!canAccept}
+            aria-describedby={canAccept ? undefined : "accept-not-ready"}
+            data-testid="accept-delivery"
+          >
+            <PackageCheck aria-hidden />{DELIVERIES_TEXT.accept}
+          </Button>
+        </>
       )}
       {r.status === "ASSIGNED" && (
         <>

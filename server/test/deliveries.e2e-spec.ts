@@ -9,8 +9,16 @@ describe('Delivery (e2e)', () => {
   let ctx: TestContext;
   beforeAll(async () => {
     ctx = await createTestContext();
+    await setAllCouriersReady();
   });
   afterAll(() => ctx.close());
+
+  /** Couriers start as "not ready" (BR-D10) and cannot accept jobs until they switch. */
+  const setAllCouriersReady = async () => {
+    for (const courier of ['courier1', 'courier2'] as const) {
+      await ctx.as(courier).put('/couriers/me/availability', { available: true }).expect(200);
+    }
+  };
 
   const deliveryBody = (delivery: object = {}) => ({
     type: 'ROOM_ACTIVITY',
@@ -177,7 +185,10 @@ describe('Delivery (e2e)', () => {
   });
 
   describe('UC-10: courier queue', () => {
-    beforeAll(() => ctx.reseed());
+    beforeAll(async () => {
+      await ctx.reseed();
+      await setAllCouriersReady();
+    });
 
     it('lists the queue by wanted date with due groups; only couriers may call it', async () => {
       const later = await preparedDelivery({ date: dayFromToday(3), slot: 'ANY' });
@@ -267,6 +278,56 @@ describe('Delivery (e2e)', () => {
       const queue = await ctx.as('courier2').get('/deliveries?scope=queue').expect(200);
       expect(queue.body.items.some((j: { id: number }) => j.id === id)).toBe(true);
       await ctx.as('courier2').post(`/deliveries/${id}/accept`).expect(200);
+    });
+  });
+
+  describe('UC-10: courier availability (BR-D10)', () => {
+    const summary = async () =>
+      (await ctx.as('requester1').get('/couriers/availability').expect(200)).body;
+    beforeAll(() => ctx.reseed());
+    afterAll(setAllCouriersReady);
+
+    it('starts as not ready; the switch is saved per courier and counted for requesters', async () => {
+      const mine = await ctx.as('courier1').get('/couriers/me/availability').expect(200);
+      expect(mine.body).toEqual({ available: false });
+      expect(await summary()).toEqual({ availableCount: 0, totalCount: 2 });
+
+      const res = await ctx
+        .as('courier1')
+        .put('/couriers/me/availability', { available: true })
+        .expect(200);
+      expect(res.body).toEqual({ available: true });
+      const other = await ctx.as('courier2').get('/couriers/me/availability').expect(200);
+      expect(other.body).toEqual({ available: false });
+      expect(await summary()).toEqual({ availableCount: 1, totalCount: 2 });
+    });
+
+    it('a courier who is not ready sees the queue but cannot accept; taken jobs go on as usual', async () => {
+      const [taken, waiting] = [await preparedDelivery(), await preparedDelivery()];
+      await ctx.as('courier1').put('/couriers/me/availability', { available: true }).expect(200);
+      await ctx.as('courier1').post(`/deliveries/${taken}/accept`).expect(200);
+      await ctx.as('courier1').put('/couriers/me/availability', { available: false }).expect(200);
+
+      const queue = await ctx.as('courier1').get('/deliveries?scope=queue').expect(200);
+      expect(queue.body.items.some((j: { id: number }) => j.id === waiting)).toBe(true);
+      const res = await ctx.as('courier1').post(`/deliveries/${waiting}/accept`).expect(409);
+      expectError(res.body, 'INVALID_STATUS_TRANSITION');
+      expect(res.body.error.message).toContain('ไม่พร้อมรับงาน');
+      const job = await ctx.as('courier1').get(`/deliveries/${waiting}`).expect(200);
+      expect(job.body.status).toBe('PREPARED');
+
+      await ctx.as('courier1').post(`/deliveries/${taken}/start`).expect(200);
+    });
+
+    it('validates the body and the role', async () => {
+      const res = await ctx
+        .as('courier1')
+        .put('/couriers/me/availability', { available: 'yes' })
+        .expect(400);
+      expectError(res.body, 'VALIDATION_ERROR');
+      await ctx.as('requester1').put('/couriers/me/availability', { available: true }).expect(403);
+      await ctx.as('officer').get('/couriers/me/availability').expect(403);
+      await ctx.as('courier1').get('/couriers/availability').expect(403);
     });
   });
 

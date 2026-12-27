@@ -296,6 +296,7 @@ describe('Department head: delivered requisitions, prices and access (e2e)', () 
       })
       .expect(200);
     await ctx.as('officer').post(`/requisitions/${requisitionId}/prepare`).expect(200);
+    await ctx.as('courier1').put('/couriers/me/availability', { available: true }).expect(200);
     await ctx.as('courier1').post(`/deliveries/${requisitionId}/accept`).expect(200);
     await ctx.as('courier1').post(`/deliveries/${requisitionId}/start`).expect(200);
     const png = await sharp({

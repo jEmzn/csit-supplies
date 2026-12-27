@@ -1586,6 +1586,7 @@ export interface paths {
          * รับงานจัดส่ง
          * @description Role: COURIER. PREPARED → ASSIGNED, courier = ผู้กด, assignedAt = now
          *     กดพร้อมกันหลายคน: สำเร็จคนเดียว คนอื่นได้ 409
+         *     ผู้กดตั้งสถานะ "ไม่พร้อมรับงาน" อยู่: 409 (BR-D10)
          */
         post: {
             parameters: {
@@ -1754,6 +1755,118 @@ export interface paths {
                 409: components["responses"]["InvalidStatusTransition"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/couriers/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * จำนวนผู้จัดส่งที่พร้อมรับงาน (BR-D10)
+         * @description Role: REQUESTER — ใช้ประกอบการเลือกวิธีรับวัสดุ (availableCount = 0 คือไม่มีผู้จัดส่งพร้อมรับงาน)
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierAvailabilitySummary"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/couriers/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * สถานะพร้อมรับงานของฉัน (BR-D10)
+         * @description Role: COURIER
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierAvailability"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /**
+         * ตั้งสถานะพร้อม / ไม่พร้อมรับงานของฉัน (BR-D10)
+         * @description Role: COURIER — ไม่มีผลกับงานที่รับไว้แล้ว
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CourierAvailability"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierAvailability"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2581,6 +2694,16 @@ export interface components {
             /** Format: date-time */
             deliveredAt?: string | null;
             due?: components["schemas"]["DeliveryDue"] | null;
+        };
+        CourierAvailability: {
+            /** @description true = พร้อมรับงาน, false = ไม่พร้อมรับงาน (ค่าเริ่มต้น) */
+            available: boolean;
+        };
+        CourierAvailabilitySummary: {
+            /** @description จำนวนผู้จัดส่งที่พร้อมรับงาน */
+            availableCount: number;
+            /** @description จำนวนผู้จัดส่งทั้งหมด */
+            totalCount: number;
         };
         DeliveryJobPage: {
             items: components["schemas"]["DeliveryJob"][];
