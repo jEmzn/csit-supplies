@@ -114,6 +114,7 @@ describe("pickup result on the requisition", () => {
     ["AWARDED", "ได้แต้มจากการมารับวัสดุเองแล้ว"],
     ["DAILY_CAP", "วันนี้ได้แต้มมารับเองครบแล้ว"],
     ["MONTHLY_CAP", "เดือนนี้ได้แต้มมารับเองครบแล้ว"],
+    ["NOTHING_ISSUED", "ไม่มีวัสดุที่จ่ายจริง"],
     ["BEFORE_START", "สร้างก่อนเริ่มใช้ระบบแต้ม"],
   ] as [PickupPointsResult, string][])("%s", async (pointsResult, text) => {
     navState.params = { id: "7" };
@@ -163,24 +164,36 @@ describe("officer rewards page", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "ร่ม", description: null, pointCost: 80, stock: 4 });
   });
 
-  it("a piece redeemed while the form is open: refused once, then saved on the current number", async () => {
-    let stock = 3;
+  // the other side changed stock 3 -> 2 and price 20 -> 60 while the form was open
+  it.each([
+    ["untouched fields take the current values", {}, { description: "ปกแข็ง", pointCost: 60, stock: 2 }],
+    ["a number the officer typed is kept", { stock: "10" }, { description: "ปกแข็ง", pointCost: 60, stock: 10 }],
+  ])("a reward changed while the form is open is refused once: %s", async (_name, typed: { stock?: string }, saved) => {
+    let current = reward({ stock: 3 });
     const { calls } = mockFetch({
       "GET /redemptions": page(),
-      "GET /rewards": () => ({ body: [reward({ stock })] }),
-      "PUT /rewards/1": ({ body }) => (body as { previousStock: number }).previousStock === stock
+      "GET /rewards": () => ({ body: [current] }),
+      "PUT /rewards/1": ({ body }) => (body as { previous: { stock: number } }).previous.stock === current.stock
         ? { body: reward() }
         : { status: 409, body: { error: { code: "INVALID_STATUS_TRANSITION", message: "จำนวนของขวัญเปลี่ยนเป็น 2 ชิ้น" } } },
     });
     renderWithProviders(<OfficerRewardsScreen />, { user: officer });
     await userEvent.click(screen.getByTestId("tab-manage"));
     await userEvent.click(await screen.findByTestId("reward-edit"));
-    stock = 2;
+    await userEvent.type(screen.getByLabelText(/รายละเอียด/), "ปกแข็ง");
+    if (typed.stock) {
+      await userEvent.clear(screen.getByLabelText(/จำนวนที่แลกได้/));
+      await userEvent.type(screen.getByLabelText(/จำนวนที่แลกได้/), typed.stock);
+    }
+    current = reward({ stock: 2, pointCost: 60 });
     await userEvent.click(screen.getByTestId("reward-save"));
     expect(await screen.findByTestId("reward-error")).toHaveTextContent("เปลี่ยนเป็น 2 ชิ้น");
     await userEvent.click(screen.getByTestId("reward-save"));
     await waitFor(() => expect(screen.queryByTestId("reward-modal")).toBeNull());
-    expect(calls.filter((c) => c.method === "PUT").map((c) => (c.body as { previousStock: number }).previousStock)).toEqual([3, 2]);
+    expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
+      name: "สมุดโน้ต", isActive: true, ...saved,
+      previous: { name: "สมุดโน้ต", description: null, pointCost: 60, stock: 2, isActive: true },
+    });
   });
 
   it("closes a reward without changing anything else", async () => {
@@ -193,7 +206,8 @@ describe("officer rewards page", () => {
     await userEvent.click(screen.getByTestId("tab-manage"));
     await userEvent.click(await screen.findByTestId("reward-toggle"));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
-      name: "สมุดโน้ต", description: null, pointCost: 20, stock: 3, previousStock: 3, isActive: false,
+      name: "สมุดโน้ต", description: null, pointCost: 20, stock: 3, isActive: false,
+      previous: { name: "สมุดโน้ต", description: null, pointCost: 20, stock: 3, isActive: true },
     }));
   });
 });

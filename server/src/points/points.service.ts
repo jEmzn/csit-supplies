@@ -85,11 +85,17 @@ export class PointsService {
   async awardPickupInTx(tx: Tx, requisitionId: number, receivedAt: Date): Promise<void> {
     const r = await tx.requisition.findUniqueOrThrow({
       where: { id: requisitionId },
-      select: { number: true, requesterId: true, pointsEligible: true },
+      select: {
+        number: true,
+        requesterId: true,
+        pointsEligible: true,
+        _count: { select: { items: { where: { issuedQty: { gt: 0 } } } } },
+      },
     });
     const day = bangkokDateString(receivedAt);
     const result = pickupPointsResult(
       r.pointsEligible,
+      r._count.items > 0,
       day,
       await this.paidPickupDays(tx, r.requesterId, day),
     );

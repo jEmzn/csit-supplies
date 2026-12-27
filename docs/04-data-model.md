@@ -141,7 +141,7 @@ erDiagram
 | requesterConfirmedAt | datetime? | ผู้เบิกยืนยันการรับ (เฉพาะ `PICKUP`) |
 | receivedAt | datetime? | เวลาที่ยืนยันครบทั้ง 2 ฝ่าย = เวลาที่เป็น `RECEIVED` |
 | pointsEligible | bool | default false · API ตั้ง `true` ให้ใบที่สร้างหลังมีระบบแต้ม (BR-P4) |
-| pickupPointsResult | enum? `AWARDED` \| `DAILY_CAP` \| `MONTHLY_CAP` \| `BEFORE_START` | ผลการให้แต้มมารับเอง |
+| pickupPointsResult | enum? `AWARDED` \| `DAILY_CAP` \| `MONTHLY_CAP` \| `NOTHING_ISSUED` \| `BEFORE_START` | ผลการให้แต้มมารับเอง |
 
 ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1 รูป (เฉพาะใบที่เลือก `DROP_OFF`)
 

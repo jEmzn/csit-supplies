@@ -2647,7 +2647,7 @@ export interface paths {
         get?: never;
         /**
          * แก้ เปิด หรือปิดของขวัญ (BR-P5)
-         * @description Role: OFFICER — previousStock ต้องตรงกับจำนวนปัจจุบัน ไม่เช่นนั้นตอบ 409 (มีคนแลกระหว่างแก้)
+         * @description Role: OFFICER — previous ต้องตรงกับข้อมูลปัจจุบันทุกช่อง ไม่เช่นนั้นตอบ 409 (มีคนแลกหรือแก้ไขระหว่างนั้น)
          */
         put: {
             parameters: {
@@ -3382,7 +3382,7 @@ export interface components {
             pointsResult: components["schemas"]["PickupPointsResult"] | null;
         };
         /** @enum {string} */
-        PickupPointsResult: "AWARDED" | "DAILY_CAP" | "MONTHLY_CAP" | "BEFORE_START";
+        PickupPointsResult: "AWARDED" | "DAILY_CAP" | "MONTHLY_CAP" | "NOTHING_ISSUED" | "BEFORE_START";
         SaveSupplyReviewRequest: {
             rating: number;
             comment?: string | null;
@@ -3451,10 +3451,11 @@ export interface components {
             pointCost: number;
             stock: number;
         };
-        UpdateRewardRequest: components["schemas"]["CreateRewardRequest"] & {
-            /** @description จำนวนที่เจ้าหน้าที่เห็นก่อนแก้ */
-            previousStock: number;
+        RewardState: components["schemas"]["CreateRewardRequest"] & {
             isActive: boolean;
+        };
+        UpdateRewardRequest: components["schemas"]["RewardState"] & {
+            previous: components["schemas"]["RewardState"];
         };
         RedeemRequest: {
             /** @description แต้มที่ผู้เบิกเห็นและยอมรับ */

@@ -19,7 +19,7 @@ import { Pill, StatusBadge } from "@/components/patterns/StatusBadge";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { Button } from "@/components/ui/shadcn/button";
 import { RewardFormDialog } from "./RewardFormDialog";
-import { usePendingRedemptionCount, usePointsMutation } from "./points-queries";
+import { rewardState, usePendingRedemptionCount, usePointsMutation } from "./points-queries";
 
 type TabValue = "pending" | "all" | "manage";
 type Action = { kind: "hand-over" | "cancel"; redemption: Redemption };
@@ -73,7 +73,7 @@ function RedemptionList({ pendingOnly }: { pendingOnly: boolean }) {
                   <td data-label={POINTS_TEXT.actions}>
                     <div className="flex flex-wrap justify-end gap-2 md:justify-start">
                       <Button variant="accent" size="sm" aria-label={POINTS_TEXT.handOverLabel(r.rewardName, r.requester.name)} onClick={() => setAction({ kind: "hand-over", redemption: r })} data-testid="redemption-hand-over">{POINTS_TEXT.handOver}</Button>
-                      <Button variant="outline" size="sm" onClick={() => setAction({ kind: "cancel", redemption: r })} data-testid="redemption-cancel">{POINTS_TEXT.cancel}</Button>
+                      <Button variant="outline" size="sm" aria-label={POINTS_TEXT.cancelLabel(r.rewardName, r.requester.name)} onClick={() => setAction({ kind: "cancel", redemption: r })} data-testid="redemption-cancel">{POINTS_TEXT.cancel}</Button>
                     </div>
                   </td>
                 ) : (
@@ -111,8 +111,10 @@ function RedemptionList({ pendingOnly }: { pendingOnly: boolean }) {
 function ManageRewards({ onEdit }: { onEdit: (id: number) => void }) {
   const toast = useToast();
   const q = useQuery({ queryKey: ["rewards"], queryFn: api.rewards });
-  const toggle = usePointsMutation(({ id, ...reward }: Reward) =>
-    api.updateReward(id, { ...reward, previousStock: reward.stock, isActive: !reward.isActive }), {
+  const toggle = usePointsMutation((reward: Reward) => {
+    const previous = rewardState(reward);
+    return api.updateReward(reward.id, { ...previous, isActive: !reward.isActive, previous });
+  }, {
     onSuccess: () => toast.success(POINTS_TEXT.saved),
   });
 

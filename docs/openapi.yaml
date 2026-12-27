@@ -1570,7 +1570,7 @@ paths:
     put:
       tags: [Points]
       summary: แก้ เปิด หรือปิดของขวัญ (BR-P5)
-      description: 'Role: OFFICER — previousStock ต้องตรงกับจำนวนปัจจุบัน ไม่เช่นนั้นตอบ 409 (มีคนแลกระหว่างแก้)'
+      description: 'Role: OFFICER — previous ต้องตรงกับข้อมูลปัจจุบันทุกช่อง ไม่เช่นนั้นตอบ 409 (มีคนแลกหรือแก้ไขระหว่างนั้น)'
       parameters:
         - name: id
           in: path
@@ -2363,7 +2363,7 @@ components:
           description: 'ผลการให้แต้มมารับเอง null = ยังไม่ครบ 2 ฝ่าย หรือรับครบก่อนมีระบบแต้ม'
     PickupPointsResult:
       type: string
-      enum: [AWARDED, DAILY_CAP, MONTHLY_CAP, BEFORE_START]
+      enum: [AWARDED, DAILY_CAP, MONTHLY_CAP, NOTHING_ISSUED, BEFORE_START]
     SaveSupplyReviewRequest:
       type: object
       required: [rating]
@@ -2451,14 +2451,21 @@ components:
         description: { type: string, maxLength: 300, nullable: true }
         pointCost: { type: integer, minimum: 1, maximum: 1000000 }
         stock: { type: integer, minimum: 0, maximum: 1000000 }
-    UpdateRewardRequest:
+    RewardState:
       allOf:
         - $ref: '#/components/schemas/CreateRewardRequest'
         - type: object
-          required: [previousStock, isActive]
+          required: [isActive]
           properties:
-            previousStock: { type: integer, minimum: 0, description: จำนวนที่เจ้าหน้าที่เห็นก่อนแก้ }
             isActive: { type: boolean }
+    UpdateRewardRequest:
+      allOf:
+        - $ref: '#/components/schemas/RewardState'
+        - type: object
+          description: previous = ข้อมูลที่เจ้าหน้าที่เห็นก่อนแก้
+          required: [previous]
+          properties:
+            previous: { $ref: '#/components/schemas/RewardState' }
     RedeemRequest:
       type: object
       required: [pointCost]

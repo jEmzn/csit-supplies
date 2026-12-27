@@ -160,7 +160,7 @@ function RedemptionsTab() {
               <td data-label={COMMON_TEXT.status}><StatusBadge kind="redemption" status={r.status} className="justify-self-end" /></td>
               <td data-label={POINTS_TEXT.actions}>
                 {r.status === "PENDING"
-                  ? <Button variant="outline" size="sm" onClick={() => setChosen(r)} data-testid="redemption-cancel">{POINTS_TEXT.cancel}</Button>
+                  ? <Button variant="outline" size="sm" aria-label={POINTS_TEXT.cancelLabel(r.rewardName)} onClick={() => setChosen(r)} data-testid="redemption-cancel">{POINTS_TEXT.cancel}</Button>
                   : COMMON_TEXT.unavailable}
               </td>
             </tr>

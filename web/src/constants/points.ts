@@ -60,6 +60,7 @@ export const POINTS_TEXT = {
   manageTab: "จัดการของขวัญ",
   noPending: "ไม่มีของขวัญที่รอมอบ",
   handOver: "มอบแล้ว",
+  cancelLabel: (name: string, requester?: string) => `ยกเลิกการแลก ${name}${requester ? ` ของ ${requester}` : ""}`,
   handOverLabel: (name: string, requester: string) => `มอบ ${name} ให้ ${requester} แล้ว`,
   handOverTitle: "ยืนยันว่ามอบของขวัญแล้ว",
   handOverBody: (name: string, requester: string) => `มอบ ${name} ให้ ${requester} แล้วใช่หรือไม่ เมื่อยืนยันแล้วจะย้อนกลับไม่ได้`,
@@ -94,6 +95,7 @@ export const PICKUP_POINTS_NOTE: Record<PickupPointsResult, string> = {
   AWARDED: "ได้แต้มจากการมารับวัสดุเองแล้ว",
   DAILY_CAP: "ครั้งนี้ไม่ได้แต้มเพิ่ม เพราะวันนี้ได้แต้มมารับเองครบแล้ว",
   MONTHLY_CAP: "ครั้งนี้ไม่ได้แต้มเพิ่ม เพราะเดือนนี้ได้แต้มมารับเองครบแล้ว",
+  NOTHING_ISSUED: "ครั้งนี้ไม่ได้แต้มเพิ่ม เพราะใบเบิกนี้ไม่มีวัสดุที่จ่ายจริง",
   BEFORE_START: "ครั้งนี้ไม่ได้แต้มเพิ่ม เพราะใบเบิกนี้สร้างก่อนเริ่มใช้ระบบแต้ม",
 };
 

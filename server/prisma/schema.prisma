@@ -96,6 +96,7 @@ enum PickupPointsResult {
   AWARDED
   DAILY_CAP
   MONTHLY_CAP
+  NOTHING_ISSUED
   BEFORE_START
 }
 

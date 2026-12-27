@@ -28,11 +28,11 @@ export const createRewardSchema = z.object({
 });
 export type CreateRewardInput = z.output<typeof createRewardSchema>;
 
-/** The whole form is sent; `previousStock` is the number the officer saw before editing. */
-export const updateRewardSchema = createRewardSchema.extend({
-  previousStock: stock,
+const rewardStateSchema = createRewardSchema.extend({
   isActive: z.boolean({ error: 'ต้องเป็น true หรือ false' }),
 });
+/** The whole form is sent; `previous` is the reward as the officer saw it before editing. */
+export const updateRewardSchema = rewardStateSchema.extend({ previous: rewardStateSchema });
 export type UpdateRewardInput = z.output<typeof updateRewardSchema>;
 
 /** `pointCost` = the price the requester saw and accepted. */

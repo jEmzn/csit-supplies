@@ -31,6 +31,7 @@ export function formatThaiDateOnly(date: string): string {
 const NO_PICKUP_POINTS: Record<Exclude<PickupPointsResult, 'AWARDED'>, string> = {
   DAILY_CAP: 'วันนี้ได้แต้มมารับเองครบแล้ว',
   MONTHLY_CAP: 'เดือนนี้ได้แต้มมารับเองครบแล้ว',
+  NOTHING_ISSUED: 'ใบเบิกนี้ไม่มีวัสดุที่จ่ายจริง',
   BEFORE_START: 'ใบเบิกนี้สร้างก่อนเริ่มใช้ระบบแต้ม',
 };
 

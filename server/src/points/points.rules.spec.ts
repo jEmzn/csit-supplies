@@ -15,7 +15,12 @@ describe('pickupPointsResult (BR-P1, BR-P4)', () => {
     ['day cap is named first', true, '2026-11-23', four, 'DAILY_CAP'],
     ['old requisition', false, '2026-11-02', [], 'BEFORE_START'],
   ] as const)('%s', (_name, eligible, day, paid, expected) => {
-    expect(pickupPointsResult(eligible, day, [...paid])).toBe(expected);
+    expect(pickupPointsResult(eligible, true, day, [...paid])).toBe(expected);
+  });
+
+  it('nothing issued earns nothing, whatever the caps', () => {
+    expect(pickupPointsResult(true, false, '2026-11-02', [])).toBe('NOTHING_ISSUED');
+    expect(pickupPointsResult(true, false, '2026-11-02', ['2026-11-02'])).toBe('NOTHING_ISSUED');
   });
 
   it('the day changes at midnight in Bangkok, not in UTC', () => {

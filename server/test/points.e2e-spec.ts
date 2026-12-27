@@ -34,7 +34,7 @@ describe('Points and rewards (e2e)', () => {
   /** Only Date is faked, so HTTP and Prisma keep their real timers. */
   const at = (date: Date) => jest.useFakeTimers({ now: date, doNotFake: [...ONLY_DATE] });
   type Requester = 'requester1' | 'requester2';
-  const prepared = async (who: Requester = 'requester1', extra: object = {}) => {
+  const prepared = async (who: Requester = 'requester1', extra: object = {}, issuedQty = 1) => {
     const created = await ctx
       .as(who)
       .createRequisition({
@@ -51,7 +51,7 @@ describe('Points and rewards (e2e)', () => {
       .as('officer')
       .post(`/requisitions/${id}/acknowledge`, {
         fundSource: 'REVENUE',
-        items: [PEN, USB].map((materialId) => ({ materialId, issuedQty: 1 })),
+        items: [PEN, USB].map((materialId) => ({ materialId, issuedQty })),
       })
       .expect(200);
     await ctx.as('officer').post(`/requisitions/${id}/prepare`).expect(200);
@@ -141,6 +141,12 @@ describe('Points and rewards (e2e)', () => {
       expect(messages[5]).toContain('เดือนนี้ได้แต้มมารับเองครบแล้ว');
     });
 
+    it('a pickup with nothing issued earns nothing and uses no cap', async () => {
+      expect(await receive(await prepared('requester1', {}, 0))).toBe('NOTHING_ISSUED');
+      expect(await balance()).toBe(0);
+      expect(await receive(await prepared())).toBe('AWARDED');
+    });
+
     it('caps are per requester', async () => {
       expect(await receive(await prepared())).toBe('AWARDED');
       expect(await receive(await prepared('requester2'), 'requester2')).toBe('AWARDED');
@@ -207,18 +213,19 @@ describe('Points and rewards (e2e)', () => {
         .expect(201);
       expect(created.body).toEqual({ id: expect.any(Number), ...form, isActive: true });
       const url = `/rewards/${created.body.id}`;
-      const edit = { ...form, pointCost: 8, stock: 0, previousStock: 3, isActive: true };
-      await ctx.as('officer').put(url, edit).expect(200);
+      const edit = { ...form, pointCost: 8, stock: 0, isActive: true };
+      const before = { ...form, isActive: true };
+      await ctx.as('officer').put(url, { ...edit, previous: before }).expect(200);
       const ids = async (who: AccountKey) =>
         ((await ctx.as(who).get('/rewards').expect(200)).body as { id: number }[]).map((r) => r.id);
       expect(await ids('requester1')).toContain(created.body.id); // sold out is still listed
       await ctx
         .as('officer')
-        .put(url, { ...edit, previousStock: 0, isActive: false })
+        .put(url, { ...edit, isActive: false, previous: edit })
         .expect(200);
       expect(await ids('requester1')).not.toContain(created.body.id);
       expect(await ids('officer')).toContain(created.body.id);
-      await ctx.as('officer').put('/rewards/99999', edit).expect(404);
+      await ctx.as('officer').put('/rewards/99999', { ...edit, previous: before }).expect(404);
     });
 
     it('rejects bad input', async () => {
@@ -240,23 +247,35 @@ describe('Points and rewards (e2e)', () => {
     it('an edit does not overwrite a piece redeemed meanwhile', async () => {
       await give(20);
       await redeem().expect(201);
-      const edit = {
-        name: 'สมุดโน้ต A5',
-        description: null,
-        pointCost: 20,
-        stock: 25,
-        isActive: true,
-      };
+      const { name, description, pointCost, isActive } = await reward();
+      const seen = { name, description, pointCost, stock: 20, isActive };
+      const edit = { ...seen, stock: 25 };
       const res = await ctx
         .as('officer')
-        .put(`/rewards/${NOTEBOOK}`, { ...edit, previousStock: 20 })
+        .put(`/rewards/${NOTEBOOK}`, { ...edit, previous: seen })
         .expect(409);
       expect(res.body.error.message).toContain('19 ชิ้น');
       await ctx
         .as('officer')
-        .put(`/rewards/${NOTEBOOK}`, { ...edit, previousStock: 19 })
+        .put(`/rewards/${NOTEBOOK}`, { ...edit, previous: { ...seen, stock: 19 } })
         .expect(200);
       expect((await reward()).stock).toBe(25);
+    });
+
+    it("a stale page does not revert another officer's edit", async () => {
+      const { name, description, pointCost, stock, isActive } = await reward();
+      const seen = { name, description, pointCost, stock, isActive };
+      const url = `/rewards/${NOTEBOOK}`;
+      await ctx
+        .as('officer')
+        .put(url, { ...seen, pointCost: 60, previous: seen })
+        .expect(200);
+      const res = await ctx
+        .as('officer')
+        .put(url, { ...seen, isActive: false, previous: seen })
+        .expect(409);
+      expect(res.body.error.message).toContain('ถูกแก้ไขไปแล้ว');
+      expect(await reward()).toMatchObject({ pointCost: 60, isActive: true });
     });
 
     it('the database itself refuses negative stock', async () => {

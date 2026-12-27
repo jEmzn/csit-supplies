@@ -221,7 +221,7 @@ BE:
 ไม่มี body · ระบบรู้ฝ่ายจาก role · ใบต้องเป็น `PICKUP` และ `PREPARED`
 - ฝ่ายแรก: บันทึกเวลา (`receipt.officerConfirmedAt` หรือ `receipt.requesterConfirmedAt`) สถานะยังเป็น `PREPARED` แล้วแจ้งอีกฝ่าย
 - ฝ่ายที่สอง: `PREPARED → RECEIVED`, `receipt.receivedAt` แล้วแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
-- ฝ่ายที่สอง: คิดแต้มมารับเองใน transaction เดียวกัน ผลอยู่ใน `receipt.pointsResult` (`AWARDED`, `DAILY_CAP`, `MONTHLY_CAP`, `BEFORE_START`; `null` = ยังไม่ครบ หรือรับครบก่อนมีระบบแต้ม)
+- ฝ่ายที่สอง: คิดแต้มมารับเองใน transaction เดียวกัน ผลอยู่ใน `receipt.pointsResult` (`AWARDED`, `DAILY_CAP`, `MONTHLY_CAP`, `NOTHING_ISSUED`, `BEFORE_START`; `null` = ยังไม่ครบ หรือรับครบก่อนมีระบบแต้ม)
 - ใบของคนอื่น (ผู้เบิก) ตอบ 404 · กดซ้ำ ใบที่ให้จัดส่ง หรือสถานะไม่ตรง ตอบ 409 `INVALID_STATUS_TRANSITION`
 
 ### `PUT /supply-reviews/materials/{materialId}/mine`
@@ -230,7 +230,7 @@ BE:
 
 ### `POST /rewards/{id}/redeem` และ `PUT /rewards/{id}`
 - แลก: ส่ง `pointCost` ที่ผู้เบิกเห็น · แต้มไม่พอ ของหมด ปิดแล้ว หรือแต้มที่ใช้เปลี่ยนไป ตอบ 409 `INVALID_STATUS_TRANSITION` พร้อมข้อความบอกเหตุผล
-- แก้ของขวัญ: ส่งทั้งฟอร์มพร้อม `previousStock` (จำนวนที่เห็นก่อนแก้) และ `isActive` · จำนวนเปลี่ยนไปเพราะมีคนแลก ตอบ 409 เพื่อไม่ให้เขียนทับ
+- แก้ของขวัญ: ส่งทั้งฟอร์มพร้อม `isActive` และ `previous` (ข้อมูลทุกช่องที่เห็นก่อนแก้) · ถ้าไม่ตรงกับปัจจุบันเพราะมีคนแลกหรือเจ้าหน้าที่คนอื่นแก้ ตอบ 409 เพื่อไม่ให้เขียนทับ
 - มอบหรือยกเลิกรายการที่จบแล้วตอบ 409 · รายการของคนอื่น (ผู้เบิก) ตอบ 404
 
 ### `POST /purchase-requests`

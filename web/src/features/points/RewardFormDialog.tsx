@@ -11,37 +11,51 @@ import { Modal } from "@/components/patterns/AppDialog";
 import { TextAreaField, TextField } from "@/components/patterns/FormFields";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
-import { usePointsMutation } from "./points-queries";
+import { rewardState, usePointsMutation } from "./points-queries";
 
 const FORM_ID = "reward-form";
 const inRange = (text: string, min: number) => /^\d+$/.test(text) && Number(text) >= min && Number(text) <= REWARD_NUMBER_MAX;
 
+const toForm = (r?: Reward) => ({
+  name: r?.name ?? "",
+  description: r?.description ?? "",
+  pointCost: r ? String(r.pointCost) : "",
+  stock: r ? String(r.stock) : "",
+});
+type Form = ReturnType<typeof toForm>;
+
 /**
- * Add or edit a reward. `reward` comes live from the list: when someone redeems while the form is
- * open, saving is refused once, the list reloads, and the officer can check the number and save again.
+ * Add or edit a reward. When someone redeems or another officer edits while the form is open, saving
+ * is refused once: fields the officer did not touch take the current values, so saving again cannot
+ * bring an old number back.
  */
 export function RewardFormDialog({ reward, onClose }: { reward?: Reward; onClose: () => void }) {
   const toast = useToast();
-  const [form, setForm] = useState({
-    name: reward?.name ?? "",
-    description: reward?.description ?? "",
-    pointCost: reward ? String(reward.pointCost) : "",
-    stock: reward ? String(reward.stock) : "",
-  });
-  // the number this form was filled from; a refused save moves it to the current one
-  const [previousStock, setPreviousStock] = useState(reward?.stock ?? 0);
-  const [errors, setErrors] = useState<Partial<typeof form>>({});
-  const set = (field: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const [form, setForm] = useState(() => toForm(reward));
+  // the reward this form was filled from; a refused save moves it to the current one
+  const [previous, setPrevious] = useState(reward);
+  const [errors, setErrors] = useState<Partial<Form>>({});
+  const set = (field: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const save = usePointsMutation(async () => {
     const body = { name: form.name.trim(), description: form.description.trim() || null, pointCost: Number(form.pointCost), stock: Number(form.stock) };
-    if (!reward) return api.createReward(body);
+    if (!previous) return api.createReward(body);
     try {
-      return await api.updateReward(reward.id, { ...body, previousStock, isActive: reward.isActive });
+      return await api.updateReward(previous.id, { ...body, isActive: previous.isActive, previous: rewardState(previous) });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        const current = (await api.rewards()).find((r) => r.id === reward.id);
-        if (current) setPreviousStock(current.stock);
+        const current = (await api.rewards()).find((r) => r.id === previous.id);
+        if (current) {
+          const [seen, now] = [toForm(previous), toForm(current)];
+          const keep = (field: keyof Form, typed: string) => (typed === seen[field] ? now[field] : typed);
+          setForm((f) => ({
+            name: keep("name", f.name),
+            description: keep("description", f.description),
+            pointCost: keep("pointCost", f.pointCost),
+            stock: keep("stock", f.stock),
+          }));
+          setPrevious(current);
+        }
       }
       throw err;
     }

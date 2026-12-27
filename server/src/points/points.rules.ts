@@ -10,10 +10,12 @@ export const REVIEW_POINTS = 5;
 /** `paidDays` = the user's earlier paid pickups ("YYYY-MM-DD"), any order. */
 export function pickupPointsResult(
   eligible: boolean,
+  gotSomething: boolean,
   day: string,
   paidDays: string[],
 ): PickupPointsResult {
   if (!eligible) return 'BEFORE_START';
+  if (!gotSomething) return 'NOTHING_ISSUED';
   if (paidDays.filter((d) => d === day).length >= PICKUP_DAILY_CAP) return 'DAILY_CAP';
   const month = day.slice(0, 7);
   if (paidDays.filter((d) => d.startsWith(month)).length >= PICKUP_MONTHLY_CAP)

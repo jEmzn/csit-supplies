@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { chooseRoom, login, openReview, USERS } from './helpers';
 
-const ENUMS = /\b(PENDING|ACKNOWLEDGED|PREPARED|CANCELLED|ROOM_ACTIVITY|OFFICIAL|REQUESTER|OFFICER|DONE)\b/;
+const ENUMS = /\b(PENDING|ACKNOWLEDGED|PREPARED|ASSIGNED|OUT_FOR_DELIVERY|DELIVERED|RECEIVED|HANDED_OVER|CANCELLED|ROOM_ACTIVITY|OFFICIAL|REQUESTER|OFFICER|DONE)\b/;
 
 test.describe('General checklist', () => {
   test('no raw English enum values and dates are in Buddhist era', async ({ page }) => {
     await login(page, USERS.officer);
-    for (const path of ['/officer/requisitions', '/officer/purchase-requests', '/officer/stock', '/officer/reports/monthly']) {
+    for (const path of ['/officer/requisitions', '/officer/purchase-requests', '/officer/stock', '/officer/rewards', '/officer/reports/monthly']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
       await page.waitForLoadState('networkidle');

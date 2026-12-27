@@ -78,17 +78,16 @@ export class RewardsService {
     return toRewardDto(await this.prisma.reward.create({ data: input }));
   }
 
-  /** `previousStock` guards against overwriting pieces redeemed while the form was open. */
-  async update(id: number, { previousStock, ...data }: UpdateRewardInput) {
-    const res = await this.prisma.reward.updateMany({
-      where: { id, stock: previousStock },
-      data,
-    });
+  /** `previous` guards against overwriting a redemption or another officer's edit made meanwhile. */
+  async update(id: number, { previous, ...data }: UpdateRewardInput) {
+    const res = await this.prisma.reward.updateMany({ where: { id, ...previous }, data });
     const current = await this.prisma.reward.findUnique({ where: { id } });
     if (!current) throw AppException.notFound();
     if (res.count === 0) {
       throw AppException.invalidTransition(
-        `จำนวนของขวัญเปลี่ยนเป็น ${current.stock} ชิ้นระหว่างที่คุณแก้ไข กรุณาตรวจสอบแล้วบันทึกอีกครั้ง`,
+        current.stock !== previous.stock
+          ? `จำนวนของขวัญเปลี่ยนเป็น ${current.stock} ชิ้นแล้ว กรุณาตรวจสอบแล้วลองอีกครั้ง`
+          : 'ข้อมูลของขวัญนี้ถูกแก้ไขไปแล้ว กรุณาตรวจสอบแล้วลองอีกครั้ง',
       );
     }
     return toRewardDto(current);
