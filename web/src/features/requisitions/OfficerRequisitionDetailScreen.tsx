@@ -2,7 +2,7 @@
 
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import { Check, ClipboardCheck, PackageCheck } from "lucide-react";
+import { Check, CircleCheckBig, ClipboardCheck, PackageCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +25,7 @@ import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
 import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
+import { RECEIPT_TEXT } from "@/constants/supply-reviews";
 import { DELIVERIES_TEXT, PREPARED_OR_LATER } from "@/constants/deliveries";
 
 const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
@@ -37,7 +38,7 @@ interface BodyProps {
 /** Inner view (keyed by requisition id). */
 export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps) {
   const queryClient = useQueryClient();
-  const [confirm, setConfirm] = useState<"ack" | "prepare" | null>(null);
+  const [confirm, setConfirm] = useState<"ack" | "prepare" | "receipt" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [fundSource, setFundSource] = useState<FundSource | null>(null);
   const [fundError, setFundError] = useState<string | null>(null);
@@ -101,6 +102,19 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
     },
   });
 
+  const confirmReceipt = useMutation({
+    mutationFn: () => api.confirmReceipt(r.id),
+    onSuccess: (updated) => {
+      setConfirm(null);
+      setNotice(null);
+      queryClient.setQueryData(["requisitions", "detail", r.id], updated);
+      void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
+    },
+    onError: (err) => {
+      if (!onConflict(err)) setNotice(errorMessage(err));
+    },
+  });
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       {notice && (
@@ -128,6 +142,12 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
             <Button variant="accent" size="sm" className="max-w-full px-2 text-center leading-tight whitespace-normal" onClick={() => setConfirm("prepare")} data-testid="prepare">
               <PackageCheck aria-hidden />
               {REQUISITIONS_TEXT.prepared}
+            </Button>
+          ),
+          receive: r.status === "PREPARED" && r.receipt && !r.receipt.officerConfirmedAt && (
+            <Button variant="accent" size="sm" className="max-w-full px-2 text-center leading-tight whitespace-normal" onClick={() => setConfirm("receipt")} data-testid="confirm-receipt">
+              <CircleCheckBig aria-hidden className="max-md:hidden" />
+              {RECEIPT_TEXT.officerAction}
             </Button>
           ),
         }}
@@ -255,6 +275,16 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         confirmLabel={REQUISITIONS_TEXT.confirmPreparation}
         loading={prepare.isPending}
         onConfirm={() => prepare.mutate()}
+        onCancel={() => setConfirm(null)}
+      />
+
+      <ConfirmModal
+        open={confirm === "receipt"}
+        title={RECEIPT_TEXT.officerConfirmTitle}
+        message={RECEIPT_TEXT.officerConfirmBody(r.number, r.requester.name)}
+        confirmLabel={RECEIPT_TEXT.confirm}
+        loading={confirmReceipt.isPending}
+        onConfirm={() => confirmReceipt.mutate()}
         onCancel={() => setConfirm(null)}
       />
     </div>

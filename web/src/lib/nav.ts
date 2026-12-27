@@ -92,6 +92,7 @@ export function notificationHref(n: Pick<Notification, "type" | "refId">): strin
   switch (n.type) {
     case "NEW_REQUISITION":
     case "REQUISITION_CANCELLED":
+    case "RECEIPT_CONFIRMED_BY_REQUESTER":
       return `/officer/requisitions/${n.refId}`;
     case "REQUISITION_ACKNOWLEDGED":
     case "REQUISITION_PREPARED":
@@ -105,6 +106,8 @@ export function notificationHref(n: Pick<Notification, "type" | "refId">): strin
       return `${COURIER_DELIVERIES_PATH}/${n.refId}`;
     case "DELIVERY_STARTED":
     case "DELIVERED":
+    case "RECEIPT_CONFIRMED_BY_OFFICER":
+    case "SUPPLY_REVIEW_REMINDER":
       return `/requisitions/${n.refId}`;
     default:
       return "/";

@@ -17,6 +17,8 @@ import { RequestDetailFallback, RequestDetailLayout } from "@/components/pattern
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
+import { RECEIPT_TEXT, SUPPLY_REVIEW_TEXT } from "@/constants/supply-reviews";
+import { MY_SUPPLY_REVIEWS_KEY, MySupplyReviewCell } from "@/features/supply-reviews/MySupplyReviewCell";
 import { requisitionInfoItems, RequisitionTimeline } from "./RequisitionParts";
 
 const back = { href: REQUESTER_STATUS_PATH, label: REQUISITIONS_TEXT.backToMyRequisitions };
@@ -27,6 +29,7 @@ export function MyRequisitionDetailScreen() {
   const id = Number(params.id);
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const q = useQuery({ queryKey: ["requisitions", "detail", id], queryFn: () => api.requisition(id), enabled: Number.isFinite(id) });
@@ -54,6 +57,26 @@ export function MyRequisitionDetailScreen() {
       }
     },
   });
+
+  const confirmReceipt = useMutation({
+    mutationFn: () => api.confirmReceipt(id),
+    onSuccess: (r) => {
+      setReceiptOpen(false);
+      setNotice(null);
+      queryClient.setQueryData(["requisitions", "detail", id], r);
+      void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
+    },
+    onError: (err) => {
+      setReceiptOpen(false);
+      setNotice(errorMessage(err));
+      if (err instanceof ApiError && err.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
+      }
+    },
+  });
+
+  const received = q.data?.status === "RECEIVED" || q.data?.status === "DELIVERED";
+  const reviews = useQuery({ queryKey: MY_SUPPLY_REVIEWS_KEY, queryFn: api.mySupplyReviews, enabled: received });
 
   if (q.isError || !q.data) {
     return (
@@ -91,9 +114,13 @@ export function MyRequisitionDetailScreen() {
             {notice && <Alert variant="destructive" className="mt-3" data-testid="cancel-notice">{notice}</Alert>}
           </>
         }
-        trackingAction={r.status === "PENDING" && (
+        trackingAction={r.status === "PENDING" ? (
           <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-requisition">
             {REQUISITIONS_TEXT.cancelRequisition}
+          </Button>
+        ) : r.status === "PREPARED" && r.receipt && !r.receipt.requesterConfirmedAt && (
+          <Button variant="accent" size="sm" className="ml-auto" onClick={() => setReceiptOpen(true)} data-testid="confirm-receipt">
+            {RECEIPT_TEXT.requesterAction}
           </Button>
         )}
         itemsLabel={REQUISITIONS_TEXT.requisitionItems}
@@ -106,6 +133,7 @@ export function MyRequisitionDetailScreen() {
               <th className="num w-px">{REQUISITIONS_TEXT.requestedQty}</th>
               <th className="num w-px">{REQUISITIONS_TEXT.issuedQty}</th>
               <th className="w-px">{COMMON_TEXT.unit}</th>
+              {received && <th className="w-px">{SUPPLY_REVIEW_TEXT.title}</th>}
             </tr>
           </thead>
           <tbody>
@@ -128,6 +156,11 @@ export function MyRequisitionDetailScreen() {
                   {it.issuedQty === null ? <span className="text-muted">{REQUISITIONS_TEXT.awaitingAcknowledgment}</span> : it.issuedQty}
                 </td>
                 <td className="whitespace-nowrap" data-label={COMMON_TEXT.unit}>{it.unit}</td>
+                {received && (
+                  <td className="whitespace-nowrap" data-label={SUPPLY_REVIEW_TEXT.title}>
+                    <MySupplyReviewCell item={it} reviews={reviews} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -143,6 +176,15 @@ export function MyRequisitionDetailScreen() {
         loading={cancel.isPending}
         onConfirm={() => cancel.mutate()}
         onCancel={() => setConfirmOpen(false)}
+      />
+      <ConfirmModal
+        open={receiptOpen}
+        title={RECEIPT_TEXT.requesterConfirmTitle}
+        message={RECEIPT_TEXT.requesterConfirmBody(r.number)}
+        confirmLabel={RECEIPT_TEXT.confirm}
+        loading={confirmReceipt.isPending}
+        onConfirm={() => confirmReceipt.mutate()}
+        onCancel={() => setReceiptOpen(false)}
       />
     </div>
   );

@@ -8,12 +8,13 @@ import { formatThaiDateTime } from "@/lib/date";
 import { requisitionStatusLabel, requisitionStatusText, requisitionTypeLabel } from "@/lib/labels";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { FULFILLMENT_METHOD_LABEL, FUND_SOURCE_LABEL } from "@/constants/status-labels";
+import { receiptWaitingText } from "@/lib/receipt";
 import { HorizontalStatusTimeline, type StatusTimelineStep } from "@/components/patterns/HorizontalStatusTimeline";
 import { CardSection, DetailList } from "@/components/patterns/PageSections";
 
 interface StatusCardProps {
   requisition: Requisition;
-  officerActions?: { acknowledge?: ReactNode; prepare?: ReactNode };
+  officerActions?: { acknowledge?: ReactNode; prepare?: ReactNode; receive?: ReactNode };
   locationEditor?: ReactNode;
 }
 
@@ -74,6 +75,8 @@ export function RequisitionStatusCard({ requisition: r, officerActions, location
 }
 
 interface Step extends Omit<StatusTimelineStep, "detail"> {
+  /** Shown instead of the default text while the step has no time yet. */
+  waiting?: string;
   at: string | null | undefined;
   by?: string | null;
 }
@@ -86,6 +89,7 @@ const STATUS_RANK: Record<Requisition["status"], number> = {
   ASSIGNED: 3,
   OUT_FOR_DELIVERY: 4,
   DELIVERED: 5,
+  RECEIVED: 3, // pickup only: directly after PREPARED
   CANCELLED: -1,
 };
 
@@ -133,13 +137,23 @@ export function RequisitionTimeline({ requisition: r, officerActions }: Pick<Sta
         { key: "out", title: requisitionStatusLabel("OUT_FOR_DELIVERY"), at: d.outForDeliveryAt, by: courier, tone: reached("OUT_FOR_DELIVERY") ? "done" : "todo", current: r.status === "OUT_FOR_DELIVERY" },
         { key: "delivered", title: requisitionStatusLabel("DELIVERED"), at: d.deliveredAt, by: courier, tone: reached("DELIVERED") ? "done" : "todo", current: r.status === "DELIVERED" },
       );
+    } else {
+      steps.push({
+        key: "received",
+        title: requisitionStatusLabel("RECEIVED"),
+        at: r.receipt?.receivedAt,
+        tone: reached("RECEIVED") ? "done" : "todo",
+        current: r.status === "RECEIVED",
+        waiting: receiptWaitingText(r.status, Boolean(r.receipt?.officerConfirmedAt), Boolean(r.receipt?.requesterConfirmedAt)),
+        action: officerActions?.receive,
+      });
     }
   }
-  const timelineSteps = steps.map(({ at, by, ...step }) => ({
+  const timelineSteps = steps.map(({ at, by, waiting, ...step }) => ({
     ...step,
     detail: at
       ? <><time dateTime={at}>{formatThaiDateTime(at)}</time>{COMMON_TEXT.detailSuffix(by)}</>
-      : officerActions ? null : REQUISITIONS_TEXT.upcomingEvent,
+      : waiting ?? (officerActions ? null : REQUISITIONS_TEXT.upcomingEvent),
   }));
 
   return <HorizontalStatusTimeline label={REQUISITIONS_TEXT.timelineLabel} steps={timelineSteps} />;

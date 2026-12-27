@@ -15,6 +15,7 @@ import type {
   MaterialPage,
   MonthlyReport,
   NotificationList,
+  OfficerSupplyReviewPage,
   PurchaseRequest,
   PurchaseRequestPage,
   PurchaseRequestStatus,
@@ -25,8 +26,11 @@ import type {
   ReportBreakdown,
   RequesterBreakdown,
   Room,
+  SaveSupplyReviewRequest,
   StockReceipt,
   StockReceiptPage,
+  SupplyReview,
+  SupplyReviewSummary,
   UpdateMaterialRequest,
   UpdateProfileRequest,
   UpdateRequisitionLocationRequest,
@@ -49,6 +53,8 @@ export interface OfficerRequisitionQuery {
   location?: string;
   number?: string;
   status?: RequisitionStatus | "";
+  /** Only prepared pickups that both sides have not confirmed yet. */
+  awaitingReceipt?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -140,6 +146,9 @@ export const api = {
     apiFetch<Requisition>(`/requisitions/${id}/acknowledge`, { method: "POST", body }),
   prepareRequisition: (id: number) =>
     apiFetch<Requisition>(`/requisitions/${id}/prepare`, { method: "POST" }),
+  /** The signed-in role (officer or requester) decides which side confirms. */
+  confirmReceipt: (id: number) =>
+    apiFetch<Requisition>(`/requisitions/${id}/confirm-receipt`, { method: "POST" }),
   previewRequisitionPdf: (id: number, signal?: AbortSignal) => apiFetchPdf(`/requisitions/${id}/pdf`, { signal }),
   exportRequisitionPdf: (id: number, revision: string) =>
     apiFetchPdf(`/requisitions/${id}/pdf`, { method: "POST", body: { revision } }),
@@ -170,6 +179,14 @@ export const api = {
     apiFetch<StockReceiptPage>("/stock-receipts", {
       query: { materialId: materialId ?? undefined, page, pageSize },
     }),
+
+  /* supply reviews (รีวิววัสดุ) */
+  mySupplyReviews: () => apiFetch<SupplyReview[]>("/supply-reviews/mine"),
+  saveSupplyReview: (materialId: number, body: SaveSupplyReviewRequest) =>
+    apiFetch<SupplyReview>(`/supply-reviews/materials/${materialId}/mine`, { method: "PUT", body }),
+  supplyReviewSummary: () => apiFetch<SupplyReviewSummary[]>("/supply-reviews/summary"),
+  supplyReviews: (materialId: number, page = 1, pageSize = 10) =>
+    apiFetch<OfficerSupplyReviewPage>(`/supply-reviews/materials/${materialId}`, { query: { page, pageSize } }),
 
   /* notifications */
   notifications: () => apiFetch<NotificationList>("/notifications"),

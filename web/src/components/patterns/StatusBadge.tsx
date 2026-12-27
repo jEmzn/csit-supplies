@@ -20,6 +20,7 @@ const REQ_TONE: Record<RequisitionStatus, Tone> = {
   ASSIGNED: "ack",
   OUT_FOR_DELIVERY: "ack",
   DELIVERED: "done",
+  RECEIVED: "done",
   CANCELLED: "cancel",
 };
 const PR_TONE: Record<PurchaseRequestStatus, Tone> = {

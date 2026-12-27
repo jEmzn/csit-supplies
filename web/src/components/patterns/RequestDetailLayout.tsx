@@ -16,6 +16,7 @@ const STATUS_ICONS = {
   ASSIGNED: UserCheck,
   OUT_FOR_DELIVERY: Truck,
   DELIVERED: CircleCheckBig,
+  RECEIVED: CircleCheckBig,
   CANCELLED: CircleX,
 };
 

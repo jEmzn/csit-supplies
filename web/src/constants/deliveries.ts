@@ -89,4 +89,4 @@ export const DELIVERIES_TEXT = {
 } as const;
 
 /** Statuses at or after "prepared" (the requisition PDF stays available). */
-export const PREPARED_OR_LATER: RequisitionStatus[] = ["PREPARED", "ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED"];
+export const PREPARED_OR_LATER: RequisitionStatus[] = ["PREPARED", "ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED", "RECEIVED"];

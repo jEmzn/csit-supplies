@@ -15,6 +15,8 @@ import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { Pagination } from "@/components/patterns/ListPagination";
 import { StatusTabsList } from "@/components/patterns/StatusTabsList";
+import { Button } from "@/components/ui/shadcn/button";
+import { RECEIPT_TEXT } from "@/constants/supply-reviews";
 import { Tabs, TabsContent } from "@/components/ui/shadcn/tabs";
 import { RequisitionTable } from "./RequisitionTable";
 import { REQUISITION_REFRESH_MS, useRequisitionTabCounts, type RequisitionTab } from "./status-counts";
@@ -36,12 +38,16 @@ export function OfficerRequisitionsScreen() {
   const [requester, setRequester] = useState("");
   const [location, setLocation] = useState("");
   const [number, setNumber] = useState("");
+  const [awaitingReceipt, setAwaitingReceipt] = useState(false);
   const [page, setPage] = useState(1);
 
   const text = useDebouncedValue({ requester: requester.trim(), location: location.trim(), number: number.trim() }, 300);
 
+  // "จัดเตรียมเสร็จสิ้น" tab only: pickups that both sides have not confirmed yet
+  const onlyAwaiting = tab === "PREPARED" && awaitingReceipt;
+
   const q = useQuery({
-    queryKey: ["requisitions", "officer-list", { tab, month, ...text, page }],
+    queryKey: ["requisitions", "officer-list", { tab, month, ...text, page, onlyAwaiting }],
     queryFn: () =>
       api.requisitions({
         status: tab === "ALL" ? undefined : tab,
@@ -49,13 +55,14 @@ export function OfficerRequisitionsScreen() {
         requester: text.requester,
         location: text.location,
         number: text.number,
+        awaitingReceipt: onlyAwaiting || undefined,
         page,
         pageSize: PAGE_SIZE,
       }),
     placeholderData: (p) => p,
     refetchInterval: REQUISITION_REFRESH_MS,
   });
-  const counts = useRequisitionTabCounts(user?.id, q.isSuccess && !q.isPlaceholderData ? tab : null);
+  const counts = useRequisitionTabCounts(user?.id, q.isSuccess && !q.isPlaceholderData && !onlyAwaiting ? tab : null);
 
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -80,6 +87,18 @@ export function OfficerRequisitionsScreen() {
                   <TextField label={COMMON_TEXT.location} placeholder={REQUISITIONS_TEXT.searchLocation} value={location} onChange={(e) => reset(setLocation)(e.target.value)} data-testid="filter-location" id="filter-location" />
                   <TextField label={COMMON_TEXT.requisitionNumber} placeholder={REQUISITIONS_TEXT.searchRequisitionNumber} value={number} onChange={(e) => reset(setNumber)(e.target.value)} data-testid="filter-number" id="filter-number" />
                 </div>
+                {tab === "PREPARED" && (
+                  <Button
+                    size="sm"
+                    variant={awaitingReceipt ? "default" : "outline"}
+                    aria-pressed={awaitingReceipt}
+                    className="shrink-0 self-start"
+                    onClick={() => reset(setAwaitingReceipt)(!awaitingReceipt)}
+                    data-testid="filter-awaiting-receipt"
+                  >
+                    <PackageCheck aria-hidden />{RECEIPT_TEXT.awaitingFilter}
+                  </Button>
+                )}
 
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="requisition-list">
                   {q.isLoading ? (

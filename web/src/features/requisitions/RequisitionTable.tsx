@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { RequisitionSummary } from "@/api/types";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { formatThaiDate } from "@/lib/date";
+import { receiptWaitingText } from "@/lib/receipt";
 import { StatusBadge } from "@/components/patterns/StatusBadge";
 
 interface Props {
@@ -32,7 +33,9 @@ export function RequisitionTable({ items, basePath, showRequester }: Props) {
           </tr>
         </thead>
         <tbody>
-          {items.map((r) => (
+          {items.map((r) => {
+            const waiting = receiptWaitingText(r.status, r.officerConfirmedReceipt, r.requesterConfirmedReceipt);
+            return (
             <tr
               key={r.id}
               data-testid="requisition-row"
@@ -59,9 +62,11 @@ export function RequisitionTable({ items, basePath, showRequester }: Props) {
               </td>
               <td data-label={REQUISITIONS_TEXT.timelineLabel}>
                 <StatusBadge status={r.status} fulfillmentMethod={r.fulfillmentMethod} />
+                {waiting && <span className="mt-1 block text-xs text-muted" data-testid="receipt-waiting">{waiting}</span>}
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </TableViewport>

@@ -42,6 +42,7 @@ export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
   ASSIGNED: "ผู้จัดส่งรับงานแล้ว",
   OUT_FOR_DELIVERY: "กำลังจัดส่ง",
   DELIVERED: "จัดส่งแล้ว",
+  RECEIVED: "รับวัสดุแล้ว",
   CANCELLED: COMMON_TEXT.cancel,
 };
 
@@ -83,4 +84,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   NEW_DELIVERY_JOB: "งานจัดส่งใหม่",
   DELIVERY_STARTED: "เริ่มจัดส่งแล้ว",
   DELIVERED: "จัดส่งแล้ว",
+  RECEIPT_CONFIRMED_BY_OFFICER: "รอคุณยืนยันการรับวัสดุ",
+  RECEIPT_CONFIRMED_BY_REQUESTER: "ผู้เบิกยืนยันการรับวัสดุ",
+  SUPPLY_REVIEW_REMINDER: "รีวิววัสดุ",
 };

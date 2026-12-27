@@ -1,0 +1,36 @@
+/** ยืนยันการรับวัสดุ (มารับเอง) */
+export const RECEIPT_TEXT = {
+  officerAction: "ผู้เบิกมารับแล้ว",
+  requesterAction: "ยืนยันการรับวัสดุ",
+  confirm: "ยืนยันการรับ",
+  officerConfirmTitle: "ยืนยันว่าผู้เบิกมารับแล้ว",
+  officerConfirmBody: (number: string, requester: string) => `${requester} มารับวัสดุตามใบเบิก ${number} แล้วใช่หรือไม่ เมื่อยืนยันแล้วจะย้อนกลับไม่ได้`,
+  requesterConfirmTitle: "ยืนยันการรับวัสดุ",
+  requesterConfirmBody: (number: string) => `คุณได้รับวัสดุตามใบเบิก ${number} แล้วใช่หรือไม่ เมื่อยืนยันแล้วจะย้อนกลับไม่ได้`,
+  waitingOfficer: "รอเจ้าหน้าที่ยืนยันการรับ",
+  waitingRequester: "รอผู้เบิกยืนยันการรับ",
+  awaitingFilter: "รอยืนยันการรับ",
+} as const;
+
+export const REVIEW_COMMENT_MAX = 500;
+
+export const SUPPLY_REVIEW_TEXT = {
+  title: "รีวิววัสดุ",
+  edit: "แก้ไข",
+  editLabel: (name: string) => `แก้ไขรีวิว ${name}`,
+  writeLabel: (name: string) => `รีวิววัสดุ ${name}`,
+  rating: "คุณภาพของวัสดุ",
+  starOption: (stars: number) => `${stars} ดาว`,
+  starsLabel: (stars: number) => `${stars} จาก 5 ดาว`,
+  ratingRequired: "กรุณาให้คะแนน 1 ถึง 5 ดาว",
+  comment: "ความเห็นเพิ่มเติม",
+  commentHint: (length: number) => `ไม่บังคับ (${length}/${REVIEW_COMMENT_MAX} ตัวอักษร)`,
+  visibility: "เจ้าหน้าที่พัสดุจะเห็นชื่อและรีวิวของคุณ เพื่อใช้ตัดสินใจซื้อครั้งต่อไป ผู้เบิกคนอื่นไม่เห็น",
+  reload: "โหลดรีวิวใหม่",
+  save: "บันทึกรีวิว",
+  saved: "บันทึกรีวิววัสดุแล้ว",
+  count: (count: number) => `(${count} รีวิว)`,
+  openList: (name: string, average: string, count: number) => `ดูรีวิว ${name} เฉลี่ย ${average} ดาว จาก ${count} รีวิว`,
+  listTitle: (name: string) => `รีวิว ${name}`,
+  noComment: "ไม่มีความเห็นเพิ่มเติม",
+} as const;

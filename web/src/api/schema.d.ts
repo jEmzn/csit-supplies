@@ -452,8 +452,10 @@ export interface paths {
                     location?: string;
                     /** @description เลขที่ใบเบิก (contains) */
                     number?: string;
-                    /** @description PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ด้วย (สถานะอื่นกรองตรงตัว) */
+                    /** @description PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED / RECEIVED ด้วย (สถานะอื่นกรองตรงตัว) */
                     status?: components["schemas"]["RequisitionStatus"];
+                    /** @description true = เฉพาะใบ PICKUP + PREPARED ที่ยังยืนยันการรับไม่ครบ 2 ฝ่าย */
+                    awaitingReceipt?: boolean;
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
                 };
@@ -801,6 +803,55 @@ export interface paths {
          * @description Role: OFFICER
          *     status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก
          *     (PICKUP: มารับของได้ / DELIVERY: รอจัดส่ง) และถ้าเป็น DELIVERY สร้าง `NEW_DELIVERY_JOB` ให้ COURIER ทุกคน (เข้าคิวงานจัดส่ง)
+         *     ไม่กระทบยอดคงเหลือ
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}/confirm-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ยืนยันการรับวัสดุแบบมารับเอง (BR-R1)
+         * @description Role: OFFICER (ใบใดก็ได้) หรือ REQUESTER (เจ้าของใบเท่านั้น คนอื่นตอบ 404) ระบบรู้ฝ่ายจาก role
+         *     ใบต้องเป็น PICKUP + PREPARED แต่ละฝ่ายกดได้ครั้งเดียวและย้อนกลับไม่ได้
+         *     - ฝ่ายแรก: status ยังเป็น PREPARED และแจ้งอีกฝ่าย (`RECEIPT_CONFIRMED_BY_OFFICER` / `RECEIPT_CONFIRMED_BY_REQUESTER`)
+         *     - ฝ่ายที่สอง: status → RECEIVED, receivedAt = now และแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
          *     ไม่กระทบยอดคงเหลือ
          */
         post: {
@@ -1873,6 +1924,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supply-reviews/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รีวิววัสดุทั้งหมดของฉัน
+         * @description Role: REQUESTER — มีได้ไม่เกิน 1 รีวิวต่อวัสดุ จึงไม่แบ่งหน้า
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplyReview"][];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supply-reviews/materials/{materialId}/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ส่งหรือแก้รีวิววัสดุของฉัน (BR-R3)
+         * @description Role: REQUESTER — ครั้งแรกสร้างรีวิว ครั้งต่อไปแก้รีวิวเดิม
+         *     ต้องเคยได้รับวัสดุนี้ (issuedQty > 0 ในใบ RECEIVED หรือ DELIVERED ของตนเอง) ไม่เช่นนั้นตอบ 409
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    materialId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveSupplyReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplyReview"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supply-reviews/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ดาวเฉลี่ยและจำนวนรีวิวของวัสดุแต่ละรายการ
+         * @description Role: OFFICER — ส่งเฉพาะวัสดุที่มีรีวิวแล้ว
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplyReviewSummary"][];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supply-reviews/materials/{materialId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รีวิวทั้งหมดของวัสดุ พร้อมชื่อผู้รีวิว
+         * @description Role: OFFICER — เรียงตามวันที่แก้ล่าสุด ใหม่ → เก่า
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    pageSize?: components["parameters"]["PageSize"];
+                };
+                header?: never;
+                path: {
+                    materialId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfficerSupplyReviewPage"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -2265,10 +2496,10 @@ export interface components {
          */
         FundSource: "STATE_BUDGET" | "REVENUE";
         /**
-         * @description ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ใช้เฉพาะ fulfillmentMethod = DELIVERY
+         * @description ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ใช้เฉพาะ fulfillmentMethod = DELIVERY ส่วน RECEIVED ใช้เฉพาะ PICKUP
          * @enum {string}
          */
-        RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "ASSIGNED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+        RequisitionStatus: "PENDING" | "ACKNOWLEDGED" | "PREPARED" | "ASSIGNED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "RECEIVED" | "CANCELLED";
         /**
          * @description PICKUP = มารับเอง (ค่าเริ่มต้น), DELIVERY = ให้จัดส่ง
          * @enum {string}
@@ -2286,7 +2517,7 @@ export interface components {
         /** @enum {string} */
         PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE" | "CANCELLED";
         /** @enum {string} */
-        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED" | "NEW_DELIVERY_JOB" | "DELIVERY_STARTED" | "DELIVERED";
+        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED" | "NEW_DELIVERY_JOB" | "DELIVERY_STARTED" | "DELIVERED" | "RECEIPT_CONFIRMED_BY_OFFICER" | "RECEIPT_CONFIRMED_BY_REQUESTER" | "SUPPLY_REVIEW_REMINDER";
         /** @enum {string} */
         ErrorCode: "VALIDATION_ERROR" | "INVALID_CREDENTIALS" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INSUFFICIENT_AVAILABLE" | "INVALID_STATUS_TRANSITION" | "INTERNAL_ERROR";
         ErrorResponse: {
@@ -2648,6 +2879,8 @@ export interface components {
             fulfillmentMethod?: components["schemas"]["FulfillmentMethod"];
             /** @description null เมื่อ fulfillmentMethod = PICKUP */
             delivery?: components["schemas"]["DeliveryInfo"] | null;
+            /** @description การยืนยันการรับวัสดุ (null เมื่อ fulfillmentMethod = DELIVERY) */
+            receipt?: components["schemas"]["ReceiptInfo"] | null;
             items: components["schemas"]["RequisitionItem"][];
         };
         DeliveryPhotoRef: {
@@ -2695,6 +2928,46 @@ export interface components {
             deliveredAt?: string | null;
             due?: components["schemas"]["DeliveryDue"] | null;
         };
+        ReceiptInfo: {
+            /** Format: date-time */
+            officerConfirmedAt: string | null;
+            officerConfirmedBy: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            requesterConfirmedAt: string | null;
+            /**
+             * Format: date-time
+             * @description เวลาที่ยืนยันครบทั้ง 2 ฝ่าย
+             */
+            receivedAt: string | null;
+        };
+        SaveSupplyReviewRequest: {
+            rating: number;
+            comment?: string | null;
+        };
+        SupplyReview: {
+            materialId: number;
+            rating: number;
+            comment: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OfficerSupplyReview: components["schemas"]["SupplyReview"] & {
+            reviewer: components["schemas"]["UserRef"];
+        };
+        OfficerSupplyReviewPage: {
+            items: components["schemas"]["OfficerSupplyReview"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        SupplyReviewSummary: {
+            materialId: number;
+            /** @description ปัดทศนิยม 1 ตำแหน่ง */
+            averageRating: number;
+            reviewCount: number;
+        };
         CourierAvailability: {
             /** @description true = พร้อมรับงาน, false = ไม่พร้อมรับงาน (ค่าเริ่มต้น) */
             available: boolean;
@@ -2728,6 +3001,10 @@ export interface components {
             fulfillmentMethod?: components["schemas"]["FulfillmentMethod"];
             /** Format: date */
             deliveryDate?: string | null;
+            /** @description เจ้าหน้าที่ยืนยันการรับแล้ว */
+            officerConfirmedReceipt?: boolean;
+            /** @description ผู้เบิกยืนยันการรับแล้ว */
+            requesterConfirmedReceipt?: boolean;
         };
         /**
          * @example {

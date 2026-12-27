@@ -52,6 +52,12 @@ export type DeliveryInfo = S["DeliveryInfo"];
 export type DeliveryPhotoRef = S["DeliveryPhotoRef"];
 export type DeliveryJob = S["DeliveryJob"];
 export type CourierAvailability = S["CourierAvailability"];
+export type ReceiptInfo = S["ReceiptInfo"];
+export type SupplyReview = S["SupplyReview"];
+export type SaveSupplyReviewRequest = S["SaveSupplyReviewRequest"];
+export type SupplyReviewSummary = S["SupplyReviewSummary"];
+export type OfficerSupplyReview = S["OfficerSupplyReview"];
+export type OfficerSupplyReviewPage = S["OfficerSupplyReviewPage"];
 export type DeliveryJobPage = S["DeliveryJobPage"];
 
 export type InsufficientItem = {

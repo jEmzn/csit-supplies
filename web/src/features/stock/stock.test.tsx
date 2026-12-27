@@ -240,7 +240,7 @@ describe("StockScreen (S-10)", () => {
 
   it("previews a local image and uploads the file with the edit", async () => {
     const fetchImageEdit = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      const body = init?.method === "PATCH" ? paper : String(input).endsWith("/categories") ? base()["GET /categories"].body : list;
+      const body = init?.method === "PATCH" ? paper : String(input).endsWith("/supply-reviews/summary") ? [] : String(input).endsWith("/categories") ? base()["GET /categories"].body : list;
       return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
     });
     vi.stubGlobal("fetch", fetchImageEdit);

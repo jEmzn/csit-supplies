@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/Asyn
 import { Pagination } from "@/components/patterns/ListPagination";
 import { Tabs } from "@/components/patterns/FilterTabs";
 import { Pill } from "@/components/patterns/StatusBadge";
+import { SupplyRating, useSupplyRatings } from "@/features/supply-reviews/SupplyRating";
 import { RemoveMaterialDialog } from "./MaterialDialogs";
 import { MaterialFormDialog } from "./MaterialFormDialog";
 import { ReceiveModal } from "./ReceiveModal";
@@ -38,6 +39,7 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const q = useDebouncedValue(search.trim(), 300);
+  const ratings = useSupplyRatings();
   const list = useQuery({
     queryKey: ["materials", "stock", q, categoryId],
     queryFn: () => api.materials({ q, categoryId: categoryId ? Number(categoryId) : undefined, pageSize: 100 }),
@@ -91,6 +93,7 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
                         <div className="min-w-0 wrap-break-word">
                           <span className="font-semibold">{m.name}</span>
                           {m.model && <span className="block text-sm text-muted">{m.model}</span>}
+                          <SupplyRating materialId={m.id} materialName={m.name} summary={ratings.get(m.id)} />
                           {m.lowStock && (
                             <span className="mt-1 block">
                               <Pill tone={m.balance === 0 ? "danger" : "warn"} className="text-xs" data-testid="stock-low-badge">

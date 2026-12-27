@@ -17,6 +17,7 @@ import { RequestDetailHeading, RequestDetailLayout } from "@/components/patterns
 import { Pill, StatusBadge } from "@/components/patterns/StatusBadge";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { Button } from "@/components/ui/shadcn/button";
+import { SupplyRating, useSupplyRatings } from "@/features/supply-reviews/SupplyRating";
 import { purchaseMaterials } from "./purchase-materials";
 
 type TimelineAction = { status: PurchaseRequestStatus; content: ReactNode };
@@ -43,6 +44,7 @@ export function PurchaseRequestDetails({ request, backHref, officer = false, tim
     queryFn: api.allMaterials,
     enabled: hasCatalogueItems,
   });
+  const ratings = useSupplyRatings(showReceipt);
   const imageById = new Map(materials.data?.map((material) => [material.id, material.imageUrl]));
   const steps: { status: PurchaseRequestStatus; at: string | null | undefined; by?: string }[] = request.status === "CANCELLED"
     ? [
@@ -104,7 +106,10 @@ export function PurchaseRequestDetails({ request, backHref, officer = false, tim
             <td data-label="">
               <div className="flex items-center gap-2 text-left md:gap-3">
                 <MaterialThumbnail src={item.materialId === null ? undefined : imageById.get(item.materialId)} />
-                <span className="min-w-0 font-semibold wrap-break-word" data-testid="pr-material">{item.materialName}</span>
+                <div className="min-w-0 wrap-break-word">
+                  <span className="font-semibold" data-testid="pr-material">{item.materialName}</span>
+                  {item.materialId !== null && <SupplyRating materialId={item.materialId} materialName={item.materialName} summary={ratings.get(item.materialId)} />}
+                </div>
               </div>
             </td>
             <td data-label={PURCHASE_TEXT.materialType}>

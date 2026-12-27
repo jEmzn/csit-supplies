@@ -72,6 +72,9 @@ describe("notification navigation by type (01-domain.md)", () => {
     ["NEW_PURCHASE_REQUEST", "/officer/purchase-requests/9"],
     ["PURCHASE_REQUEST_DONE", "/requisitions/status?tab=purchases"],
     ["REQUISITION_AUTO_CREATED", "/requisitions/9"],
+    ["RECEIPT_CONFIRMED_BY_OFFICER", "/requisitions/9"],
+    ["RECEIPT_CONFIRMED_BY_REQUESTER", "/officer/requisitions/9"],
+    ["SUPPLY_REVIEW_REMINDER", "/requisitions/9"],
   ] as const)("%s -> %s", (type, href) => {
     expect(notificationHref({ type, refId: 9 })).toBe(href);
   });
