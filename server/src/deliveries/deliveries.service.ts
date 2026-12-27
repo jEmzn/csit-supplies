@@ -15,6 +15,7 @@ import {
   requisitionInclude,
   toRequisitionDto,
 } from '../requisitions/requisition.mapper';
+import { SupplyReviewsService } from '../supply-reviews/supply-reviews.service';
 import { CourierAvailabilityService } from './courier-availability.service';
 import { deliveryJobInclude, DeliveryJobDto, toDeliveryJobDto } from './delivery.mapper';
 import {
@@ -52,6 +53,7 @@ export class DeliveriesService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly availability: CourierAvailabilityService,
+    private readonly supplyReviews: SupplyReviewsService,
   ) {}
 
   // ---------------------------------------------------------------- queries
@@ -225,6 +227,7 @@ export class DeliveriesService {
         refId: id,
         message: NotificationMessages.delivered(r.number, dropOff),
       });
+      await this.supplyReviews.remindInTx(tx, id);
     });
     return this.getDto(id);
   }

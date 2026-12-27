@@ -18,8 +18,8 @@ function documentRevision(
   signatures: RequisitionDocumentSignatures,
   requesterSignature?: Uint8Array,
 ) {
-  // delivery progress (status / courier / evidence) is not printed, so it must not change the revision
-  const { status: _status, delivery: _delivery, ...printed } = requisition;
+  // delivery and receipt progress (status / courier / evidence / confirmations) is not printed, so it must not change the revision
+  const { status: _status, delivery: _delivery, receipt: _receipt, ...printed } = requisition;
   return createHash('sha256')
     .update(
       JSON.stringify([

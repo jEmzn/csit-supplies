@@ -226,6 +226,7 @@ const REQUISITIONS: SeedRequisition[] = [
 const TABLES = [
   'Budget',
   'Notification',
+  'SupplyReview',
   'DeliveryPhoto',
   'PurchaseRequestItem',
   'PurchaseRequest',

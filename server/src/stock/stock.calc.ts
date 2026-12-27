@@ -26,13 +26,14 @@ export interface ItemRow {
   status: RequisitionStatus;
 }
 
-/** Requisition statuses whose issuedQty has left the store (incl. every delivery stage). */
+/** Requisition statuses whose issuedQty has left the store (incl. every delivery stage and receipt). */
 export const ISSUED_STATUSES: RequisitionStatus[] = [
   'ACKNOWLEDGED',
   'PREPARED',
   'ASSIGNED',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
+  'RECEIVED',
 ];
 
 /**

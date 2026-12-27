@@ -35,6 +35,7 @@ enum RequisitionStatus {
   ASSIGNED
   OUT_FOR_DELIVERY
   DELIVERED
+  RECEIVED // มารับเอง: เจ้าหน้าที่และผู้เบิกยืนยันการรับครบทั้ง 2 ฝ่าย (BR-R1)
   CANCELLED
 }
 
@@ -75,6 +76,9 @@ enum NotificationType {
   NEW_DELIVERY_JOB
   DELIVERY_STARTED
   DELIVERED
+  RECEIPT_CONFIRMED_BY_OFFICER
+  RECEIPT_CONFIRMED_BY_REQUESTER
+  SUPPLY_REVIEW_REMINDER
 }
 
 enum NotificationRefType {
@@ -98,6 +102,7 @@ model User {
   acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
   preparedRequisitions     Requisition[]     @relation("RequisitionPreparedBy")
   deliveryJobs             Requisition[]     @relation("RequisitionCourier")
+  confirmedReceipts        Requisition[]     @relation("RequisitionReceiptOfficer")
   purchaseRequests         PurchaseRequest[] @relation("PurchaseRequestRequester")
   startedPurchaseReqs      PurchaseRequest[] @relation("PurchaseRequestStartedBy")
   completedPurchaseReqs    PurchaseRequest[] @relation("PurchaseRequestCompletedBy")
@@ -105,6 +110,7 @@ model User {
   openingStocks            OpeningStock[]
   notifications            Notification[]
   budgets                  Budget[]
+  supplyReviews            SupplyReview[]
 }
 
 model Category {
@@ -142,6 +148,7 @@ model Material {
   requisitionItems     RequisitionItem[]
   purchaseRequests     PurchaseRequest[]
   purchaseRequestItems PurchaseRequestItem[]
+  supplyReviews        SupplyReview[]
 }
 
 model MaterialImage {
@@ -213,6 +220,13 @@ model Requisition {
   deliveredAt           DateTime?
   deliveryResultNote    String?
 
+  // ---- receipt confirmation (BR-R1); all null when fulfillmentMethod = DELIVERY
+  officerConfirmedAt   DateTime?
+  officerConfirmedById Int?
+  officerConfirmedBy   User?     @relation("RequisitionReceiptOfficer", fields: [officerConfirmedById], references: [id])
+  requesterConfirmedAt DateTime?
+  receivedAt           DateTime? // set once, when the second side confirms
+
   items              RequisitionItem[]
   deliveryPhotos     DeliveryPhoto[]
   purchaseRequest    PurchaseRequest?               @relation("PurchaseRequestRequisition")
@@ -222,6 +236,23 @@ model Requisition {
   @@index([requesterId])
   @@index([status])
   @@index([courierId])
+}
+
+/// รีวิววัสดุ: ความเห็นของผู้เบิกต่อคุณภาพของวัสดุที่ได้รับแล้ว (1 คนต่อ 1 วัสดุ แก้ได้ ลบไม่ได้)
+/// Supply = the existing Material; only new code uses the word Supply.
+model SupplyReview {
+  id         Int      @id @default(autoincrement())
+  reviewerId Int
+  reviewer   User     @relation(fields: [reviewerId], references: [id])
+  materialId Int
+  material   Material @relation(fields: [materialId], references: [id])
+  rating     Int // 1-5
+  comment    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([reviewerId, materialId])
+  @@index([materialId])
 }
 
 /// Delivery evidence photo (exactly 1 for a DROP_OFF requisition), stored like MaterialImage.

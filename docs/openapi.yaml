@@ -30,6 +30,7 @@ tags:
   - name: Reports
   - name: Deliveries
   - name: Dashboard
+  - name: SupplyReviews
 
 paths:
   /auth/login:
@@ -342,9 +343,13 @@ paths:
           schema: { type: string }
         - name: status
           in: query
-          description: PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ด้วย (สถานะอื่นกรองตรงตัว)
+          description: PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED / RECEIVED ด้วย (สถานะอื่นกรองตรงตัว)
           schema:
             $ref: '#/components/schemas/RequisitionStatus'
+        - name: awaitingReceipt
+          in: query
+          description: true = เฉพาะใบ PICKUP + PREPARED ที่ยังยืนยันการรับไม่ครบ 2 ฝ่าย
+          schema: { type: boolean }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -501,6 +506,34 @@ paths:
         Role: OFFICER
         status → PREPARED, preparedAt = now, preparedBy → สร้าง Notification `REQUISITION_PREPARED` ให้ผู้เบิก
         (PICKUP: มารับของได้ / DELIVERY: รอจัดส่ง) และถ้าเป็น DELIVERY สร้าง `NEW_DELIVERY_JOB` ให้ COURIER ทุกคน (เข้าคิวงานจัดส่ง)
+        ไม่กระทบยอดคงเหลือ
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /requisitions/{id}/confirm-receipt:
+    post:
+      tags: [Requisitions]
+      summary: ยืนยันการรับวัสดุแบบมารับเอง (BR-R1)
+      description: |
+        Role: OFFICER (ใบใดก็ได้) หรือ REQUESTER (เจ้าของใบเท่านั้น คนอื่นตอบ 404) ระบบรู้ฝ่ายจาก role
+        ใบต้องเป็น PICKUP + PREPARED แต่ละฝ่ายกดได้ครั้งเดียวและย้อนกลับไม่ได้
+        - ฝ่ายแรก: status ยังเป็น PREPARED และแจ้งอีกฝ่าย (`RECEIPT_CONFIRMED_BY_OFFICER` / `RECEIPT_CONFIRMED_BY_REQUESTER`)
+        - ฝ่ายที่สอง: status → RECEIVED, receivedAt = now และแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
         ไม่กระทบยอดคงเหลือ
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -1129,6 +1162,106 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /supply-reviews/mine:
+    get:
+      tags: [SupplyReviews]
+      summary: รีวิววัสดุทั้งหมดของฉัน
+      description: 'Role: REQUESTER — มีได้ไม่เกิน 1 รีวิวต่อวัสดุ จึงไม่แบ่งหน้า'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupplyReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /supply-reviews/materials/{materialId}/mine:
+    put:
+      tags: [SupplyReviews]
+      summary: ส่งหรือแก้รีวิววัสดุของฉัน (BR-R3)
+      description: |
+        Role: REQUESTER — ครั้งแรกสร้างรีวิว ครั้งต่อไปแก้รีวิวเดิม
+        ต้องเคยได้รับวัสดุนี้ (issuedQty > 0 ในใบ RECEIVED หรือ DELIVERED ของตนเอง) ไม่เช่นนั้นตอบ 409
+      parameters:
+        - name: materialId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveSupplyReviewRequest'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyReview'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /supply-reviews/summary:
+    get:
+      tags: [SupplyReviews]
+      summary: ดาวเฉลี่ยและจำนวนรีวิวของวัสดุแต่ละรายการ
+      description: 'Role: OFFICER — ส่งเฉพาะวัสดุที่มีรีวิวแล้ว'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupplyReviewSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /supply-reviews/materials/{materialId}:
+    get:
+      tags: [SupplyReviews]
+      summary: รีวิวทั้งหมดของวัสดุ พร้อมชื่อผู้รีวิว
+      description: 'Role: OFFICER — เรียงตามวันที่แก้ล่าสุด ใหม่ → เก่า'
+      parameters:
+        - name: materialId
+          in: path
+          required: true
+          schema: { type: integer }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficerSupplyReviewPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /notifications:
     get:
       tags: [Notifications]
@@ -1444,8 +1577,8 @@ components:
       description: แหล่งเงิน — STATE_BUDGET งบประมาณแผ่นดิน, REVENUE เงินรายได้ (เจ้าหน้าที่พัสดุเลือกตอนรับทราบใบเบิก)
     RequisitionStatus:
       type: string
-      enum: [PENDING, ACKNOWLEDGED, PREPARED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, CANCELLED]
-      description: ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ใช้เฉพาะ fulfillmentMethod = DELIVERY
+      enum: [PENDING, ACKNOWLEDGED, PREPARED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, RECEIVED, CANCELLED]
+      description: ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ใช้เฉพาะ fulfillmentMethod = DELIVERY ส่วน RECEIVED ใช้เฉพาะ PICKUP
     FulfillmentMethod:
       type: string
       enum: [PICKUP, DELIVERY]
@@ -1476,6 +1609,9 @@ components:
         - NEW_DELIVERY_JOB
         - DELIVERY_STARTED
         - DELIVERED
+        - RECEIPT_CONFIRMED_BY_OFFICER
+        - RECEIPT_CONFIRMED_BY_REQUESTER
+        - SUPPLY_REVIEW_REMINDER
     ErrorCode:
       type: string
       enum:
@@ -1851,6 +1987,11 @@ components:
             - $ref: '#/components/schemas/DeliveryInfo'
           nullable: true
           description: null เมื่อ fulfillmentMethod = PICKUP
+        receipt:
+          allOf:
+            - $ref: '#/components/schemas/ReceiptInfo'
+          nullable: true
+          description: การยืนยันการรับวัสดุ (null เมื่อ fulfillmentMethod = DELIVERY)
         items:
           type: array
           items:
@@ -1949,6 +2090,58 @@ components:
           allOf:
             - $ref: '#/components/schemas/DeliveryDue'
           nullable: true
+    ReceiptInfo:
+      type: object
+      required: [officerConfirmedAt, officerConfirmedBy, requesterConfirmedAt, receivedAt]
+      properties:
+        officerConfirmedAt: { type: string, format: date-time, nullable: true }
+        officerConfirmedBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        requesterConfirmedAt: { type: string, format: date-time, nullable: true }
+        receivedAt: { type: string, format: date-time, nullable: true, description: เวลาที่ยืนยันครบทั้ง 2 ฝ่าย }
+    SaveSupplyReviewRequest:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 500, nullable: true }
+    SupplyReview:
+      type: object
+      required: [materialId, rating, comment, createdAt, updatedAt]
+      properties:
+        materialId: { type: integer }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OfficerSupplyReview:
+      allOf:
+        - $ref: '#/components/schemas/SupplyReview'
+        - type: object
+          required: [reviewer]
+          properties:
+            reviewer:
+              $ref: '#/components/schemas/UserRef'
+    OfficerSupplyReviewPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfficerSupplyReview'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    SupplyReviewSummary:
+      type: object
+      required: [materialId, averageRating, reviewCount]
+      properties:
+        materialId: { type: integer }
+        averageRating: { type: number, description: ปัดทศนิยม 1 ตำแหน่ง }
+        reviewCount: { type: integer }
     CourierAvailability:
       type: object
       required: [available]
@@ -1990,6 +2183,8 @@ components:
         fulfillmentMethod:
           $ref: '#/components/schemas/FulfillmentMethod'
         deliveryDate: { type: string, format: date, nullable: true }
+        officerConfirmedReceipt: { type: boolean, description: เจ้าหน้าที่ยืนยันการรับแล้ว }
+        requesterConfirmedReceipt: { type: boolean, description: ผู้เบิกยืนยันการรับแล้ว }
     RequisitionSummaryPage:
       type: object
       required: [items, total, page, pageSize]

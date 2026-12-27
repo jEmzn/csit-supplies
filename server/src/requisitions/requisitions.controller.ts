@@ -130,6 +130,14 @@ export class RequisitionsController {
     return this.requisitions.prepare(user, id);
   }
 
+  /** BR-R1: the officer and the requester each confirm the pickup; the role decides the side. */
+  @Post(':id/confirm-receipt')
+  @HttpCode(200)
+  @Roles('REQUESTER', 'OFFICER')
+  confirmReceipt(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.requisitions.confirmReceipt(user, id);
+  }
+
   @Get(':id/pdf')
   @Header('Cache-Control', 'no-store')
   @Roles('OFFICER')

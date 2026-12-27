@@ -12,6 +12,7 @@ export const requisitionInclude = {
   deliveryPhotos: { select: { id: true }, orderBy: { id: 'asc' } },
   acknowledgedBy: userRef,
   preparedBy: userRef,
+  officerConfirmedBy: userRef,
   purchaseRequest: { select: { id: true } },
   items: { include: { material: true }, orderBy: { id: 'asc' } },
 } satisfies Prisma.RequisitionInclude;
@@ -53,6 +54,17 @@ export function toDeliveryInfo(r: RequisitionWithRelations) {
   };
 }
 
+/** `ReceiptInfo` schema of openapi.yaml; null for DELIVERY (the courier's confirmation is enough). */
+export function toReceiptInfo(r: RequisitionWithRelations) {
+  if (r.fulfillmentMethod !== 'PICKUP') return null;
+  return {
+    officerConfirmedAt: toBangkokIsoOrNull(r.officerConfirmedAt),
+    officerConfirmedBy: r.officerConfirmedBy,
+    requesterConfirmedAt: toBangkokIsoOrNull(r.requesterConfirmedAt),
+    receivedAt: toBangkokIsoOrNull(r.receivedAt),
+  };
+}
+
 /** `Requisition` schema of openapi.yaml. */
 export function toRequisitionDto(r: RequisitionWithRelations) {
   return {
@@ -78,6 +90,7 @@ export function toRequisitionDto(r: RequisitionWithRelations) {
     purchaseRequestId: r.purchaseRequest?.id ?? null,
     fulfillmentMethod: r.fulfillmentMethod,
     delivery: toDeliveryInfo(r),
+    receipt: toReceiptInfo(r),
     items: r.items.map((i) => ({
       materialId: i.materialId,
       materialCode: i.material.code,
@@ -105,6 +118,8 @@ export function toRequisitionSummaryDto(r: RequisitionWithSummary) {
     itemCount: r._count.items,
     fulfillmentMethod: r.fulfillmentMethod,
     deliveryDate: r.deliveryDate,
+    officerConfirmedReceipt: r.officerConfirmedAt !== null,
+    requesterConfirmedReceipt: r.requesterConfirmedAt !== null,
   };
 }
 export type RequisitionSummaryDto = ReturnType<typeof toRequisitionSummaryDto>;

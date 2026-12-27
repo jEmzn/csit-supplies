@@ -50,6 +50,12 @@ export const NotificationMessages = {
     dropOff
       ? `ใบเบิกวัสดุ ${number} จัดส่งแล้ว (วางไว้ ณ จุดที่ระบุ ดูรูปหลักฐานได้ในใบเบิก)`
       : `ใบเบิกวัสดุ ${number} จัดส่งถึงมือแล้ว`,
+  receiptConfirmedByOfficer: (number: string) =>
+    `เจ้าหน้าที่พัสดุยืนยันว่าคุณมารับวัสดุตามใบเบิก ${number} แล้ว กรุณากดยืนยันการรับวัสดุ`,
+  receiptConfirmedByRequester: (number: string, requesterName: string) =>
+    `${requesterName} ยืนยันว่ารับวัสดุตามใบเบิก ${number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว`,
+  supplyReviewReminder: (number: string, count: number) =>
+    `ได้รับวัสดุตามใบเบิก ${number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ ${count} รายการ`,
   requisitionAutoCreated: (number: string, purchaseCode: string) =>
     `ระบบสร้างใบเบิกวัสดุ ${number} ให้แล้วจากคำขอจัดซื้อเพิ่ม ${purchaseCode} รอเจ้าหน้าที่พัสดุรับทราบ`,
 };

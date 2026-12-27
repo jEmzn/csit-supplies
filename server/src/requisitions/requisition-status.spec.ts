@@ -10,6 +10,7 @@ describe('requisition status transitions', () => {
     'ASSIGNED',
     'OUT_FOR_DELIVERY',
     'DELIVERED',
+    'RECEIVED',
     'CANCELLED',
   ];
   const allowed: Record<RequisitionAction, RequisitionStatus> = {
@@ -20,6 +21,7 @@ describe('requisition status transitions', () => {
     release: 'ASSIGNED',
     start: 'ASSIGNED',
     deliver: 'OUT_FOR_DELIVERY',
+    receive: 'PREPARED',
   };
   const target: Record<RequisitionAction, RequisitionStatus> = {
     cancel: 'CANCELLED',
@@ -29,6 +31,7 @@ describe('requisition status transitions', () => {
     release: 'PREPARED',
     start: 'OUT_FOR_DELIVERY',
     deliver: 'DELIVERED',
+    receive: 'RECEIVED',
   };
 
   for (const action of Object.keys(allowed) as RequisitionAction[]) {

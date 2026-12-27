@@ -110,6 +110,12 @@ describe('Requisitions (e2e)', () => {
         purchaseRequestId: null,
         fulfillmentMethod: 'PICKUP',
         delivery: null,
+        receipt: {
+          officerConfirmedAt: null,
+          officerConfirmedBy: null,
+          requesterConfirmedAt: null,
+          receivedAt: null,
+        },
         items: [
           {
             materialId: 1,
@@ -345,6 +351,8 @@ describe('Requisitions (e2e)', () => {
         itemCount: 1,
         fulfillmentMethod: 'PICKUP',
         deliveryDate: null,
+        officerConfirmedReceipt: false,
+        requesterConfirmedReceipt: false,
       });
     });
 

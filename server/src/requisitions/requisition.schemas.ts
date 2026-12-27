@@ -5,6 +5,7 @@ import {
   optionalText,
   paginationShape,
   positiveInt,
+  queryBool,
   queryText,
 } from '../common/validation/common-schemas';
 
@@ -15,6 +16,7 @@ const REQUISITION_STATUSES = [
   'ASSIGNED',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
+  'RECEIVED',
   'CANCELLED',
 ] as const;
 
@@ -119,6 +121,8 @@ export const listRequisitionsSchema = z.object({
       .enum(REQUISITION_STATUSES, { error: `ค่าที่ใช้ได้: ${REQUISITION_STATUSES.join(', ')}` })
       .optional(),
   ),
+  /** true = PREPARED pickups whose receipt is not confirmed by both sides yet (BR-R2). */
+  awaitingReceipt: queryBool(),
   ...paginationShape,
 });
 export type ListRequisitionsQuery = z.output<typeof listRequisitionsSchema>;

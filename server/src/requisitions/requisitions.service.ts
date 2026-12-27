@@ -8,6 +8,7 @@ import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { StockService } from '../stock/stock.service';
+import { SupplyReviewsService } from '../supply-reviews/supply-reviews.service';
 import { nextRequisitionNumber, requisitionPrefix } from './requisition-number';
 import { assertTransition, PREPARED_OR_LATER } from './requisition-status';
 import { transitionRequisition } from './requisition-transition';
@@ -42,6 +43,7 @@ export class RequisitionsService {
     private readonly prisma: PrismaService,
     private readonly stock: StockService,
     private readonly notifications: NotificationsService,
+    private readonly supplyReviews: SupplyReviewsService,
   ) {}
 
   // ---------------------------------------------------------------- create (F1)
@@ -205,7 +207,8 @@ export class RequisitionsService {
 
   /**
    * GET /requisitions (officer) — filters AND-ed; PENDING first, then requestedAt newest first.
-   * status=PREPARED also matches ASSIGNED / OUT_FOR_DELIVERY / DELIVERED.
+   * status=PREPARED also matches ASSIGNED / OUT_FOR_DELIVERY / DELIVERED / RECEIVED.
+   * awaitingReceipt=true keeps only prepared pickups that are not RECEIVED yet (BR-R2).
    */
   async listAll(query: ListRequisitionsQuery): Promise<Page<RequisitionSummaryDto>> {
     let requestedAt: { gte: Date; lt: Date } | undefined;
@@ -217,12 +220,15 @@ export class RequisitionsService {
     const rows = await this.prisma.requisition.findMany({
       where: {
         ...(requestedAt ? { requestedAt } : {}),
-        // "จัดเตรียมเสร็จสิ้น" = the officer's part is done, so it keeps the delivery stages too
+        // "จัดเตรียมเสร็จสิ้น" = the officer's part is done, so it keeps the later stages too
         ...(query.status === 'PREPARED'
           ? { status: { in: PREPARED_OR_LATER } }
           : query.status
             ? { status: query.status }
             : {}),
+        ...(query.awaitingReceipt
+          ? { AND: { status: 'PREPARED' as const, fulfillmentMethod: 'PICKUP' as const } }
+          : {}),
       },
       include: requisitionSummaryInclude,
     });
@@ -389,6 +395,67 @@ export class RequisitionsService {
             displayDeliveryLocation(r),
             r.deliveryDate!,
           ),
+        });
+      }
+    });
+    return this.getById(id);
+  }
+  /**
+   * POST /requisitions/{id}/confirm-receipt — PICKUP + PREPARED; officer: any, requester: own only.
+   * The second confirmation moves the requisition to RECEIVED (BR-R1). Stock is untouched.
+   *
+   * The first statement is a conditional write, so SQLite serialises simultaneous confirmations:
+   * whoever commits second sees the other side and does the single RECEIVED transition.
+   */
+  async confirmReceipt(user: AuthUser, id: number): Promise<RequisitionDto> {
+    const byOfficer = user.role === 'OFFICER';
+    const r = await this.prisma.requisition.findUnique({ where: { id } });
+    if (!r || (!byOfficer && r.requesterId !== user.id)) throw AppException.notFound();
+    if (r.fulfillmentMethod !== 'PICKUP') {
+      throw AppException.invalidTransition(
+        'ใบเบิกวัสดุนี้ให้จัดส่ง ผู้จัดส่งเป็นผู้ยืนยันการส่งมอบ จึงไม่ต้องยืนยันการรับ',
+      );
+    }
+    assertTransition(r.status, 'receive');
+
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const claimed = await tx.requisition.updateMany({
+        where: {
+          id,
+          status: 'PREPARED',
+          ...(byOfficer ? { officerConfirmedAt: null } : { requesterConfirmedAt: null }),
+        },
+        data: byOfficer
+          ? { officerConfirmedAt: now, officerConfirmedById: user.id }
+          : { requesterConfirmedAt: now },
+      });
+      const current = await tx.requisition.findUniqueOrThrow({ where: { id } });
+      if (claimed.count === 0) {
+        assertTransition(current.status, 'receive');
+        throw AppException.invalidTransition(
+          byOfficer
+            ? 'เจ้าหน้าที่พัสดุยืนยันการรับของใบเบิกนี้ไปแล้ว รอผู้เบิกยืนยัน'
+            : 'คุณยืนยันการรับวัสดุของใบเบิกนี้ไปแล้ว รอเจ้าหน้าที่พัสดุยืนยัน',
+        );
+      }
+
+      if (current.officerConfirmedAt && current.requesterConfirmedAt) {
+        await transitionRequisition(tx, id, 'receive', { receivedAt: now });
+        await this.supplyReviews.remindInTx(tx, id);
+      } else if (byOfficer) {
+        await this.notifications.notifyUser(tx, r.requesterId, {
+          type: 'RECEIPT_CONFIRMED_BY_OFFICER',
+          refType: 'REQUISITION',
+          refId: id,
+          message: NotificationMessages.receiptConfirmedByOfficer(r.number),
+        });
+      } else {
+        await this.notifications.notifyOfficers(tx, {
+          type: 'RECEIPT_CONFIRMED_BY_REQUESTER',
+          refType: 'REQUISITION',
+          refId: id,
+          message: NotificationMessages.receiptConfirmedByRequester(r.number, user.name),
         });
       }
     });

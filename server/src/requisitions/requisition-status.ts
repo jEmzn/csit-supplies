@@ -9,7 +9,9 @@ export type RequisitionAction =
   | 'assign'
   | 'release'
   | 'start'
-  | 'deliver';
+  | 'deliver'
+  // pickup (BR-R1): only for fulfillmentMethod = PICKUP, once both sides have confirmed
+  | 'receive';
 
 /** The only allowed transitions (01-domain §2 RequisitionStatus + UC-10 delivery). */
 export const REQUISITION_TRANSITIONS: Record<
@@ -23,6 +25,7 @@ export const REQUISITION_TRANSITIONS: Record<
   release: { from: 'ASSIGNED', to: 'PREPARED' },
   start: { from: 'ASSIGNED', to: 'OUT_FOR_DELIVERY' },
   deliver: { from: 'OUT_FOR_DELIVERY', to: 'DELIVERED' },
+  receive: { from: 'PREPARED', to: 'RECEIVED' },
 };
 
 /** Statuses at or after "prepared" (the prepared document / PDF stays available). */
@@ -31,6 +34,7 @@ export const PREPARED_OR_LATER: RequisitionStatus[] = [
   'ASSIGNED',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
+  'RECEIVED',
 ];
 
 const ALREADY_ACKNOWLEDGED = 'ไม่สามารถยกเลิกได้ เนื่องจากเจ้าหน้าที่พัสดุรับทราบใบเบิกนี้แล้ว';
@@ -38,6 +42,7 @@ const ALREADY_PREPARED = 'ใบเบิกวัสดุนี้จัดเ
 const TAKEN = 'มีผู้จัดส่งรับงานนี้ไปแล้ว';
 const STARTED = 'งานจัดส่งนี้เริ่มจัดส่งไปแล้ว';
 const DELIVERED = 'งานจัดส่งนี้จัดส่งเสร็จสิ้นไปแล้ว';
+const RECEIVED = 'ใบเบิกวัสดุนี้ยืนยันการรับวัสดุครบแล้ว';
 const CANCELLED = 'ใบเบิกวัสดุนี้ถูกยกเลิกแล้ว';
 
 const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatus, string>>> = {
@@ -47,6 +52,7 @@ const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatu
     ASSIGNED: ALREADY_ACKNOWLEDGED,
     OUT_FOR_DELIVERY: ALREADY_ACKNOWLEDGED,
     DELIVERED: ALREADY_ACKNOWLEDGED,
+    RECEIVED: ALREADY_ACKNOWLEDGED,
     CANCELLED: 'ใบเบิกวัสดุนี้ถูกยกเลิกไปแล้ว',
   },
   acknowledge: {
@@ -55,6 +61,7 @@ const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatu
     ASSIGNED: 'ใบเบิกวัสดุนี้ได้รับการรับทราบและจัดเตรียมเสร็จสิ้นไปแล้ว',
     OUT_FOR_DELIVERY: 'ใบเบิกวัสดุนี้ได้รับการรับทราบและจัดเตรียมเสร็จสิ้นไปแล้ว',
     DELIVERED: 'ใบเบิกวัสดุนี้ได้รับการรับทราบและจัดเตรียมเสร็จสิ้นไปแล้ว',
+    RECEIVED: 'ใบเบิกวัสดุนี้ได้รับการรับทราบและจัดเตรียมเสร็จสิ้นไปแล้ว',
     CANCELLED: 'ไม่สามารถรับทราบได้ เนื่องจากผู้เบิกยกเลิกใบเบิกวัสดุนี้แล้ว',
   },
   prepare: {
@@ -63,6 +70,7 @@ const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatu
     ASSIGNED: ALREADY_PREPARED,
     OUT_FOR_DELIVERY: ALREADY_PREPARED,
     DELIVERED: ALREADY_PREPARED,
+    RECEIVED: ALREADY_PREPARED,
     CANCELLED: 'ไม่สามารถจัดเตรียมได้ เนื่องจากใบเบิกวัสดุนี้ถูกยกเลิกแล้ว',
   },
   assign: {
@@ -89,6 +97,12 @@ const REJECT_MESSAGES: Record<RequisitionAction, Partial<Record<RequisitionStatu
     PREPARED: 'ต้องรับงานและเริ่มจัดส่งก่อน จึงจะยืนยันการจัดส่งได้',
     ASSIGNED: 'ต้องกดเริ่มจัดส่งก่อน จึงจะยืนยันการจัดส่งได้',
     DELIVERED: DELIVERED,
+    CANCELLED: CANCELLED,
+  },
+  receive: {
+    PENDING: 'ใบเบิกวัสดุนี้ยังจัดเตรียมไม่เสร็จ จึงยังยืนยันการรับวัสดุไม่ได้',
+    ACKNOWLEDGED: 'ใบเบิกวัสดุนี้ยังจัดเตรียมไม่เสร็จ จึงยังยืนยันการรับวัสดุไม่ได้',
+    RECEIVED: RECEIVED,
     CANCELLED: CANCELLED,
   },
 };

@@ -87,7 +87,7 @@ describe('computeStockFigures (01-domain §3.1)', () => {
     });
   });
 
-  it.each(['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const)(
+  it.each(['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'RECEIVED'] as const)(
     'delivery stage %s keeps the issued quantity out of the store',
     (status) => {
       const f = computeStockFigures(

@@ -11,6 +11,7 @@ import { ReportsModule } from './reports/reports.module';
 import { RequisitionsModule } from './requisitions/requisitions.module';
 import { StockReceiptsModule } from './stock-receipts/stock-receipts.module';
 import { StockModule } from './stock/stock.module';
+import { SupplyReviewsModule } from './supply-reviews/supply-reviews.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { StockModule } from './stock/stock.module';
     MaterialsModule,
     RequisitionsModule,
     DeliveriesModule,
+    SupplyReviewsModule,
     PurchaseRequestsModule,
     StockReceiptsModule,
     ReportsModule,
