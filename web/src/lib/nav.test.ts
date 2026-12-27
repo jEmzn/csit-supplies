@@ -9,8 +9,8 @@ describe("role home pages and menus", () => {
     expect(homePathFor("HEAD")).toBe("/head/dashboard");
   });
   it("shows the role-specific menu (FR-03)", () => {
-    expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
-    expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานวัสดุรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ", "จัดการลายเซ็น"]);
+    expect(MENU_BY_ROLE.REQUESTER.map((m) => m.label)).toEqual(["เบิกวัสดุ", "ประวัติ", "แต้มสะสม", "โปรไฟล์"]);
+    expect(MENU_BY_ROLE.OFFICER.map((m) => m.label)).toEqual(["รายงานวัสดุรายเดือน", "ใบเบิกวัสดุ", "คำขอจัดซื้อเพิ่ม", "คลังวัสดุ", "ของขวัญ", "จัดการลายเซ็น"]);
     expect(MENU_BY_ROLE.HEAD.map((m) => m.label)).toEqual(["ภาพรวม", "แยกตามผู้เบิก/สถานที่", "รายงานวัสดุรายเดือน", "รายงานรายปี"]);
   });
 });
@@ -34,6 +34,10 @@ describe("route guard", () => {
     expect(isPathAllowed("REQUESTER", "/purchase-requests/mine")).toBe(true);
     expect(isPathAllowed("OFFICER", "/officer/stock")).toBe(true);
     expect(isPathAllowed("OFFICER", "/requisitions/new")).toBe(false);
+    expect(isPathAllowed("REQUESTER", "/points")).toBe(true);
+    expect(isPathAllowed("REQUESTER", "/officer/rewards")).toBe(false);
+    expect(isPathAllowed("OFFICER", "/officer/rewards")).toBe(true);
+    expect(isPathAllowed("OFFICER", "/points")).toBe(false);
     expect(isPathAllowed("COURIER", "/courier/deliveries/9")).toBe(true);
     expect(isPathAllowed("COURIER", "/requisitions/new")).toBe(false);
     expect(isPathAllowed("COURIER", "/officer/requisitions")).toBe(false);

@@ -17,6 +17,7 @@ import { RequestDetailFallback, RequestDetailLayout } from "@/components/pattern
 import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
+import { PickupPointsNote } from "@/features/points/PickupPointsNote";
 import { RECEIPT_TEXT, SUPPLY_REVIEW_TEXT } from "@/constants/supply-reviews";
 import { MY_SUPPLY_REVIEWS_KEY, MySupplyReviewCell } from "@/features/supply-reviews/MySupplyReviewCell";
 import { requisitionInfoItems, RequisitionTimeline } from "./RequisitionParts";
@@ -65,6 +66,7 @@ export function MyRequisitionDetailScreen() {
       setNotice(null);
       queryClient.setQueryData(["requisitions", "detail", id], r);
       void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
+      void queryClient.invalidateQueries({ queryKey: ["points"] });
     },
     onError: (err) => {
       setReceiptOpen(false);
@@ -110,6 +112,7 @@ export function MyRequisitionDetailScreen() {
         tracking={
           <>
             <RequisitionTimeline requisition={r} />
+            {r.receipt?.pointsResult && <PickupPointsNote result={r.receipt.pointsResult} />}
             {r.delivery && r.delivery.photos.length > 0 && <div className="mt-3"><DeliveryPhotos photos={r.delivery.photos} /></div>}
             {notice && <Alert variant="destructive" className="mt-3" data-testid="cancel-notice">{notice}</Alert>}
           </>

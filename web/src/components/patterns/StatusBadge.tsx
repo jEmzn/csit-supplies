@@ -1,5 +1,6 @@
-import type { FulfillmentMethod, PurchaseRequestStatus, RequisitionStatus } from "@/api/types";
+import type { FulfillmentMethod, PurchaseRequestStatus, RedemptionStatus, RequisitionStatus } from "@/api/types";
 import { purchaseStatusLabel, requisitionStatusText } from "@/lib/labels";
+import { REDEMPTION_STATUS_LABEL } from "@/constants/status-labels";
 import { cn } from "@/lib/shadcn-utils";
 
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -29,16 +30,20 @@ const PR_TONE: Record<PurchaseRequestStatus, Tone> = {
   DONE: "done",
   CANCELLED: "cancel",
 };
+const REDEMPTION_TONE: Record<RedemptionStatus, Tone> = { PENDING: "pending", HANDED_OVER: "done", CANCELLED: "cancel" };
 
 type Props =
   | { kind?: "requisition"; status: RequisitionStatus; fulfillmentMethod?: FulfillmentMethod; className?: string }
-  | { kind: "purchase"; status: PurchaseRequestStatus; className?: string };
+  | { kind: "purchase"; status: PurchaseRequestStatus; className?: string }
+  | { kind: "redemption"; status: RedemptionStatus; className?: string };
 
 /** C-02: status badge. Colours per 01-domain.md: yellow / blue / green / grey. Always shows Thai text, never the enum. */
 export function StatusBadge(props: Props) {
-  const isPurchase = props.kind === "purchase";
-  const tone = isPurchase ? PR_TONE[props.status as PurchaseRequestStatus] : REQ_TONE[props.status as RequisitionStatus];
-  const label = isPurchase ? purchaseStatusLabel(props.status) : requisitionStatusText(props.status, props.fulfillmentMethod);
+  const [tone, label] = props.kind === "purchase"
+    ? [PR_TONE[props.status], purchaseStatusLabel(props.status)]
+    : props.kind === "redemption"
+      ? [REDEMPTION_TONE[props.status], REDEMPTION_STATUS_LABEL[props.status]]
+      : [REQ_TONE[props.status], requisitionStatusText(props.status, props.fulfillmentMethod)];
   return (
     <Badge
       variant="outline"

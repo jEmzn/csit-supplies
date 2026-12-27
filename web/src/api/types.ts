@@ -58,6 +58,17 @@ export type SaveSupplyReviewRequest = S["SaveSupplyReviewRequest"];
 export type SupplyReviewSummary = S["SupplyReviewSummary"];
 export type OfficerSupplyReview = S["OfficerSupplyReview"];
 export type OfficerSupplyReviewPage = S["OfficerSupplyReviewPage"];
+export type SavedSupplyReview = S["SavedSupplyReview"];
+export type PickupPointsResult = S["PickupPointsResult"];
+export type PointSummary = S["PointSummary"];
+export type PointTransaction = S["PointTransaction"];
+export type PointTransactionPage = S["PointTransactionPage"];
+export type Reward = S["Reward"];
+export type CreateRewardRequest = S["CreateRewardRequest"];
+export type UpdateRewardRequest = S["UpdateRewardRequest"];
+export type Redemption = S["Redemption"];
+export type RedemptionStatus = S["RedemptionStatus"];
+export type RedemptionPage = S["RedemptionPage"];
 export type DeliveryJobPage = S["DeliveryJobPage"];
 
 export type InsufficientItem = {

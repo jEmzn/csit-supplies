@@ -2,6 +2,7 @@ import { COMMON_TEXT } from "@/constants/common";
 import { DASHBOARD_TEXT } from "@/constants/dashboard";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { LAYOUT_TEXT } from "@/constants/layout";
+import { POINTS_TEXT } from "@/constants/points";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import type { Notification, Role } from "@/api/types";
 
@@ -14,6 +15,8 @@ export const HOME_BY_ROLE: Record<Role, string> = {
 
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
 export const REQUESTER_STATUS_PATH = "/requisitions/status";
+export const POINTS_PATH = "/points";
+export const OFFICER_REWARDS_PATH = "/officer/rewards";
 export const REQUESTER_PROFILE_PATH = "/profile";
 export const REQUISITION_SIGNATURES_PATH = "/officer/requisition-signatures";
 export const COURIER_DELIVERIES_PATH = "/courier/deliveries";
@@ -27,7 +30,7 @@ export function purchaseRequestFormPath(materialId?: string) {
   return `${HOME_BY_ROLE.REQUESTER}?purchase=${encodeURIComponent(materialId || "new")}`;
 }
 
-export type OfficerMenuCounts = Partial<Record<"REQUISITION" | "PURCHASE_REQUEST", number>>;
+export type OfficerMenuCounts = Partial<Record<"REQUISITION" | "PURCHASE_REQUEST" | "REDEMPTION", number>>;
 
 export interface MenuItem {
   href: string;
@@ -44,6 +47,7 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
   REQUESTER: [
     { href: "/requisitions/new", label: COMMON_TEXT.newRequisition, testId: "nav-new-requisition", match: ["/requisitions/new"] },
     { href: REQUESTER_STATUS_PATH, label: COMMON_TEXT.itemStatus, testId: "nav-item-status", match: ["/requisitions", "/purchase-requests"], exclude: ["/requisitions/new", "/purchase-requests/new"] },
+    { href: POINTS_PATH, label: POINTS_TEXT.menu, testId: "nav-points" },
     { href: REQUESTER_PROFILE_PATH, label: LAYOUT_TEXT.profile, testId: "nav-profile" },
   ],
   OFFICER: [
@@ -51,6 +55,7 @@ export const MENU_BY_ROLE: Record<Role, MenuItem[]> = {
     { href: "/officer/requisitions", label: COMMON_TEXT.officerRequisitions, testId: "nav-officer-requisitions", badgeKey: "REQUISITION" },
     { href: "/officer/purchase-requests", label: COMMON_TEXT.purchaseRequests, testId: "nav-officer-purchases", badgeKey: "PURCHASE_REQUEST" },
     { href: "/officer/stock", label: COMMON_TEXT.stock, testId: "nav-officer-stock" },
+    { href: OFFICER_REWARDS_PATH, label: POINTS_TEXT.officerMenu, testId: "nav-officer-rewards", badgeKey: "REDEMPTION" },
     { href: REQUISITION_SIGNATURES_PATH, label: REQUISITIONS_TEXT.signatureSettings, testId: "nav-officer-signatures" },
   ],
   COURIER: [
@@ -108,7 +113,13 @@ export function notificationHref(n: Pick<Notification, "type" | "refId">): strin
     case "DELIVERED":
     case "RECEIPT_CONFIRMED_BY_OFFICER":
     case "SUPPLY_REVIEW_REMINDER":
+    case "PICKUP_POINTS":
       return `/requisitions/${n.refId}`;
+    case "NEW_REDEMPTION":
+      return OFFICER_REWARDS_PATH;
+    case "REDEMPTION_HANDED_OVER":
+    case "REDEMPTION_CANCELLED":
+      return `${POINTS_PATH}?tab=redemptions`;
     default:
       return "/";
   }

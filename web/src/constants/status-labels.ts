@@ -6,6 +6,7 @@ import type {
   FundSource,
   NotificationType,
   PurchaseRequestStatus,
+  RedemptionStatus,
   RequisitionStatus,
   RequisitionType,
   Role,
@@ -73,6 +74,12 @@ export const PURCHASE_STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
   CANCELLED: COMMON_TEXT.cancel,
 };
 
+export const REDEMPTION_STATUS_LABEL: Record<RedemptionStatus, string> = {
+  PENDING: "รอรับของ",
+  HANDED_OVER: "มอบแล้ว",
+  CANCELLED: COMMON_TEXT.cancel,
+};
+
 export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   NEW_REQUISITION: "ใบเบิกวัสดุใหม่",
   REQUISITION_CANCELLED: "ยกเลิกใบเบิกวัสดุ",
@@ -87,4 +94,8 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   RECEIPT_CONFIRMED_BY_OFFICER: "รอคุณยืนยันการรับวัสดุ",
   RECEIPT_CONFIRMED_BY_REQUESTER: "ผู้เบิกยืนยันการรับวัสดุ",
   SUPPLY_REVIEW_REMINDER: "รีวิววัสดุ",
+  PICKUP_POINTS: "แต้มมารับเอง",
+  NEW_REDEMPTION: "มีการแลกของขวัญ",
+  REDEMPTION_HANDED_OVER: "ได้รับของขวัญแล้ว",
+  REDEMPTION_CANCELLED: "ยกเลิกการแลกของขวัญ",
 };

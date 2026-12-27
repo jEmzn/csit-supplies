@@ -10,14 +10,16 @@ import { requesterMenuIcons } from "./requester-menu-icons";
 /** Header tabs of the requester (and the courier, `role="COURIER"`). */
 export function RequesterNavigation({ role = "REQUESTER" }: { role?: "REQUESTER" | "COURIER" }) {
   const pathname = usePathname();
+  const items = MENU_BY_ROLE[role];
 
   return (
     <nav
       aria-label={LAYOUT_TEXT.mainMenu}
       data-testid="requester-header-nav"
-      className="hidden h-full items-center justify-center gap-6 whitespace-nowrap xl:flex"
+      // four tabs touch the department name at 1280 px with the wide gap
+      className={cn("hidden h-full items-center justify-center whitespace-nowrap xl:flex", items.length > 3 ? "gap-2 2xl:gap-6" : "gap-6")}
     >
-      {MENU_BY_ROLE[role].map((item) => {
+      {items.map((item) => {
         const active = isMenuActive(item, pathname);
         const Icon = requesterMenuIcons[item.testId];
         return (

@@ -31,6 +31,7 @@ tags:
   - name: Deliveries
   - name: Dashboard
   - name: SupplyReviews
+  - name: Points
 
 paths:
   /auth/login:
@@ -534,6 +535,7 @@ paths:
         ใบต้องเป็น PICKUP + PREPARED แต่ละฝ่ายกดได้ครั้งเดียวและย้อนกลับไม่ได้
         - ฝ่ายแรก: status ยังเป็น PREPARED และแจ้งอีกฝ่าย (`RECEIPT_CONFIRMED_BY_OFFICER` / `RECEIPT_CONFIRMED_BY_REQUESTER`)
         - ฝ่ายที่สอง: status → RECEIVED, receivedAt = now และแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
+        - ฝ่ายที่สอง: คิดแต้มมารับเอง (BR-P1) ผลอยู่ใน `receipt.pointsResult` และแจ้งผู้เบิก `PICKUP_POINTS`
         ไม่กระทบยอดคงเหลือ
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -1205,7 +1207,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SupplyReview'
+                $ref: '#/components/schemas/SavedSupplyReview'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -1483,6 +1485,255 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /points/me:
+    get:
+      tags: [Points]
+      summary: แต้มคงเหลือและกติกาการได้แต้มของฉัน
+      description: 'Role: REQUESTER — ยอดคำนวณจากรายการเดินแต้มทุกครั้ง'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /points/me/transactions:
+    get:
+      tags: [Points]
+      summary: ประวัติแต้มของฉัน
+      description: 'Role: REQUESTER — ใหม่ → เก่า'
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointTransactionPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /rewards:
+    get:
+      tags: [Points]
+      summary: รายการของขวัญ
+      description: 'Role: REQUESTER เห็นเฉพาะที่เปิดให้แลก (รวมที่หมด) · OFFICER เห็นทั้งหมด'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reward'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Points]
+      summary: เพิ่มของขวัญ (BR-P5)
+      description: 'Role: OFFICER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRewardRequest'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reward'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /rewards/{id}:
+    put:
+      tags: [Points]
+      summary: แก้ เปิด หรือปิดของขวัญ (BR-P5)
+      description: 'Role: OFFICER — previousStock ต้องตรงกับจำนวนปัจจุบัน ไม่เช่นนั้นตอบ 409 (มีคนแลกระหว่างแก้)'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRewardRequest'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reward'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /rewards/{id}/redeem:
+    post:
+      tags: [Points]
+      summary: แลกของขวัญ 1 ชิ้น (BR-P6)
+      description: 'Role: REQUESTER — หักแต้มและจองของทันที · ตอบ 409 ถ้าแต้มไม่พอ ของหมด ปิดแล้ว หรือแต้มที่ใช้ไม่ตรงกับที่ผู้เบิกเห็น'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemRequest'
+      responses:
+        '201':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redemption'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /redemptions/mine:
+    get:
+      tags: [Points]
+      summary: รายการแลกของฉัน
+      description: 'Role: REQUESTER — ใหม่ → เก่า'
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedemptionPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /redemptions:
+    get:
+      tags: [Points]
+      summary: รายการแลกทั้งหมด
+      description: 'Role: OFFICER — status=PENDING เรียงเก่า → ใหม่ นอกนั้นใหม่ → เก่า'
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RedemptionStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedemptionPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /redemptions/{id}/hand-over:
+    post:
+      tags: [Points]
+      summary: มอบของขวัญแล้ว (BR-P7)
+      description: 'Role: OFFICER — PENDING → HANDED_OVER'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redemption'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /redemptions/{id}/cancel:
+    post:
+      tags: [Points]
+      summary: ยกเลิกการแลก (BR-P7)
+      description: 'Role: OFFICER หรือ REQUESTER เจ้าของ — PENDING → CANCELLED คืนแต้มเท่าที่หักและคืนของ 1 ชิ้น'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redemption'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1612,6 +1863,10 @@ components:
         - RECEIPT_CONFIRMED_BY_OFFICER
         - RECEIPT_CONFIRMED_BY_REQUESTER
         - SUPPLY_REVIEW_REMINDER
+        - PICKUP_POINTS
+        - NEW_REDEMPTION
+        - REDEMPTION_HANDED_OVER
+        - REDEMPTION_CANCELLED
     ErrorCode:
       type: string
       enum:
@@ -2092,7 +2347,7 @@ components:
           nullable: true
     ReceiptInfo:
       type: object
-      required: [officerConfirmedAt, officerConfirmedBy, requesterConfirmedAt, receivedAt]
+      required: [officerConfirmedAt, officerConfirmedBy, requesterConfirmedAt, receivedAt, pointsResult]
       properties:
         officerConfirmedAt: { type: string, format: date-time, nullable: true }
         officerConfirmedBy:
@@ -2101,6 +2356,14 @@ components:
           nullable: true
         requesterConfirmedAt: { type: string, format: date-time, nullable: true }
         receivedAt: { type: string, format: date-time, nullable: true, description: เวลาที่ยืนยันครบทั้ง 2 ฝ่าย }
+        pointsResult:
+          allOf:
+            - $ref: '#/components/schemas/PickupPointsResult'
+          nullable: true
+          description: 'ผลการให้แต้มมารับเอง null = ยังไม่ครบ 2 ฝ่าย หรือรับครบก่อนมีระบบแต้ม'
+    PickupPointsResult:
+      type: string
+      enum: [AWARDED, DAILY_CAP, MONTHLY_CAP, BEFORE_START]
     SaveSupplyReviewRequest:
       type: object
       required: [rating]
@@ -2116,6 +2379,128 @@ components:
         comment: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    SavedSupplyReview:
+      allOf:
+        - $ref: '#/components/schemas/SupplyReview'
+        - type: object
+          required: [pointsEarned]
+          properties:
+            pointsEarned: { type: integer, description: 5 เมื่อเป็นรีวิวแรกของวัสดุนี้ การแก้ไขได้ 0 (BR-P3) }
+    PointSummary:
+      type: object
+      required: [balance, pickup, reviewPoints]
+      properties:
+        balance: { type: integer }
+        pickup:
+          type: object
+          required: [points, dailyCap, monthlyCap, earnedToday, earnedThisMonth]
+          properties:
+            points: { type: integer }
+            dailyCap: { type: integer }
+            monthlyCap: { type: integer }
+            earnedToday: { type: integer, description: จำนวนครั้งที่ได้แต้มมารับเองวันนี้ (เวลาไทย) }
+            earnedThisMonth: { type: integer, description: จำนวนครั้งที่ได้แต้มมารับเองเดือนนี้ (เวลาไทย) }
+        reviewPoints: { type: integer }
+    PointTransactionType:
+      type: string
+      enum: [PICKUP, SUPPLY_REVIEW, REDEMPTION, REDEMPTION_REFUND]
+    PointTransaction:
+      type: object
+      required: [id, type, amount, requisition, materialName, rewardName, createdAt]
+      properties:
+        id: { type: integer }
+        type:
+          $ref: '#/components/schemas/PointTransactionType'
+        amount: { type: integer, description: บวก = ได้หรือคืน ลบ = ใช้ }
+        requisition:
+          type: object
+          nullable: true
+          required: [id, number]
+          properties:
+            id: { type: integer }
+            number: { type: string }
+        materialName: { type: string, nullable: true }
+        rewardName: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    PointTransactionPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointTransaction'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    Reward:
+      type: object
+      required: [id, name, description, pointCost, stock, isActive]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        pointCost: { type: integer, minimum: 1 }
+        stock: { type: integer, minimum: 0, description: จำนวนที่ยังแลกได้ (หักชิ้นที่จองรอรับแล้ว) }
+        isActive: { type: boolean, description: false = ปิดให้แลก }
+    CreateRewardRequest:
+      type: object
+      required: [name, pointCost, stock]
+      properties:
+        name: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 300, nullable: true }
+        pointCost: { type: integer, minimum: 1, maximum: 1000000 }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
+    UpdateRewardRequest:
+      allOf:
+        - $ref: '#/components/schemas/CreateRewardRequest'
+        - type: object
+          required: [previousStock, isActive]
+          properties:
+            previousStock: { type: integer, minimum: 0, description: จำนวนที่เจ้าหน้าที่เห็นก่อนแก้ }
+            isActive: { type: boolean }
+    RedeemRequest:
+      type: object
+      required: [pointCost]
+      properties:
+        pointCost: { type: integer, minimum: 1, description: แต้มที่ผู้เบิกเห็นและยอมรับ }
+    RedemptionStatus:
+      type: string
+      enum: [PENDING, HANDED_OVER, CANCELLED]
+    Redemption:
+      type: object
+      required: [id, requester, rewardId, rewardName, pointsSpent, status, createdAt, handedOverAt, handedOverBy, cancelledAt, cancelledBy]
+      properties:
+        id: { type: integer }
+        requester:
+          $ref: '#/components/schemas/UserRef'
+        rewardId: { type: integer }
+        rewardName: { type: string, description: ชื่อ ณ เวลาที่แลก }
+        pointsSpent: { type: integer }
+        status:
+          $ref: '#/components/schemas/RedemptionStatus'
+        createdAt: { type: string, format: date-time }
+        handedOverAt: { type: string, format: date-time, nullable: true }
+        handedOverBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelledBy:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+    RedemptionPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Redemption'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
     OfficerSupplyReview:
       allOf:
         - $ref: '#/components/schemas/SupplyReview'
@@ -2458,8 +2843,8 @@ components:
         message: { type: string, description: ข้อความภาษาไทยที่ BE สร้างไว้ FE แสดงได้เลย }
         refType:
           type: string
-          enum: [REQUISITION, PURCHASE_REQUEST]
-        refId: { type: integer, description: id ของใบเบิกหรือคำขอจัดซื้อ }
+          enum: [REQUISITION, PURCHASE_REQUEST, REDEMPTION]
+        refId: { type: integer, description: id ของใบเบิก คำขอจัดซื้อ หรือรายการแลกของขวัญ }
         isRead: { type: boolean }
         createdAt: { type: string, format: date-time }
     NotificationList:
@@ -2473,10 +2858,11 @@ components:
         unreadCount: { type: integer, description: จำนวนที่ยังไม่อ่านทั้งหมด (ใช้แสดงบนกระดิ่ง) }
         unreadByRefType:
           type: object
-          required: [REQUISITION, PURCHASE_REQUEST]
+          required: [REQUISITION, PURCHASE_REQUEST, REDEMPTION]
           properties:
             REQUISITION: { type: integer, minimum: 0 }
             PURCHASE_REQUEST: { type: integer, minimum: 0 }
+            REDEMPTION: { type: integer, minimum: 0 }
       example:
         items:
           - id: 31
@@ -2494,7 +2880,7 @@ components:
             isRead: false
             createdAt: '2026-12-01T10:00:00+07:00'
         unreadCount: 2
-        unreadByRefType: { REQUISITION: 1, PURCHASE_REQUEST: 1 }
+        unreadByRefType: { REQUISITION: 1, PURCHASE_REQUEST: 1, REDEMPTION: 0 }
 
     # ---------- Reports ----------
     DashboardSummary:

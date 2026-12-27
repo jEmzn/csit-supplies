@@ -6,6 +6,7 @@ import { api } from "@/api/endpoints";
 import { errorMessage } from "@/api/client";
 import type { RequisitionItem, SupplyReview } from "@/api/types";
 import { COMMON_TEXT } from "@/constants/common";
+import { POINTS_TEXT } from "@/constants/points";
 import { REVIEW_COMMENT_MAX, SUPPLY_REVIEW_TEXT } from "@/constants/supply-reviews";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
@@ -23,9 +24,10 @@ export function SupplyReviewDialog({ item, review, onClose }: { item: Requisitio
 
   const save = useMutation({
     mutationFn: (stars: number) => api.saveSupplyReview(item.materialId, { rating: stars, comment: comment.trim() || null }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: ["supply-reviews"] });
-      toast.success(SUPPLY_REVIEW_TEXT.saved);
+      if (saved.pointsEarned) void queryClient.invalidateQueries({ queryKey: ["points"] });
+      toast.success(saved.pointsEarned ? POINTS_TEXT.reviewSaved(saved.pointsEarned) : SUPPLY_REVIEW_TEXT.saved);
       onClose();
     },
   });

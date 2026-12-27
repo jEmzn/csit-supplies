@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { usePurchaseRequestTabCounts } from "@/features/purchase/status-counts";
+import { usePendingRedemptionCount } from "@/features/points/points-queries";
 import { useRequisitionTabCounts } from "@/features/requisitions/status-counts";
 import { cn } from "@/lib/cn";
 import { REQUESTER_STATUS_PATH, hasSidebar } from "@/lib/nav";
@@ -24,7 +25,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobilePageScrolls = !isStaff && (pathname === REQUESTER_STATUS_PATH || isRequisitionReview);
   const requisitionCounts = useRequisitionTabCounts(isOfficer ? user?.id : undefined, null, { poll: pathname !== "/officer/requisitions" });
   const purchaseCounts = usePurchaseRequestTabCounts(isOfficer ? user?.id : undefined, null, { poll: true });
-  const menuCounts = { REQUISITION: requisitionCounts.ALL, PURCHASE_REQUEST: purchaseCounts.ALL };
+  const pendingRedemptions = usePendingRedemptionCount(isOfficer);
+  const menuCounts = { REQUISITION: requisitionCounts.ALL, PURCHASE_REQUEST: purchaseCounts.ALL, REDEMPTION: pendingRedemptions };
 
   useEffect(() => {
     if (workspace.current) workspace.current.scrollTop = 0;

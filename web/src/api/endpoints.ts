@@ -5,6 +5,7 @@ import type {
   CreateMaterialRequest,
   CreatePurchaseRequestRequest,
   CreateRequisitionRequest,
+  CreateRewardRequest,
   Budget,
   CreateStockReceiptRequest,
   CourierAvailability,
@@ -16,16 +17,23 @@ import type {
   MonthlyReport,
   NotificationList,
   OfficerSupplyReviewPage,
+  PointSummary,
+  PointTransactionPage,
   PurchaseRequest,
   PurchaseRequestPage,
   PurchaseRequestStatus,
+  Redemption,
+  RedemptionPage,
+  RedemptionStatus,
   Requisition,
   RequisitionSignatureSettings,
   RequisitionStatus,
   RequisitionSummaryPage,
   ReportBreakdown,
   RequesterBreakdown,
+  Reward,
   Room,
+  SavedSupplyReview,
   SaveSupplyReviewRequest,
   StockReceipt,
   StockReceiptPage,
@@ -34,6 +42,7 @@ import type {
   UpdateMaterialRequest,
   UpdateProfileRequest,
   UpdateRequisitionLocationRequest,
+  UpdateRewardRequest,
   User,
   YearlyReport,
 } from "./types";
@@ -183,10 +192,27 @@ export const api = {
   /* supply reviews (รีวิววัสดุ) */
   mySupplyReviews: () => apiFetch<SupplyReview[]>("/supply-reviews/mine"),
   saveSupplyReview: (materialId: number, body: SaveSupplyReviewRequest) =>
-    apiFetch<SupplyReview>(`/supply-reviews/materials/${materialId}/mine`, { method: "PUT", body }),
+    apiFetch<SavedSupplyReview>(`/supply-reviews/materials/${materialId}/mine`, { method: "PUT", body }),
   supplyReviewSummary: () => apiFetch<SupplyReviewSummary[]>("/supply-reviews/summary"),
   supplyReviews: (materialId: number, page = 1, pageSize = 10) =>
     apiFetch<OfficerSupplyReviewPage>(`/supply-reviews/materials/${materialId}`, { query: { page, pageSize } }),
+
+  /* points and rewards (แต้มสะสม) */
+  myPoints: () => apiFetch<PointSummary>("/points/me"),
+  myPointTransactions: (page = 1, pageSize = 10) =>
+    apiFetch<PointTransactionPage>("/points/me/transactions", { query: { page, pageSize } }),
+  /** Requesters get the open rewards, officers all of them. */
+  rewards: () => apiFetch<Reward[]>("/rewards"),
+  createReward: (body: CreateRewardRequest) => apiFetch<Reward>("/rewards", { method: "POST", body }),
+  updateReward: (id: number, body: UpdateRewardRequest) => apiFetch<Reward>(`/rewards/${id}`, { method: "PUT", body }),
+  redeemReward: (id: number, pointCost: number) =>
+    apiFetch<Redemption>(`/rewards/${id}/redeem`, { method: "POST", body: { pointCost } }),
+  myRedemptions: (page = 1, pageSize = 10) =>
+    apiFetch<RedemptionPage>("/redemptions/mine", { query: { page, pageSize } }),
+  redemptions: (status?: RedemptionStatus, page = 1, pageSize = 20) =>
+    apiFetch<RedemptionPage>("/redemptions", { query: { status, page, pageSize } }),
+  handOverRedemption: (id: number) => apiFetch<Redemption>(`/redemptions/${id}/hand-over`, { method: "POST" }),
+  cancelRedemption: (id: number) => apiFetch<Redemption>(`/redemptions/${id}/cancel`, { method: "POST" }),
 
   /* notifications */
   notifications: () => apiFetch<NotificationList>("/notifications"),

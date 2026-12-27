@@ -3,7 +3,7 @@
 import { LAYOUT_TEXT } from "@/constants/layout";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarRange, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Signature, Users, type LucideIcon } from "lucide-react";
+import { CalendarRange, ChartNoAxesColumn, ClipboardList, Gift, LayoutDashboard, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, Signature, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/api/types";
 import { cn } from "@/lib/cn";
 import { MENU_BY_ROLE, isMenuActive, type OfficerMenuCounts } from "@/lib/nav";
@@ -20,6 +20,7 @@ const officerIcons: Partial<Record<string, LucideIcon>> = {
   "nav-officer-purchases": ShoppingCart,
   "nav-officer-stock": Package,
   "nav-officer-report": ChartNoAxesColumn,
+  "nav-officer-rewards": Gift,
   "nav-officer-signatures": Signature,
 };
 

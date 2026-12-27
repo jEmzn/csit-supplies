@@ -12,7 +12,7 @@ import { deliveryRequisition, material, officer, purchaseRequest, requester, req
 import { navState } from "@/test/navigation-mock";
 
 const AT = "2026-12-28T10:00:00+07:00";
-const noReceipt: ReceiptInfo = { officerConfirmedAt: null, officerConfirmedBy: null, requesterConfirmedAt: null, receivedAt: null };
+const noReceipt: ReceiptInfo = { officerConfirmedAt: null, officerConfirmedBy: null, requesterConfirmedAt: null, receivedAt: null, pointsResult: null };
 const byOfficer: ReceiptInfo = { ...noReceipt, officerConfirmedAt: AT, officerConfirmedBy: { id: 3, name: "คุณมานี มีของ" } };
 const byRequester: ReceiptInfo = { ...noReceipt, requesterConfirmedAt: AT };
 

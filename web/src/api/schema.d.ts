@@ -852,6 +852,7 @@ export interface paths {
          *     ใบต้องเป็น PICKUP + PREPARED แต่ละฝ่ายกดได้ครั้งเดียวและย้อนกลับไม่ได้
          *     - ฝ่ายแรก: status ยังเป็น PREPARED และแจ้งอีกฝ่าย (`RECEIPT_CONFIRMED_BY_OFFICER` / `RECEIPT_CONFIRMED_BY_REQUESTER`)
          *     - ฝ่ายที่สอง: status → RECEIVED, receivedAt = now และแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
+         *     - ฝ่ายที่สอง: คิดแต้มมารับเอง (BR-P1) ผลอยู่ใน `receipt.pointsResult` และแจ้งผู้เบิก `PICKUP_POINTS`
          *     ไม่กระทบยอดคงเหลือ
          */
         post: {
@@ -1999,7 +2000,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SupplyReview"];
+                        "application/json": components["schemas"]["SavedSupplyReview"];
                     };
                 };
                 400: components["responses"]["ValidationError"];
@@ -2479,6 +2480,444 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/points/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * แต้มคงเหลือและกติกาการได้แต้มของฉัน
+         * @description Role: REQUESTER — ยอดคำนวณจากรายการเดินแต้มทุกครั้ง
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PointSummary"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/points/me/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ประวัติแต้มของฉัน
+         * @description Role: REQUESTER — ใหม่ → เก่า
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    pageSize?: components["parameters"]["PageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PointTransactionPage"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รายการของขวัญ
+         * @description Role: REQUESTER เห็นเฉพาะที่เปิดให้แลก (รวมที่หมด) · OFFICER เห็นทั้งหมด
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reward"][];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * เพิ่มของขวัญ (BR-P5)
+         * @description Role: OFFICER
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateRewardRequest"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reward"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rewards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * แก้ เปิด หรือปิดของขวัญ (BR-P5)
+         * @description Role: OFFICER — previousStock ต้องตรงกับจำนวนปัจจุบัน ไม่เช่นนั้นตอบ 409 (มีคนแลกระหว่างแก้)
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRewardRequest"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reward"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rewards/{id}/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * แลกของขวัญ 1 ชิ้น (BR-P6)
+         * @description Role: REQUESTER — หักแต้มและจองของทันที · ตอบ 409 ถ้าแต้มไม่พอ ของหมด ปิดแล้ว หรือแต้มที่ใช้ไม่ตรงกับที่ผู้เบิกเห็น
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RedeemRequest"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Redemption"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/redemptions/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รายการแลกของฉัน
+         * @description Role: REQUESTER — ใหม่ → เก่า
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    pageSize?: components["parameters"]["PageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RedemptionPage"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รายการแลกทั้งหมด
+         * @description Role: OFFICER — status=PENDING เรียงเก่า → ใหม่ นอกนั้นใหม่ → เก่า
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: components["schemas"]["RedemptionStatus"];
+                    page?: components["parameters"]["Page"];
+                    pageSize?: components["parameters"]["PageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RedemptionPage"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/redemptions/{id}/hand-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * มอบของขวัญแล้ว (BR-P7)
+         * @description Role: OFFICER — PENDING → HANDED_OVER
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Redemption"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/redemptions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ยกเลิกการแลก (BR-P7)
+         * @description Role: OFFICER หรือ REQUESTER เจ้าของ — PENDING → CANCELLED คืนแต้มเท่าที่หักและคืนของ 1 ชิ้น
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Redemption"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2517,7 +2956,7 @@ export interface components {
         /** @enum {string} */
         PurchaseRequestStatus: "PENDING" | "IN_PROGRESS" | "DONE" | "CANCELLED";
         /** @enum {string} */
-        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED" | "NEW_DELIVERY_JOB" | "DELIVERY_STARTED" | "DELIVERED" | "RECEIPT_CONFIRMED_BY_OFFICER" | "RECEIPT_CONFIRMED_BY_REQUESTER" | "SUPPLY_REVIEW_REMINDER";
+        NotificationType: "NEW_REQUISITION" | "REQUISITION_CANCELLED" | "REQUISITION_ACKNOWLEDGED" | "REQUISITION_PREPARED" | "NEW_PURCHASE_REQUEST" | "PURCHASE_REQUEST_DONE" | "REQUISITION_AUTO_CREATED" | "NEW_DELIVERY_JOB" | "DELIVERY_STARTED" | "DELIVERED" | "RECEIPT_CONFIRMED_BY_OFFICER" | "RECEIPT_CONFIRMED_BY_REQUESTER" | "SUPPLY_REVIEW_REMINDER" | "PICKUP_POINTS" | "NEW_REDEMPTION" | "REDEMPTION_HANDED_OVER" | "REDEMPTION_CANCELLED";
         /** @enum {string} */
         ErrorCode: "VALIDATION_ERROR" | "INVALID_CREDENTIALS" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INSUFFICIENT_AVAILABLE" | "INVALID_STATUS_TRANSITION" | "INTERNAL_ERROR";
         ErrorResponse: {
@@ -2939,7 +3378,11 @@ export interface components {
              * @description เวลาที่ยืนยันครบทั้ง 2 ฝ่าย
              */
             receivedAt: string | null;
+            /** @description ผลการให้แต้มมารับเอง null = ยังไม่ครบ 2 ฝ่าย หรือรับครบก่อนมีระบบแต้ม */
+            pointsResult: components["schemas"]["PickupPointsResult"] | null;
         };
+        /** @enum {string} */
+        PickupPointsResult: "AWARDED" | "DAILY_CAP" | "MONTHLY_CAP" | "BEFORE_START";
         SaveSupplyReviewRequest: {
             rating: number;
             comment?: string | null;
@@ -2952,6 +3395,95 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        SavedSupplyReview: components["schemas"]["SupplyReview"] & {
+            /** @description 5 เมื่อเป็นรีวิวแรกของวัสดุนี้ การแก้ไขได้ 0 (BR-P3) */
+            pointsEarned: number;
+        };
+        PointSummary: {
+            balance: number;
+            pickup: {
+                points: number;
+                dailyCap: number;
+                monthlyCap: number;
+                /** @description จำนวนครั้งที่ได้แต้มมารับเองวันนี้ (เวลาไทย) */
+                earnedToday: number;
+                /** @description จำนวนครั้งที่ได้แต้มมารับเองเดือนนี้ (เวลาไทย) */
+                earnedThisMonth: number;
+            };
+            reviewPoints: number;
+        };
+        /** @enum {string} */
+        PointTransactionType: "PICKUP" | "SUPPLY_REVIEW" | "REDEMPTION" | "REDEMPTION_REFUND";
+        PointTransaction: {
+            id: number;
+            type: components["schemas"]["PointTransactionType"];
+            /** @description บวก = ได้หรือคืน ลบ = ใช้ */
+            amount: number;
+            requisition: {
+                id: number;
+                number: string;
+            } | null;
+            materialName: string | null;
+            rewardName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PointTransactionPage: {
+            items: components["schemas"]["PointTransaction"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        Reward: {
+            id: number;
+            name: string;
+            description: string | null;
+            pointCost: number;
+            /** @description จำนวนที่ยังแลกได้ (หักชิ้นที่จองรอรับแล้ว) */
+            stock: number;
+            /** @description false = ปิดให้แลก */
+            isActive: boolean;
+        };
+        CreateRewardRequest: {
+            name: string;
+            description?: string | null;
+            pointCost: number;
+            stock: number;
+        };
+        UpdateRewardRequest: components["schemas"]["CreateRewardRequest"] & {
+            /** @description จำนวนที่เจ้าหน้าที่เห็นก่อนแก้ */
+            previousStock: number;
+            isActive: boolean;
+        };
+        RedeemRequest: {
+            /** @description แต้มที่ผู้เบิกเห็นและยอมรับ */
+            pointCost: number;
+        };
+        /** @enum {string} */
+        RedemptionStatus: "PENDING" | "HANDED_OVER" | "CANCELLED";
+        Redemption: {
+            id: number;
+            requester: components["schemas"]["UserRef"];
+            rewardId: number;
+            /** @description ชื่อ ณ เวลาที่แลก */
+            rewardName: string;
+            pointsSpent: number;
+            status: components["schemas"]["RedemptionStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handedOverAt: string | null;
+            handedOverBy: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelledBy: components["schemas"]["UserRef"] | null;
+        };
+        RedemptionPage: {
+            items: components["schemas"]["Redemption"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         OfficerSupplyReview: components["schemas"]["SupplyReview"] & {
             reviewer: components["schemas"]["UserRef"];
@@ -3242,8 +3774,8 @@ export interface components {
             /** @description ข้อความภาษาไทยที่ BE สร้างไว้ FE แสดงได้เลย */
             message: string;
             /** @enum {string} */
-            refType: "REQUISITION" | "PURCHASE_REQUEST";
-            /** @description id ของใบเบิกหรือคำขอจัดซื้อ */
+            refType: "REQUISITION" | "PURCHASE_REQUEST" | "REDEMPTION";
+            /** @description id ของใบเบิก คำขอจัดซื้อ หรือรายการแลกของขวัญ */
             refId: number;
             isRead: boolean;
             /** Format: date-time */
@@ -3274,7 +3806,8 @@ export interface components {
          *       "unreadCount": 2,
          *       "unreadByRefType": {
          *         "REQUISITION": 1,
-         *         "PURCHASE_REQUEST": 1
+         *         "PURCHASE_REQUEST": 1,
+         *         "REDEMPTION": 0
          *       }
          *     }
          */
@@ -3285,6 +3818,7 @@ export interface components {
             unreadByRefType: {
                 REQUISITION: number;
                 PURCHASE_REQUEST: number;
+                REDEMPTION: number;
             };
         };
         DashboardSummary: {

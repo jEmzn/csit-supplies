@@ -198,7 +198,7 @@ describe("AppShell menu by role (FR-03)", () => {
     const nav = screen.getByTestId("requester-header-nav");
     expect(screen.getByRole("banner")).toContainElement(nav);
     expect(nav).toHaveTextContent("เบิกวัสดุ");
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "แต้มสะสม", "โปรไฟล์"]);
     expect(nav).not.toHaveTextContent("รายงานวัสดุรายเดือน");
     expect(screen.queryByTestId("officer-sidebar")).not.toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
@@ -263,8 +263,8 @@ describe("AppShell menu by role (FR-03)", () => {
     expect(await screen.findByTestId("user-info")).toHaveTextContent(requester.name);
     expect(within(screen.getByTestId("user-info")).getByText("ผู้เบิก")).toBeInTheDocument();
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์", "ออกจากระบบ"]);
-    expect(items[2]).toHaveAttribute("href", "/profile");
+    expect(items.map((item) => item.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "แต้มสะสม", "โปรไฟล์", "ออกจากระบบ"]);
+    expect(items[3]).toHaveAttribute("href", "/profile");
     await userEvent.click(screen.getByTestId("logout"));
     expect(auth.logout).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByTestId("confirm-modal-cancel"));
@@ -272,7 +272,7 @@ describe("AppShell menu by role (FR-03)", () => {
 
     await userEvent.click(screen.getByTestId("menu-toggle"));
     const mobileNav = within(screen.getByTestId("mobile-nav"));
-    expect(mobileNav.getAllByRole("link").map((item) => item.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "โปรไฟล์"]);
+    expect(mobileNav.getAllByRole("link").map((item) => item.textContent)).toEqual(["เบิกวัสดุ", "ประวัติ", "แต้มสะสม", "โปรไฟล์"]);
     expect(mobileNav.getByRole("link", { name: "โปรไฟล์" })).toHaveAttribute("href", "/profile");
     const mobileUser = screen.getByTestId("mobile-user-info");
     expect(mobileUser).toHaveTextContent(requester.name);

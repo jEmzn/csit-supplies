@@ -23,6 +23,8 @@ function notificationReference(item: Notification): string {
 }
 
 function notificationKeywords(item: Notification): string {
+  // points and rewards: the message itself is the news (how many points, which reward)
+  if (item.type === "PICKUP_POINTS" || item.refType === "REDEMPTION") return item.message;
   const code = notificationReference(item);
   const newRequestBy = item.message.match(/^(?:ใบเบิกวัสดุใหม่ REQ-\d{6}-\d+ |คำขอจัดซื้อเพิ่มใหม่)จาก\s+([^:]+):/)?.[1];
   const cancelledBy = item.message.match(/^(.+?) ยกเลิกใบเบิกวัสดุ REQ-/)?.[1];
@@ -83,7 +85,7 @@ export function NotificationBell() {
     if (!previousIds) return;
     const arrived = data.items.filter((n) => !previousIds.has(n.id));
     if (arrived.length === 0) return;
-    for (const key of ["requisitions", "purchase-requests", "materials", "stock-receipts"]) {
+    for (const key of ["requisitions", "purchase-requests", "materials", "stock-receipts", "points", "rewards", "redemptions"]) {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
     const newRequests = arrived.filter((n) => !n.isRead && (n.type === "NEW_REQUISITION" || n.type === "NEW_PURCHASE_REQUEST"));
@@ -163,7 +165,7 @@ export function NotificationBell() {
                     />
                     <span className="min-w-0 flex-1">
                       <span className={cn("block text-primary", n.isRead ? "font-medium" : "font-bold")}>{notificationTypeLabel(n.type)}</span>
-                      <span className="block truncate text-sm">{notificationKeywords(n)}</span>
+                      <span className={cn("block text-sm", n.type !== "PICKUP_POINTS" && n.refType !== "REDEMPTION" && "truncate")}>{notificationKeywords(n)}</span>
                       <span className="block text-xs text-muted">{formatRelativeThai(n.createdAt)}</span>
                     </span>
                   </button>
