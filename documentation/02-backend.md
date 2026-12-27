@@ -56,6 +56,12 @@ flowchart TD
 | `GET /couriers/availability` | REQUESTER | `CourierAvailabilityService.summary` |
 | `GET /supply-reviews/mine`, `PUT /supply-reviews/materials/:materialId/mine` | REQUESTER | `SupplyReviewsService` |
 | `GET /supply-reviews/summary`, `GET /supply-reviews/materials/:materialId` | OFFICER | `SupplyReviewsService` |
+| `GET /points/me`, `GET /points/me/transactions` | REQUESTER | `PointsService` |
+| `GET /rewards` | REQUESTER, OFFICER | `RewardsService.list` |
+| `POST /rewards`, `PUT /rewards/:id` | OFFICER | `RewardsService.create/update` |
+| `POST /rewards/:id/redeem`, `GET /redemptions/mine` | REQUESTER | `RewardsService.redeem/listMine` |
+| `GET /redemptions`, `POST /redemptions/:id/hand-over` | OFFICER | `RewardsService.listAll/handOver` |
+| `POST /redemptions/:id/cancel` | REQUESTER (เฉพาะของตัวเอง), OFFICER | `RewardsService.cancel` |
 | `POST /purchase-requests` | REQUESTER | `PurchaseRequestsService.create` |
 | `GET /purchase-requests/mine` | REQUESTER | `listMine` |
 | `GET /purchase-requests` | OFFICER | `listAll` |
@@ -246,6 +252,9 @@ stateDiagram-v2
 | ยกเลิก vs รับทราบพร้อมกัน | ใช้กลไกเดียวกัน — สองการกระทำนี้มี `from = PENDING` เหมือนกัน จึงชนะได้เพียงฝ่ายเดียว | `cancel`, `acknowledge` |
 | ผู้จัดส่ง 2 คนกดรับงานพร้อมกัน (BR-D4) | กลไกเดียวกัน (`from = PREPARED`) สำเร็จคนเดียว อีกคนได้ 409 | `deliveries.service.ts` `accept` |
 | เจ้าหน้าที่และผู้เบิกยืนยันการรับพร้อมกัน (BR-R1) | แต่ละฝ่าย `updateMany` ช่องของตัวเองก่อน (เฉพาะที่ยังว่าง) แล้วจึงอ่านว่าครบหรือยัง ใน transaction เดียว คนที่เขียนทีหลังเห็นว่าครบและเปลี่ยนเป็น `RECEIVED` จึงเกิดครั้งเดียว | `requisitions.service.ts` `confirmReceipt` |
+| แลกของขวัญพร้อมกัน (BR-P6) | `updateMany` จองของก่อน (ต้องเปิดอยู่ ยังเหลือ และแต้มที่ใช้ตรงกัน) แล้วจึงรวมแต้มใน transaction เดียว แต้มไม่พอ → rollback การจอง · มี CHECK `stock >= 0` ในฐานข้อมูลอีกชั้น | `rewards.service.ts` `redeem` |
+| มอบ ยกเลิกโดยเจ้าหน้าที่ และยกเลิกโดยผู้เบิกพร้อมกัน (BR-P7) | `updateMany` จาก `PENDING` สำเร็จฝ่ายเดียว ที่เหลือได้ 409 · unique `[redemptionId, type]` กันคืนแต้มซ้ำ | `rewards.service.ts` `closePending` |
+| ให้แต้มมารับเองซ้ำหรือเกินเพดาน (BR-P1) | คิดหลังเปลี่ยนเป็น `RECEIVED` ใน transaction เดียวกันซึ่งถือ write lock อยู่แล้ว · unique `requisitionId` และ `[userId, pickupDay]` | `points.service.ts` `awardPickupInTx` |
 | กดเปลี่ยนสถานะคำขอจัดซื้อซ้ำ หรือชนกับการยกเลิก | `updateMany` ที่มีเงื่อนไขสถานะเดิม ถ้า `count === 0` → 409; `DONE` ต่อคิว `runExclusive` ด้วยเพราะต้องจองยอด | `purchase-requests.service.ts` `updateStatus`, `cancel` |
 | การเปลี่ยนสถานะ + แจ้งเตือน + `issuedQty` ต้องสำเร็จพร้อมกัน | ทั้งหมดอยู่ใน `$transaction` เดียว | `cancel`, `acknowledge`, `prepare`, `updateStatus`, `create`, `start`, `deliver` |
 
@@ -274,6 +283,10 @@ stateDiagram-v2
 | `RECEIPT_CONFIRMED_BY_OFFICER` | ผู้เบิกเจ้าของใบ | `confirmReceipt` (เจ้าหน้าที่กดก่อน) | `เจ้าหน้าที่พัสดุยืนยันว่าคุณมารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันการรับวัสดุ` | `/requisitions/:refId` |
 | `RECEIPT_CONFIRMED_BY_REQUESTER` | เจ้าหน้าที่ทุกคน | `confirmReceipt` (ผู้เบิกกดก่อน) | `{ชื่อ} ยืนยันว่ารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว` | `/officer/requisitions/:refId` |
 | `SUPPLY_REVIEW_REMINDER` | ผู้เบิกเจ้าของใบ | `SupplyReviewsService.remindInTx` (ตอนเป็น `RECEIVED` หรือ `DELIVERED`) | `ได้รับวัสดุตามใบเบิก {number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ {N} รายการ` | `/requisitions/:refId` |
+| `PICKUP_POINTS` | ผู้เบิกเจ้าของใบ | `PointsService.awardPickupInTx` (ตอนเป็น `RECEIVED`) | `ได้รับ 10 แต้มจากการมารับวัสดุตามใบเบิก {number}` หรือ `ใบเบิก {number} ไม่ได้แต้มเพิ่ม เพราะ{เหตุผล}` | `/requisitions/:refId` |
+| `NEW_REDEMPTION` | เจ้าหน้าที่ทุกคน | `RewardsService.redeem` | `{ชื่อ} แลกของขวัญ {ของขวัญ} รอมารับ` | `/officer/rewards` |
+| `REDEMPTION_HANDED_OVER` | ผู้เบิกที่แลก | `RewardsService.handOver` | `ได้รับของขวัญ {ของขวัญ} แล้ว` | `/points?tab=redemptions` |
+| `REDEMPTION_CANCELLED` | ผู้เบิกที่แลก | `RewardsService.cancel` (เฉพาะเจ้าหน้าที่ยกเลิก) | `เจ้าหน้าที่พัสดุยกเลิกการแลก {ของขวัญ} คืน {N} แต้มให้แล้ว` | `/points?tab=redemptions` |
 | `NEW_PURCHASE_REQUEST` | เจ้าหน้าที่ทุกคน | `PurchaseRequestsService.create` | `คำขอจัดซื้อเพิ่มใหม่จาก {ชื่อ}: {วัสดุ จำนวน หน่วย}[ และอีก N รายการ]` | `/officer/purchase-requests/:refId` |
 | `PURCHASE_REQUEST_DONE` | ผู้เบิกเจ้าของคำขอ | `updateStatus` | `คำขอจัดซื้อเพิ่ม {วัสดุ จำนวน หน่วย}[ และอีก N รายการ] ดำเนินการเสร็จสิ้นแล้ว` | `/requisitions/status?tab=purchases` |
 | `REQUISITION_AUTO_CREATED` | ผู้เบิกเจ้าของคำขอ | `updateStatus` (`createRequisition`) | `ระบบสร้างใบเบิกวัสดุ {number} ให้แล้วจากคำขอจัดซื้อเพิ่ม PR-{NNNN} รอเจ้าหน้าที่พัสดุรับทราบ` | `/requisitions/:refId` |
@@ -388,3 +401,8 @@ query params ผ่าน helper `queryInt/queryText/queryBool` (ว่าง = 
 | BR-R3, R4 | 1 รีวิวต่อวัสดุ แก้ได้ เฉพาะวัสดุที่ได้รับจริง | `SupplyReviewsService.save` | `features/supply-reviews/` |
 | BR-R5 | เตือนให้รีวิวครั้งเดียวต่อใบ | `SupplyReviewsService.remindInTx` | – |
 | BR-R6 | เฉพาะเจ้าหน้าที่เห็นรีวิวของผู้อื่น | `@Roles` ใน `supply-reviews.controller.ts` | `SupplyRating` ใช้เฉพาะหน้าของเจ้าหน้าที่ |
+| BR-P1, P2, P4 | แต้มมารับเอง เพดาน และใบเบิกเก่า | `points.rules.ts`, `PointsService.awardPickupInTx` | `PickupPointsNote` ใน `MyRequisitionDetailScreen` |
+| BR-P3 | แต้มรีวิวครั้งแรก | `PointsService.awardReviewInTx` | `SupplyReviewDialog` |
+| BR-P5 | จัดการของขวัญ | `RewardsService.create/update` | `OfficerRewardsScreen`, `RewardFormDialog` |
+| BR-P6, P7 | แลก มอบ ยกเลิก | `RewardsService` | `PointsScreen`, `OfficerRewardsScreen` |
+| BR-P8 | คำนวณจากรายการเดินแต้ม เห็นเฉพาะของตนเอง | `PointsService.balance`, `@Roles` ใน `points.controller.ts` | `PointsScreen` |

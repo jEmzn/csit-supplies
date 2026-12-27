@@ -95,6 +95,16 @@
 | PUT | `/supply-reviews/materials/{materialId}/mine` | REQUESTER | รีวิววัสดุ | ส่งหรือแก้รีวิวของฉัน `{ "rating": 4, "comment": "…" }` |
 | GET | `/supply-reviews/summary` | OFFICER | รีวิววัสดุ | ดาวเฉลี่ยและจำนวนรีวิวของวัสดุที่มีรีวิว |
 | GET | `/supply-reviews/materials/{materialId}?page&pageSize` | OFFICER | รีวิววัสดุ | รีวิวของวัสดุ พร้อมชื่อผู้รีวิว |
+| GET | `/points/me` | REQUESTER | แต้มสะสม | แต้มคงเหลือ กติกา และจำนวนครั้งที่ได้แต้มวันนี้กับเดือนนี้ |
+| GET | `/points/me/transactions?page&pageSize` | REQUESTER | แต้มสะสม | ประวัติแต้มของฉัน (ใหม่ → เก่า) |
+| GET | `/rewards` | REQUESTER / OFFICER | แต้มสะสม | ของขวัญ (ผู้เบิกเห็นเฉพาะที่เปิดให้แลก รวมที่หมด) |
+| POST | `/rewards` | OFFICER | แต้มสะสม | เพิ่มของขวัญ |
+| PUT | `/rewards/{id}` | OFFICER | แต้มสะสม | แก้ เปิด หรือปิดของขวัญ |
+| POST | `/rewards/{id}/redeem` | REQUESTER | แต้มสะสม | แลก 1 ชิ้น `{ "pointCost": 20 }` |
+| GET | `/redemptions/mine?page&pageSize` | REQUESTER | แต้มสะสม | การแลกของฉัน |
+| GET | `/redemptions?status&page&pageSize` | OFFICER | แต้มสะสม | การแลกทั้งหมด (`PENDING` เรียงเก่า → ใหม่) |
+| POST | `/redemptions/{id}/hand-over` | OFFICER | แต้มสะสม | มอบแล้ว `PENDING → HANDED_OVER` |
+| POST | `/redemptions/{id}/cancel` | OFFICER / REQUESTER (เจ้าของ) | แต้มสะสม | `PENDING → CANCELLED` คืนแต้มและของ |
 
 `POST /requisitions` รับ `fulfillmentMethod` (default `PICKUP`) + `delivery` และ `GET /requisitions?status=PREPARED` รวมสถานะจัดส่งและ `RECEIVED` ด้วย — schema เต็มอยู่ใน `openapi.yaml`
 รายละเอียดการตัดสินใจและทางเลือก: `docs/diagrams/usecase(Delivery)/delivery-implementation.md`
@@ -211,10 +221,17 @@ BE:
 ไม่มี body · ระบบรู้ฝ่ายจาก role · ใบต้องเป็น `PICKUP` และ `PREPARED`
 - ฝ่ายแรก: บันทึกเวลา (`receipt.officerConfirmedAt` หรือ `receipt.requesterConfirmedAt`) สถานะยังเป็น `PREPARED` แล้วแจ้งอีกฝ่าย
 - ฝ่ายที่สอง: `PREPARED → RECEIVED`, `receipt.receivedAt` แล้วแจ้งผู้เบิก `SUPPLY_REVIEW_REMINDER` ถ้ามีวัสดุที่ยังไม่เคยรีวิว
+- ฝ่ายที่สอง: คิดแต้มมารับเองใน transaction เดียวกัน ผลอยู่ใน `receipt.pointsResult` (`AWARDED`, `DAILY_CAP`, `MONTHLY_CAP`, `BEFORE_START`; `null` = ยังไม่ครบ หรือรับครบก่อนมีระบบแต้ม)
 - ใบของคนอื่น (ผู้เบิก) ตอบ 404 · กดซ้ำ ใบที่ให้จัดส่ง หรือสถานะไม่ตรง ตอบ 409 `INVALID_STATUS_TRANSITION`
 
 ### `PUT /supply-reviews/materials/{materialId}/mine`
 `rating` จำนวนเต็ม 1–5 (บังคับ), `comment` ไม่เกิน 500 ตัวอักษร (ไม่บังคับ) · ไม่มีวัสดุนี้ตอบ 404 · ยังไม่เคยได้รับวัสดุนี้ตอบ 409 `INVALID_STATUS_TRANSITION`
+คำตอบมี `pointsEarned`: 5 เมื่อเป็นรีวิวแรกของวัสดุนี้ การแก้ไขได้ 0
+
+### `POST /rewards/{id}/redeem` และ `PUT /rewards/{id}`
+- แลก: ส่ง `pointCost` ที่ผู้เบิกเห็น · แต้มไม่พอ ของหมด ปิดแล้ว หรือแต้มที่ใช้เปลี่ยนไป ตอบ 409 `INVALID_STATUS_TRANSITION` พร้อมข้อความบอกเหตุผล
+- แก้ของขวัญ: ส่งทั้งฟอร์มพร้อม `previousStock` (จำนวนที่เห็นก่อนแก้) และ `isActive` · จำนวนเปลี่ยนไปเพราะมีคนแลก ตอบ 409 เพื่อไม่ให้เขียนทับ
+- มอบหรือยกเลิกรายการที่จบแล้วตอบ 409 · รายการของคนอื่น (ผู้เบิก) ตอบ 404
 
 ### `POST /purchase-requests`
 ```json
@@ -281,6 +298,10 @@ BE:
 | `RECEIPT_CONFIRMED_BY_OFFICER` | `เจ้าหน้าที่พัสดุยืนยันว่าคุณมารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันการรับวัสดุ` |
 | `RECEIPT_CONFIRMED_BY_REQUESTER` | `{ชื่อผู้เบิก} ยืนยันว่ารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว` |
 | `SUPPLY_REVIEW_REMINDER` | `ได้รับวัสดุตามใบเบิก {number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ {N} รายการ` |
+| `PICKUP_POINTS` | `ได้รับ 10 แต้มจากการมารับวัสดุตามใบเบิก {number}` หรือ `ใบเบิก {number} ไม่ได้แต้มเพิ่ม เพราะ{เหตุผล}` |
+| `NEW_REDEMPTION` | `{ชื่อผู้เบิก} แลกของขวัญ {ชื่อของขวัญ} รอมารับ` |
+| `REDEMPTION_HANDED_OVER` | `ได้รับของขวัญ {ชื่อของขวัญ} แล้ว` |
+| `REDEMPTION_CANCELLED` | `เจ้าหน้าที่พัสดุยกเลิกการแลก {ชื่อของขวัญ} คืน {N} แต้มให้แล้ว` |
 
 ### `GET /reports/monthly?year=2026&month=11`
 ```json

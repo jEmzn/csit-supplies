@@ -18,6 +18,7 @@ screen ID (S-01…S-10, C-01, C-02) อ้างอิงจาก [`../docs/02-
 | `/requisitions/status` (`?tab=purchases`) | REQUESTER | S-04, S-06 | `status/RequesterStatusScreen.tsx` → `requisitions/MyRequisitionsScreen.tsx`, `purchase/MyPurchaseRequestsScreen.tsx` | `myRequisitions`, `myPurchaseRequests` |
 | `/requisitions/[id]` | REQUESTER | S-04 | `requisitions/MyRequisitionDetailScreen.tsx` | `requisition`, `cancelRequisition`, `confirmReceipt`, `mySupplyReviews`, `saveSupplyReview`, `deliveryPhoto` |
 | `/purchase-requests/[id]` | REQUESTER | S-06 | `purchase/MyPurchaseRequestDetailScreen.tsx` | `purchaseRequest`, `cancelPurchaseRequest` |
+| `/points` (`?tab=redemptions`, `?tab=history`) | REQUESTER | – | `points/PointsScreen.tsx` | `myPoints`, `rewards`, `redeemReward`, `myRedemptions`, `cancelRedemption`, `myPointTransactions` |
 | `/officer/requisitions` | OFFICER | S-07 | `requisitions/OfficerRequisitionsScreen.tsx` (+ `RequisitionTable.tsx`) | `requisitions` (filter month/requester/location/number/status) |
 | `/officer/requisitions/[id]` | OFFICER | S-07 | `requisitions/OfficerRequisitionDetailScreen.tsx` (+ `OfficerRequisitionLocationEditor.tsx`, `OfficerRequisitionPdfDialog.tsx`) | `requisition`, `allMaterials`, `acknowledgeRequisition`, `prepareRequisition`, `confirmReceipt`, `updateRequisitionLocation`, `previewRequisitionPdf`, `exportRequisitionPdf` |
 | `/officer/requisition-signatures` | OFFICER | – | `requisitions/RequisitionSignatureSettingsScreen.tsx` | `requisitionSignatures`, `saveRequisitionSignature` |
@@ -25,6 +26,7 @@ screen ID (S-01…S-10, C-01, C-02) อ้างอิงจาก [`../docs/02-
 | `/officer/purchase-requests/[id]` | OFFICER | S-08 | `purchase/OfficerPurchaseRequestDetailScreen.tsx` | `purchaseRequest`, `updatePurchaseRequestStatus`, `supplyReviewSummary`, `supplyReviews` |
 | `/officer/reports/monthly` | OFFICER | S-09 | `reports/MonthlyReportScreen.tsx` + `MonthlyReportOverview.tsx`, `MonthlyReportView.tsx` | `monthlyReport` |
 | `/officer/stock` | OFFICER | S-10 | `stock/StockScreen.tsx` + `ReceiveModal.tsx`, `MaterialDialogs.tsx` (รับ `?receiveMaterialId=`) | `categories`, `materials`, `stockReceipts`, `createStockReceipt`, `createMaterial`, `updateMaterial`, `removeMaterial`, `supplyReviewSummary`, `supplyReviews` |
+| `/officer/rewards` | OFFICER | – | `points/OfficerRewardsScreen.tsx` (+ `RewardFormDialog.tsx`) | `redemptions`, `handOverRedemption`, `cancelRedemption`, `rewards`, `createReward`, `updateReward` |
 | `/courier/deliveries` | COURIER | UC-10 | `deliveries/CourierDeliveriesScreen.tsx` (+ `DeliveryJobCard.tsx`) | `deliveries` (`queue`, `mine`) |
 | `/courier/deliveries/history` | COURIER | UC-10 | `deliveries/CourierDeliveriesScreen.tsx` | `deliveries` (`history`) |
 | `/courier/deliveries/[id]` | COURIER | UC-10 | `deliveries/CourierDeliveryDetailScreen.tsx` (+ `DeliverForm.tsx`) | `delivery`, `acceptDelivery`, `releaseDelivery`, `startDelivery`, `confirmDelivery` |
@@ -104,7 +106,7 @@ app/layout.tsx            html lang="th", ฟอนต์ Sarabun, skip-link, <P
 - `src/lib/nav.ts`: `HOME_BY_ROLE` (`REQUESTER` → `/requisitions/new`, `OFFICER` → `/officer/requisitions`, `COURIER` → `/courier/deliveries`), `MENU_BY_ROLE` (เมนูแยกตาม role พร้อม `testId` เช่น `nav-new-requisition`), `isPathAllowed(role, pathname)` (OFFICER เข้าได้เฉพาะ `/officer/*`; COURIER เข้าได้เฉพาะ `/courier/*`; REQUESTER เข้าได้ทุกอย่างที่เหลือ), `isMenuActive`, `notificationHref(n)`
 - `src/features/auth/AuthGate.tsx`: `status === "anon"` → `/login`; role ไม่ตรงพื้นที่ → redirect ไปหน้าแรกของ role; ระหว่างนั้นแสดง `Spinner "กำลังตรวจสอบสิทธิ์..."` (ไม่ render เนื้อหาจนกว่าจะอนุญาต)
 - สิทธิ์จริงบังคับที่ BE (403/404) — guard ฝั่ง FE เป็นเพียง UX
-- เมนู: ผู้เบิก "เบิกวัสดุ" · "รายการ" / เจ้าหน้าที่ "รายงานวัสดุรายเดือน" · "ใบเบิกวัสดุ" · "คำขอจัดซื้อเพิ่ม" · "คลังวัสดุ" · "จัดการลายเซ็น" / ผู้จัดส่ง "งานจัดส่ง" · "ประวัติงานจัดส่ง"
+- เมนู: ผู้เบิก "เบิกวัสดุ" · "ประวัติ" · "แต้มสะสม" · "โปรไฟล์" / เจ้าหน้าที่ "รายงานวัสดุรายเดือน" · "ใบเบิกวัสดุ" · "คำขอจัดซื้อเพิ่ม" · "คลังวัสดุ" · "ของขวัญ" · "จัดการลายเซ็น" / ผู้จัดส่ง "งานจัดส่ง" · "ประวัติงานจัดส่ง"
 - `src/components/layout/`: `AppShell` ประกอบ `AppHeader` (wordmark, กระดิ่ง, `AccountMenu`), `OfficerSidebar` (เจ้าหน้าที่) และ `RequesterNavigation` (ผู้เบิกและผู้จัดส่ง); เจ้าหน้าที่เห็น badge จำนวนใบเบิกและคำขอจัดซื้อที่ `PENDING` (`status-counts.ts` ของแต่ละ feature, โหลดใหม่ทุก 30 วินาที)
 
 ## 6. Notification polling (C-01)

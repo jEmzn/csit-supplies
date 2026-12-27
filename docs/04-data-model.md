@@ -13,6 +13,12 @@ erDiagram
     User ||--o{ Requisition : "จัดส่ง (courier)"
     User ||--o{ SupplyReview : "รีวิว (requester)"
     Material ||--o{ SupplyReview : "ถูกรีวิว"
+    User ||--o{ PointTransaction : "ได้/ใช้แต้ม"
+    Requisition ||--o| PointTransaction : "แต้มมารับเอง"
+    SupplyReview ||--o| PointTransaction : "แต้มรีวิว"
+    User ||--o{ RewardRedemption : "แลก"
+    Reward ||--o{ RewardRedemption : "ถูกแลก"
+    RewardRedemption ||--o{ PointTransaction : "หัก/คืนแต้ม"
     Room ||--o{ Requisition : "ใช้ที่ / ส่งที่ (ถ้าเลือกห้อง)"
     Room ||--o{ PurchaseRequest : "ใช้ที่ (ถ้าเลือกห้อง)"
     Category ||--o{ Material : มี
@@ -134,6 +140,8 @@ erDiagram
 | officerConfirmedAt / officerConfirmedById | datetime? / int? FK → User | เจ้าหน้าที่ยืนยันการรับ (เฉพาะ `PICKUP`) |
 | requesterConfirmedAt | datetime? | ผู้เบิกยืนยันการรับ (เฉพาะ `PICKUP`) |
 | receivedAt | datetime? | เวลาที่ยืนยันครบทั้ง 2 ฝ่าย = เวลาที่เป็น `RECEIVED` |
+| pointsEligible | bool | default false · API ตั้ง `true` ให้ใบที่สร้างหลังมีระบบแต้ม (BR-P4) |
+| pickupPointsResult | enum? `AWARDED` \| `DAILY_CAP` \| `MONTHLY_CAP` \| `BEFORE_START` | ผลการให้แต้มมารับเอง |
 
 ฟิลด์จัดส่งทั้งหมดเป็น null เมื่อ `PICKUP` · ตาราง `DeliveryPhoto (id, requisitionId, content BLOB webp, mimeType, createdAt)` เก็บรูปหลักฐาน 1 รูป (เฉพาะใบที่เลือก `DROP_OFF`)
 
@@ -194,14 +202,50 @@ erDiagram
 
 ดาวเฉลี่ยคำนวณตอนอ่าน ไม่เก็บในตาราง
 
+### PointTransaction (รายการเดินแต้ม)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| userId | int FK → User | |
+| type | enum `PICKUP` \| `SUPPLY_REVIEW` \| `REDEMPTION` \| `REDEMPTION_REFUND` | |
+| amount | int | บวก = ได้หรือคืน ลบ = ใช้ |
+| pickupDay | string? `YYYY-MM-DD` (เวลาไทย) | เฉพาะ `PICKUP` · unique ร่วมกับ userId (วันละ 1 ครั้ง) |
+| requisitionId | int? FK → Requisition | unique (1 ใบให้แต้มครั้งเดียว) |
+| supplyReviewId | int? FK → SupplyReview | unique (1 รีวิวให้แต้มครั้งเดียว) |
+| redemptionId | int? FK → RewardRedemption | unique ร่วมกับ type (หักและคืนได้อย่างละครั้ง) |
+| createdAt | datetime | |
+
+แต้มคงเหลือ = `SUM(amount)` ของผู้ใช้ ไม่เก็บในตาราง
+
+### Reward (ของขวัญ)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| name / description | string / string? | ไม่เกิน 100 / 300 ตัวอักษร |
+| pointCost | int | CHECK > 0 |
+| stock | int | จำนวนที่ยังแลกได้ (หักชิ้นที่จองแล้ว) CHECK ≥ 0 |
+| isActive | bool | false = ปิดให้แลก |
+| createdAt / updatedAt | datetime | |
+
+### RewardRedemption (การแลกของขวัญ)
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| userId / rewardId | int FK | ผู้แลก / ของขวัญ |
+| rewardName / pointsSpent | string / int | ชื่อและแต้ม ณ เวลาที่แลก |
+| status | enum `PENDING` \| `HANDED_OVER` \| `CANCELLED` | default `PENDING` |
+| createdAt | datetime | |
+| handedOverAt / handedOverById | datetime? / int? FK → User | |
+| cancelledAt / cancelledById | datetime? / int? FK → User | ผู้เบิกหรือเจ้าหน้าที่ |
+
 ### Notification
 | Field | Type | หมายเหตุ |
 |---|---|---|
 | id | int PK | |
 | userId | int FK → User | ผู้รับ |
-| type | enum (13 ค่า ตาม [01](01-domain.md#notificationtype)) | |
+| type | enum (17 ค่า ตาม [01](01-domain.md#notificationtype)) | |
 | message | string | สร้างตอน insert (รูปแบบอยู่ใน [03](03-api-contract.md#get-notifications)) |
-| refType | enum `REQUISITION` \| `PURCHASE_REQUEST` | |
+| refType | enum `REQUISITION` \| `PURCHASE_REQUEST` \| `REDEMPTION` | |
 | refId | int | |
 | isRead | bool | default false |
 | createdAt | datetime | |
@@ -300,7 +344,10 @@ available = balance - reserved
 | 3 | NEW_PURCHASE_REQUEST | PURCHASE_REQUEST / 2 | false |
 | 2 | PURCHASE_REQUEST_DONE | PURCHASE_REQUEST / 1 | true |
 
-### 4.7 รีเซ็ตข้อมูลก่อน demo
+### 4.7 ของขวัญ
+สมุดโน้ต A5 (20 แต้ม 20 ชิ้น) · แก้วน้ำเก็บอุณหภูมิ (60 แต้ม 10 ชิ้น) · ร่มพับ (80 แต้ม 8 ชิ้น) · กระเป๋าผ้า (40 แต้ม 15 ชิ้น) ทุกคนเริ่มที่ 0 แต้ม และใบเบิกใน seed นับเป็นใบเก่า (BR-P4)
+
+### 4.8 รีเซ็ตข้อมูลก่อน demo
 รัน `npm run db:reset` ใน `server/` ก่อน demo ทุกรอบ คำสั่งนี้ปรับโครงสร้างฐานข้อมูลให้เป็นรุ่นล่าสุดแล้ว seed ใหม่ (**ล้างข้อมูลทุกตาราง**)
 
 > **หมายเหตุ:** ID และตัวเลขในตัวอย่างของ `openapi.yaml` ใช้เพื่อประกอบคำอธิบาย อาจไม่ตรงกับ seed ทุกตัว ให้ยึดตารางในไฟล์นี้
