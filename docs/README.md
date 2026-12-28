@@ -20,7 +20,7 @@
 | **จัดส่ง** | เลือกให้จัดส่งตอนส่งใบเบิก → ผู้จัดส่งรับงาน เริ่มจัดส่ง และยืนยันการจัดส่ง | ผู้เบิก → ผู้จัดส่งวัสดุ → ผู้เบิก | UC-03, UC-10 (เลขใหม่) / BR-D1–D9 | เพิ่ม |
 | ส่วนเสริม | Login (บัญชีสร้างไว้ล่วงหน้า), เมนูตามบทบาท, การแจ้งเตือนในระบบ, ข้อมูลตัวอย่าง (seed) | ทุกบทบาท | UC-01, UC-05 | |
 
-> **ระวังเลข UC:** แถวอื่น ๆ ใช้เลขจากเอกสารทีมฉบับแรก ซึ่ง**ไม่ตรง**กับ use case diagram ปัจจุบัน (UC-02 ถึง UC-10 ใน [feat-delivery/diagrams/usecase.drawio](feat-delivery/diagrams/usecase.drawio)) มีแถว "จัดส่ง" แถวเดียวที่ใช้เลขปัจจุบัน
+> **ระวังเลข UC:** แถวอื่น ๆ ใช้เลขจากเอกสารทีมฉบับแรก ซึ่ง**ไม่ตรง**กับ use case diagram ปัจจุบัน (UC-02 ถึง UC-14 ใน [feat-delivery/diagrams/usecase.drawio](feat-delivery/diagrams/usecase.drawio)) มีแถว "จัดส่ง" แถวเดียวที่ใช้เลขปัจจุบัน
 
 **วงจรที่ demo ได้ครบ:**
 ผู้เบิกส่งใบเบิก (จองยอด) → เจ้าหน้าที่รับทราบ (ตัดยอด) → จัดเตรียมเสร็จ → ผู้เบิกมารับ หรือผู้จัดส่งนำไปส่ง → ยอดขึ้นในรายงานรายเดือน
@@ -43,7 +43,7 @@
 | [04-data-model.md](04-data-model.md) | ตารางฐานข้อมูล, ER diagram, ข้อมูล seed | BE (หลัก), FE |
 | [05-work-split-and-integration.md](05-work-split-and-integration.md) | checklist การรวมระบบ, สคริปต์ demo, ประเด็นค้าง และการแบ่งงานรอบแรก (บันทึกเดิม) | ทุกคน |
 | [feat-delivery/p3/process.md](feat-delivery/p3/process.md) และ [GLOSSARY.md](feat-delivery/p3/GLOSSARY.md) | กระบวนการจัดส่งวัสดุ กติกา BR-D1–D9 และคำศัพท์ | คนที่ทำงานจัดส่ง |
-| [feat-delivery/diagrams/](feat-delivery/diagrams/) | use case diagram, UC-03 ฉบับเต็มที่รวมการจัดส่ง และ UC-10 (**ฉบับล่าสุด**) | ทุกคน |
+| [feat-delivery/diagrams/](feat-delivery/diagrams/) | use case diagram และ flowchart กับ swimlane ของ UC-03, 06, 10, 11, 12, 13, 14 (**ฉบับล่าสุด**) แยก 1 ไฟล์ต่อ 1 UC | ทุกคน |
 | [diagrams/swimlane-notes.md](diagrams/swimlane-notes.md) | บันทึกประกอบ swimlane UC-03, 04, 09 ฉบับ 9 ธ.ค. 2569 และจุดที่ระบบเปลี่ยนไปหลังจากนั้น | คนที่ทำ diagram |
 | [delivery-implementation.md](<diagrams/usecase(Delivery)/delivery-implementation.md>) | บันทึกการพัฒนาระบบจัดส่ง: ทำอะไร ตัดสินใจอย่างไร มีทางเลือกอะไร | คนที่ทำงานจัดส่ง |
 | [glossary-proposed-terms.md](glossary-proposed-terms.md) | คำที่เสนอให้เพิ่มในอภิธานศัพท์ของทีม | คนที่ทำอภิธานศัพท์ |
