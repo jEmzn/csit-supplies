@@ -238,6 +238,7 @@ const TABLES = [
   'RewardRedemption',
   'Reward',
   'SupplyReview',
+  'CourierReview',
   'DeliveryPhoto',
   'PurchaseRequestItem',
   'PurchaseRequest',

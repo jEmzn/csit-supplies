@@ -95,6 +95,11 @@
 | PUT | `/supply-reviews/materials/{materialId}/mine` | REQUESTER | รีวิววัสดุ | ส่งหรือแก้รีวิวของฉัน `{ "rating": 4, "comment": "…" }` |
 | GET | `/supply-reviews/summary` | OFFICER | รีวิววัสดุ | ดาวเฉลี่ยและจำนวนรีวิวของวัสดุที่มีรีวิว |
 | GET | `/supply-reviews/materials/{materialId}?page&pageSize` | OFFICER | รีวิววัสดุ | รีวิวของวัสดุ พร้อมชื่อผู้รีวิว |
+| GET | `/requisitions/{id}/courier-review` | REQUESTER (เจ้าของ) / OFFICER | รีวิวผู้จัดส่ง | รีวิวของใบนี้ `{ "review": … หรือ null }` |
+| PUT | `/requisitions/{id}/courier-review` | REQUESTER (เจ้าของ) | รีวิวผู้จัดส่ง | ส่งหรือแก้รีวิว `{ "rating": 4, "comment": "…" }` ใบต้องเป็น `DELIVERED` |
+| GET | `/courier-reviews/summary` | OFFICER | รีวิวผู้จัดส่ง | ดาวเฉลี่ยและจำนวนรีวิวของผู้จัดส่งที่มีรีวิว |
+| GET | `/courier-reviews/couriers/{courierId}?page&pageSize` | OFFICER | รีวิวผู้จัดส่ง | รีวิวของผู้จัดส่ง พร้อมชื่อผู้รีวิวและเลขใบเบิก |
+| GET | `/courier-reviews/received?page&pageSize` | COURIER | รีวิวผู้จัดส่ง | ดาวเฉลี่ย ดาว และความเห็นที่ตนได้รับ ไม่มีชื่อ เลขใบเบิก และวันที่ |
 | GET | `/points/me` | REQUESTER | แต้มสะสม | แต้มคงเหลือ กติกา และจำนวนครั้งที่ได้แต้มวันนี้กับเดือนนี้ |
 | GET | `/points/me/transactions?page&pageSize` | REQUESTER | แต้มสะสม | ประวัติแต้มของฉัน (ใหม่ → เก่า) |
 | GET | `/rewards` | REQUESTER / OFFICER | แต้มสะสม | ของขวัญ (ผู้เบิกเห็นเฉพาะที่เปิดให้แลก รวมที่หมด) |
@@ -224,6 +229,10 @@ BE:
 - ฝ่ายที่สอง: คิดแต้มมารับเองใน transaction เดียวกัน ผลอยู่ใน `receipt.pointsResult` (`AWARDED`, `DAILY_CAP`, `MONTHLY_CAP`, `NOTHING_ISSUED`, `BEFORE_START`; `null` = ยังไม่ครบ หรือรับครบก่อนมีระบบแต้ม)
 - ใบของคนอื่น (ผู้เบิก) ตอบ 404 · กดซ้ำ ใบที่ให้จัดส่ง หรือสถานะไม่ตรง ตอบ 409 `INVALID_STATUS_TRANSITION`
 
+### `PUT /requisitions/{id}/courier-review`
+
+คำตอบมี `isNew` และ `pointsEarned`: 5 เมื่อเป็นรีวิวใหม่และเดือนนี้ยังได้แต้มไม่ครบ 4 ครั้ง นอกนั้น 0
+
 ### `PUT /supply-reviews/materials/{materialId}/mine`
 `rating` จำนวนเต็ม 1–5 (บังคับ), `comment` ไม่เกิน 500 ตัวอักษร (ไม่บังคับ) · ไม่มีวัสดุนี้ตอบ 404 · ยังไม่เคยได้รับวัสดุนี้ตอบ 409 `INVALID_STATUS_TRANSITION`
 คำตอบมี `pointsEarned`: 5 เมื่อเป็นรีวิวแรกของวัสดุนี้ การแก้ไขได้ 0
@@ -298,6 +307,7 @@ BE:
 | `RECEIPT_CONFIRMED_BY_OFFICER` | `เจ้าหน้าที่พัสดุยืนยันว่าคุณมารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันการรับวัสดุ` |
 | `RECEIPT_CONFIRMED_BY_REQUESTER` | `{ชื่อผู้เบิก} ยืนยันว่ารับวัสดุตามใบเบิก {number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว` |
 | `SUPPLY_REVIEW_REMINDER` | `ได้รับวัสดุตามใบเบิก {number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ {N} รายการ` |
+| `SUPPLY_REVIEW_REMINDER` (ใบที่จัดส่ง) | `จัดส่งวัสดุตามใบเบิก {number} แล้ว รีวิวผู้จัดส่งได้` ต่อด้วย ` และรีวิววัสดุที่ยังไม่เคยรีวิวได้ {N} รายการ` ถ้ามี |
 | `PICKUP_POINTS` | `ได้รับ 10 แต้มจากการมารับวัสดุตามใบเบิก {number}` หรือ `ใบเบิก {number} ไม่ได้แต้มเพิ่ม เพราะ{เหตุผล}` |
 | `NEW_REDEMPTION` | `{ชื่อผู้เบิก} แลกของขวัญ {ชื่อของขวัญ} รอมารับ` |
 | `REDEMPTION_HANDED_OVER` | `ได้รับของขวัญ {ชื่อของขวัญ} แล้ว` |

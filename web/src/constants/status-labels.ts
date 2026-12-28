@@ -93,7 +93,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   DELIVERED: "จัดส่งแล้ว",
   RECEIPT_CONFIRMED_BY_OFFICER: "รอคุณยืนยันการรับวัสดุ",
   RECEIPT_CONFIRMED_BY_REQUESTER: "ผู้เบิกยืนยันการรับวัสดุ",
-  SUPPLY_REVIEW_REMINDER: "รีวิววัสดุ",
+  SUPPLY_REVIEW_REMINDER: "รีวิวการเบิกครั้งนี้",
   PICKUP_POINTS: "แต้มมารับเอง",
   NEW_REDEMPTION: "มีการแลกของขวัญ",
   REDEMPTION_HANDED_OVER: "ได้รับของขวัญแล้ว",

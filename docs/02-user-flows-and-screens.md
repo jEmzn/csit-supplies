@@ -191,6 +191,7 @@ API รับ `purpose` (วัตถุประสงค์) ได้ แต�
 | F4 | ผู้เบิกได้แจ้งเตือน / ติดตามสถานะ | C-01, S-04 | `GET /notifications`, `GET /requisitions/mine`, `GET /requisitions/{id}` |
 | F4 | ยืนยันการรับวัสดุ (มารับเอง) | S-07, S-04 | `POST /requisitions/{id}/confirm-receipt` |
 | รีวิววัสดุ | เขียนหรือแก้ / ดูรีวิว | S-04 / S-10, S-08 | `/supply-reviews/*` |
+| รีวิวผู้จัดส่ง | เขียนหรือแก้ / ดูรีวิว / ดูรีวิวที่ได้รับ | S-04 / S-07 / ประวัติงานจัดส่ง | `/requisitions/{id}/courier-review`, `/courier-reviews/*` |
 | แต้มสะสม | ดูแต้ม แลก ยกเลิก / จัดการของขวัญและมอบ | `/points` / `/officer/rewards` | `/points/*`, `/rewards/*`, `/redemptions/*` |
 | F5 | ยกเลิกใบเบิก / แจ้งเจ้าหน้าที่ | S-04, C-01 | `POST /requisitions/{id}/cancel` |
 | F2 | เลือกหรือกรอกวัสดุ / ยืนยัน / ส่ง | S-05 | `GET /materials`, `GET /rooms`, `POST /purchase-requests` |

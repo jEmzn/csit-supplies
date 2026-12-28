@@ -25,6 +25,7 @@ import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
 import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
+import { OfficerCourierReview } from "@/features/courier-reviews/CourierReviews";
 import { RECEIPT_TEXT } from "@/constants/supply-reviews";
 import { DELIVERIES_TEXT, PREPARED_OR_LATER } from "@/constants/deliveries";
 
@@ -155,6 +156,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 
       {r.delivery && (
         <DeliveryDetailsCard delivery={r.delivery}>
+          {r.delivery.courier && <OfficerCourierReview requisitionId={r.id} courier={r.delivery.courier} delivered={r.status === "DELIVERED"} />}
           <DeliveryPhotos photos={r.delivery.photos} />
         </DeliveryDetailsCard>
       )}

@@ -22,6 +22,8 @@ export const POINTS_TEXT = {
   earnedToday: "วันนี้ได้แต้มครบแล้ว",
   earnReview: (points: number) => `รีวิววัสดุครั้งแรก ได้ ${formatPoints(points)} แต้มต่อวัสดุ`,
   earnReviewDetails: "ได้เท่ากันไม่ว่าจะให้กี่ดาว แก้รีวิวภายหลังไม่ได้แต้มเพิ่ม",
+  earnCourierReview: (points: number) => `รีวิวผู้จัดส่ง ได้ ${formatPoints(points)} แต้มต่อใบเบิก`,
+  earnCourierReviewDetails: (monthly: number) => `ใบที่จัดส่งแล้ว ไม่เกินเดือนละ ${monthly} ครั้ง ได้เท่ากันไม่ว่าจะให้กี่ดาว`,
   rewardsTab: "ของขวัญ",
   redemptionsTab: "การแลกของฉัน",
   historyTab: "ประวัติแต้ม",
@@ -38,7 +40,7 @@ export const POINTS_TEXT = {
   redeemed: (name: string) => `แลก ${name} แล้ว มารับได้ที่เจ้าหน้าที่พัสดุ`,
   noRedemptions: "ยังไม่เคยแลกของขวัญ",
   noHistory: "ยังไม่มีประวัติแต้ม",
-  noHistoryDetails: "มารับวัสดุเองหรือรีวิววัสดุเพื่อเริ่มสะสมแต้ม",
+  noHistoryDetails: "มารับวัสดุเอง รีวิววัสดุ หรือรีวิวผู้จัดส่งเพื่อเริ่มสะสมแต้ม",
   reward: "ของขวัญ",
   pointsUsed: "แต้มที่ใช้",
   redeemedOn: "วันที่แลก",
@@ -103,6 +105,7 @@ export const PICKUP_POINTS_NOTE: Record<PickupPointsResult, string> = {
 export const TRANSACTION_TEXT: Record<PointTransaction["type"], (t: PointTransaction) => string> = {
   PICKUP: () => "มารับวัสดุเอง",
   SUPPLY_REVIEW: (t) => `รีวิววัสดุ ${t.materialName ?? ""}`.trim(),
+  COURIER_REVIEW: () => "รีวิวผู้จัดส่ง",
   REDEMPTION: (t) => `แลก ${t.rewardName ?? ""}`.trim(),
   REDEMPTION_REFUND: (t) => `คืนแต้มจากการยกเลิก ${t.rewardName ?? ""}`.trim(),
 };

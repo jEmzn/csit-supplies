@@ -32,7 +32,8 @@
 | จัดเตรียมเสร็จสิ้น | Prepared | `prepare` / `preparedAt` | ผู้เบิกมารับของได้ หรือเข้าคิวงานจัดส่งถ้าเลือกให้จัดส่ง |
 | ยืนยันการรับวัสดุ | Receipt Confirmation | `confirm-receipt` / `receivedAt` | เฉพาะใบที่มารับเอง เจ้าหน้าที่และผู้เบิกต้องยืนยันครบทั้ง 2 ฝ่าย (BR-R1) |
 | รีวิววัสดุ | Supply Review | `SupplyReview` | ดาวและความเห็นต่อคุณภาพวัสดุที่ได้รับแล้ว ดู [อภิธานศัพท์ส่วนเพิ่ม](feat-supply-review/GLOSSARY.md) |
-| แต้มสะสม | Point Transaction | `PointTransaction` | แต้มจากการมารับเองและรีวิววัสดุ ใช้แลกของขวัญ (`Reward`, `RewardRedemption`) ดู [อภิธานศัพท์ส่วนเพิ่ม](feat-points/GLOSSARY.md) |
+| รีวิวผู้จัดส่ง | Courier Review | `CourierReview` | ดาวและความเห็นของผู้เบิกต่อการจัดส่ง 1 ใบเบิก |
+| แต้มสะสม | Point Transaction | `PointTransaction` | แต้มจากการมารับเอง รีวิววัสดุ และรีวิวผู้จัดส่ง ใช้แลกของขวัญ (`Reward`, `RewardRedemption`) ดู [อภิธานศัพท์ส่วนเพิ่ม](feat-points/GLOSSARY.md) |
 | ยกเลิกใบเบิก | Cancel | `cancel` / `cancelledAt` | ทำได้ก่อนรับทราบเท่านั้น |
 | ประเภทการเบิก | Requisition Type | `type` | ดู enum ด้านล่าง |
 | สถานที่ใช้งาน (สำหรับแสดงผล) | Location | `location` | BE สร้างให้จากห้อง / สถานที่อื่น (ราชการ = ค่าว่าง) |
@@ -134,7 +135,7 @@ stateDiagram-v2
 | `DELIVERED` | ผู้เบิกเจ้าของใบ | ผู้จัดส่งยืนยันการจัดส่ง | `/requisitions/{refId}` |
 | `RECEIPT_CONFIRMED_BY_OFFICER` | ผู้เบิกเจ้าของใบ | เจ้าหน้าที่ยืนยันการรับเป็นฝ่ายแรก | `/requisitions/{refId}` |
 | `RECEIPT_CONFIRMED_BY_REQUESTER` | เจ้าหน้าที่พัสดุทุกคน | ผู้เบิกยืนยันการรับเป็นฝ่ายแรก | `/officer/requisitions/{refId}` |
-| `SUPPLY_REVIEW_REMINDER` | ผู้เบิกเจ้าของใบ | ใบเป็น `RECEIVED` หรือ `DELIVERED` และมีวัสดุที่ยังไม่เคยรีวิว | `/requisitions/{refId}` |
+| `SUPPLY_REVIEW_REMINDER` | ผู้เบิกเจ้าของใบ | ใบเป็น `DELIVERED` หรือใบเป็น `RECEIVED` และมีวัสดุที่ยังไม่เคยรีวิว | `/requisitions/{refId}` |
 | `PICKUP_POINTS` | ผู้เบิกเจ้าของใบ | ใบเป็น `RECEIVED` (บอกว่าได้แต้ม หรือไม่ได้เพราะอะไร) | `/requisitions/{refId}` |
 | `NEW_REDEMPTION` | เจ้าหน้าที่พัสดุทุกคน | ผู้เบิกแลกของขวัญ | `/officer/rewards` |
 | `REDEMPTION_HANDED_OVER` | ผู้เบิกที่แลก | เจ้าหน้าที่กด "มอบแล้ว" | `/points?tab=redemptions` |
@@ -164,7 +165,7 @@ BE เป็นคนบังคับใช้กติกาทุกข้�
 | BR-16 | ผู้เบิกยกเลิกคำขอจัดซื้อเพิ่มได้เฉพาะคำขอของตัวเองที่ยังเป็น `PENDING` (คำขอของคนอื่นตอบ 404, สถานะอื่นตอบ `409 INVALID_STATUS_TRANSITION`) · ไม่ต้องกรอกเหตุผล ไม่แจ้งเตือนเจ้าหน้าที่ · เจ้าหน้าที่ยังเห็นคำขอนั้นแต่ดำเนินการต่อไม่ได้ · ไม่นับในจำนวนคำขอจัดซื้อเพิ่มของรายงานประจำเดือน | FE + BE |
 
 กติกาของการจัดส่ง (BR-D1 ถึง BR-D10) อยู่ใน [feat-delivery/p3/process.md](feat-delivery/p3/process.md) ข้อ 4
-กติกาของการยืนยันการรับและรีวิววัสดุ (BR-R1 ถึง BR-R6) อยู่ใน [feat-supply-review/process.md](feat-supply-review/process.md)
+กติกาของการยืนยันการรับ รีวิววัสดุ (BR-R1 ถึง BR-R6) และรีวิวผู้จัดส่ง (BR-C1 ถึง BR-C5) อยู่ใน [feat-supply-review/process.md](feat-supply-review/process.md)
 
 กติกาของแต้มสะสมและของขวัญ (BR-P1 ถึง BR-P8) อยู่ใน [feat-points/process.md](feat-points/process.md)
 

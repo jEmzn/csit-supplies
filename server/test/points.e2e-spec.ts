@@ -95,6 +95,7 @@ describe('Points and rewards (e2e)', () => {
         balance: 10,
         pickup: { points: 10, dailyCap: 1, monthlyCap: 4, earnedToday: 1, earnedThisMonth: 1 },
         reviewPoints: 5,
+        courierReview: { points: 5, monthlyCap: 4, earnedThisMonth: 0 },
       });
       expect((await notes(1, 'PICKUP_POINTS')).map((n) => n.message)).toEqual([
         expect.stringContaining('ได้รับ 10 แต้ม'),

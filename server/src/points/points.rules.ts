@@ -6,6 +6,9 @@ export const PICKUP_DAILY_CAP = 1;
 export const PICKUP_MONTHLY_CAP = 4;
 /** BR-P3: the first review of each material, whatever the stars. */
 export const REVIEW_POINTS = 5;
+/** BR-C4: the first save of a courier review, at most 4 a month (Bangkok calendar). */
+export const COURIER_REVIEW_POINTS = 5;
+export const COURIER_REVIEW_MONTHLY_CAP = 4;
 
 /** `paidDays` = the user's earlier paid pickups ("YYYY-MM-DD"), any order. */
 export function pickupPointsResult(

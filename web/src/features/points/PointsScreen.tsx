@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { PackageCheck, Star } from "lucide-react";
+import { PackageCheck, Star, Truck } from "lucide-react";
 import { api } from "@/api/endpoints";
 import type { PointSummary, Redemption, Reward } from "@/api/types";
 import { formatPoints, POINTS_TEXT, TRANSACTION_TEXT } from "@/constants/points";
@@ -31,7 +31,7 @@ const TABS = [
 const VIEW_TRIGGER = "min-h-10 min-w-0 flex-1 rounded-md border-0 px-1.5 py-1.5 text-center text-sm leading-tight text-balance whitespace-normal data-[state=active]:bg-primary-action data-[state=active]:text-primary-action-foreground";
 
 function SummaryCard({ summary }: { summary: PointSummary }) {
-  const { pickup } = summary;
+  const { pickup, courierReview } = summary;
   return (
     <CardSection className="shrink-0">
       <div className="grid gap-4 md:grid-cols-[minmax(12rem,auto)_minmax(0,1fr)] md:gap-6">
@@ -41,7 +41,7 @@ function SummaryCard({ summary }: { summary: PointSummary }) {
         </div>
         <section className="border-t border-line pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
           <h2 className="mb-2 text-base font-bold text-primary-800">{POINTS_TEXT.howToEarn}</h2>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
             <li className="flex gap-3">
               <PackageCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-700" />
               <div className="min-w-0">
@@ -58,6 +58,16 @@ function SummaryCard({ summary }: { summary: PointSummary }) {
               <div className="min-w-0">
                 <p className="font-semibold">{POINTS_TEXT.earnReview(summary.reviewPoints)}</p>
                 <p className="text-sm text-muted">{POINTS_TEXT.earnReviewDetails}</p>
+              </div>
+            </li>
+            <li className="flex gap-3">
+              <Truck aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-700" />
+              <div className="min-w-0">
+                <p className="font-semibold">{POINTS_TEXT.earnCourierReview(courierReview.points)}</p>
+                <p className="text-sm text-muted">{POINTS_TEXT.earnCourierReviewDetails(courierReview.monthlyCap)}</p>
+                <p className="text-sm font-medium" data-testid="courier-review-progress">
+                  {POINTS_TEXT.earnedThisMonth(courierReview.earnedThisMonth, courierReview.monthlyCap)}
+                </p>
               </div>
             </li>
           </ul>

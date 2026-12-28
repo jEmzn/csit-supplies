@@ -20,6 +20,7 @@ import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { PickupPointsNote } from "@/features/points/PickupPointsNote";
 import { RECEIPT_TEXT, SUPPLY_REVIEW_TEXT } from "@/constants/supply-reviews";
 import { MY_SUPPLY_REVIEWS_KEY, MySupplyReviewCell } from "@/features/supply-reviews/MySupplyReviewCell";
+import { MyCourierReview } from "@/features/courier-reviews/CourierReviews";
 import { requisitionInfoItems, RequisitionTimeline } from "./RequisitionParts";
 
 const back = { href: REQUESTER_STATUS_PATH, label: REQUISITIONS_TEXT.backToMyRequisitions };
@@ -121,6 +122,8 @@ export function MyRequisitionDetailScreen() {
           <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirmOpen(true)} data-testid="cancel-requisition">
             {REQUISITIONS_TEXT.cancelRequisition}
           </Button>
+        ) : r.status === "DELIVERED" && r.delivery?.courier ? (
+          <MyCourierReview requisitionId={r.id} courierName={r.delivery.courier.name} />
         ) : r.status === "PREPARED" && r.receipt && !r.receipt.requesterConfirmedAt && (
           <Button variant="accent" size="sm" className="ml-auto" onClick={() => setReceiptOpen(true)} data-testid="confirm-receipt">
             {RECEIPT_TEXT.requesterAction}
