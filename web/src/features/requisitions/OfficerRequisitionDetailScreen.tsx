@@ -156,7 +156,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 
       {r.delivery && (
         <DeliveryDetailsCard delivery={r.delivery}>
-          {r.delivery.courier && <OfficerCourierReview requisitionId={r.id} courier={r.delivery.courier} delivered={r.status === "DELIVERED"} />}
+          {r.status === "DELIVERED" && <OfficerCourierReview requisitionId={r.id} />}
           <DeliveryPhotos photos={r.delivery.photos} />
         </DeliveryDetailsCard>
       )}

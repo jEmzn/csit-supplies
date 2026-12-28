@@ -10,16 +10,10 @@ import {
 } from '../supply-reviews/supply-review.schemas';
 import { CourierReviewsService } from './courier-reviews.service';
 
-/** รีวิวผู้จัดส่ง: officers read everything; a courier reads their own without names (BR-C3). */
+/** รีวิวผู้จัดส่ง: what a courier received, without names (BR-C3). */
 @Controller('courier-reviews')
 export class CourierReviewsController {
   constructor(private readonly reviews: CourierReviewsService) {}
-
-  @Get('summary')
-  @Roles('OFFICER')
-  summary() {
-    return this.reviews.summary();
-  }
 
   @Get('received')
   @Roles('COURIER')
@@ -28,15 +22,6 @@ export class CourierReviewsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.reviews.listReceived(user.id, q.page, q.pageSize);
-  }
-
-  @Get('couriers/:courierId')
-  @Roles('OFFICER')
-  list(
-    @Param('courierId', ParseIdPipe) courierId: number,
-    @Query(new ZodValidationPipe(paginationSchema)) q: Pagination,
-  ) {
-    return this.reviews.listForCourier(courierId, q.page, q.pageSize);
   }
 }
 

@@ -61,59 +61,6 @@ export class CourierReviewsService {
     });
   }
 
-  /** GET /courier-reviews/summary — reviewed couriers only. */
-  async summary() {
-    const rows = await this.prisma.courierReview.findMany({
-      select: { rating: true, requisition: { select: { courierId: true } } },
-    });
-    const byCourier = new Map<number, number[]>();
-    for (const { rating, requisition } of rows) {
-      const id = requisition.courierId!;
-      byCourier.set(id, [...(byCourier.get(id) ?? []), rating]);
-    }
-    return [...byCourier]
-      .sort(([a], [b]) => a - b)
-      .map(([courierId, ratings]) => ({
-        courierId,
-        averageRating: oneDecimal(ratings.reduce((sum, n) => sum + n, 0) / ratings.length),
-        reviewCount: ratings.length,
-      }));
-  }
-
-  /** GET /courier-reviews/couriers/{courierId} — with the reviewer's name, officers only. */
-  async listForCourier(courierId: number, page: number, pageSize: number) {
-    const courier = await this.prisma.user.findFirst({
-      where: { id: courierId, role: 'COURIER' },
-      select: { id: true },
-    });
-    if (!courier) throw AppException.notFound();
-    const where = { requisition: { courierId } };
-    const [rows, total] = await Promise.all([
-      this.prisma.courierReview.findMany({
-        where,
-        include: {
-          requisition: {
-            select: { id: true, number: true, requester: { select: { id: true, name: true } } },
-          },
-        },
-        orderBy: newestFirst,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.courierReview.count({ where }),
-    ]);
-    return {
-      items: rows.map((r) => ({
-        ...toCourierReviewDto(r),
-        reviewer: r.requisition.requester,
-        requisition: { id: r.requisition.id, number: r.requisition.number },
-      })),
-      total,
-      page,
-      pageSize,
-    };
-  }
-
   /**
    * GET /courier-reviews/received — the courier's own rating. Only stars and comments leave the
    * API: a name, requisition number or date would tell who wrote it (BR-C3).

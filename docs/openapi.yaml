@@ -1317,53 +1317,6 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidStatusTransition'
 
-  /courier-reviews/summary:
-    get:
-      tags: [CourierReviews]
-      summary: ดาวเฉลี่ยและจำนวนรีวิวของผู้จัดส่งแต่ละคน
-      description: 'Role: OFFICER — ส่งเฉพาะผู้จัดส่งที่มีรีวิวแล้ว'
-      responses:
-        '200':
-          description: สำเร็จ
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CourierReviewSummary'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-
-  /courier-reviews/couriers/{courierId}:
-    get:
-      tags: [CourierReviews]
-      summary: รีวิวทั้งหมดของผู้จัดส่ง พร้อมชื่อผู้รีวิวและเลขใบเบิก
-      description: 'Role: OFFICER — เรียงตามวันที่แก้ล่าสุด ใหม่ → เก่า'
-      parameters:
-        - name: courierId
-          in: path
-          required: true
-          schema: { type: integer }
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-      responses:
-        '200':
-          description: สำเร็จ
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OfficerCourierReviewPage'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
   /courier-reviews/received:
     get:
       tags: [CourierReviews]
@@ -2689,38 +2642,6 @@ components:
           properties:
             isNew: { type: boolean, description: 'true = เพิ่งสร้าง, false = แก้รีวิวเดิม' }
             pointsEarned: { type: integer, description: 5 เมื่อเป็นรีวิวใหม่และยังไม่ครบเพดานเดือน นอกนั้น 0 (BR-C4) }
-    CourierReviewSummary:
-      type: object
-      required: [courierId, averageRating, reviewCount]
-      properties:
-        courierId: { type: integer }
-        averageRating: { type: number, description: ปัดทศนิยม 1 ตำแหน่ง }
-        reviewCount: { type: integer }
-    OfficerCourierReview:
-      allOf:
-        - $ref: '#/components/schemas/CourierReview'
-        - type: object
-          required: [reviewer, requisition]
-          properties:
-            reviewer:
-              $ref: '#/components/schemas/UserRef'
-            requisition:
-              type: object
-              required: [id, number]
-              properties:
-                id: { type: integer }
-                number: { type: string }
-    OfficerCourierReviewPage:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/OfficerCourierReview'
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
     ReceivedCourierReview:
       type: object
       required: [rating, comment]

@@ -142,7 +142,7 @@ describe('Courier reviews (e2e)', () => {
     expect(await ctx.prisma.courierReview.count()).toBe(0);
   });
 
-  it('officers see names and averages; couriers see only their own stars and comments (BR-C3)', async () => {
+  it('officers read the review of a requisition; couriers see only their own stars and comments (BR-C3)', async () => {
     const a = await delivery('requester1', 'courier1');
     const b = await delivery('requester2', 'courier1');
     const c = await delivery('requester1', 'courier2');
@@ -150,23 +150,8 @@ describe('Courier reviews (e2e)', () => {
     await review('requester2', b, { rating: 2 }).expect(200);
     await review('requester1', c, { rating: 1, comment: 'มาช้า' }).expect(200);
 
-    const summary = await ctx.as('officer').get('/courier-reviews/summary').expect(200);
-    expect(summary.body).toEqual([
-      { courierId: 4, averageRating: 3.5, reviewCount: 2 },
-      { courierId: 5, averageRating: 1, reviewCount: 1 },
-    ]);
-    const list = await ctx.as('officer').get('/courier-reviews/couriers/4').expect(200);
-    expect(list.body.total).toBe(2);
-    expect(list.body.items).toContainEqual(
-      expect.objectContaining({
-        rating: 5,
-        comment: 'ตรงเวลา',
-        reviewer: { id: 1, name: 'อ.สมชาย ใจดี' },
-        requisition: { id: a, number: expect.any(String) },
-      }),
-    );
-    await ctx.as('officer').get('/courier-reviews/couriers/1').expect(404); // not a courier
-    await ctx.as('officer').get(`/requisitions/${a}/courier-review`).expect(200);
+    const read = await ctx.as('officer').get(`/requisitions/${a}/courier-review`).expect(200);
+    expect(read.body.review).toMatchObject({ rating: 5, comment: 'ตรงเวลา' });
 
     const mine = await ctx.as('courier1').get('/courier-reviews/received').expect(200);
     expect(mine.body).toEqual({
@@ -184,10 +169,6 @@ describe('Courier reviews (e2e)', () => {
     expect(JSON.stringify(job.body)).not.toMatch(/rating|review|ตรงเวลา/i);
     await ctx.as('courier1').get(`/requisitions/${a}/courier-review`).expect(403);
 
-    for (const who of ['requester1', 'courier1', 'head'] as const) {
-      await ctx.as(who).get('/courier-reviews/summary').expect(403);
-      await ctx.as(who).get('/courier-reviews/couriers/4').expect(403);
-    }
     for (const who of ['requester1', 'officer', 'head'] as const) {
       await ctx.as(who).get('/courier-reviews/received').expect(403);
     }

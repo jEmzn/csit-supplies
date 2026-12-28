@@ -97,8 +97,6 @@
 | GET | `/supply-reviews/materials/{materialId}?page&pageSize` | OFFICER | รีวิววัสดุ | รีวิวของวัสดุ พร้อมชื่อผู้รีวิว |
 | GET | `/requisitions/{id}/courier-review` | REQUESTER (เจ้าของ) / OFFICER | รีวิวผู้จัดส่ง | รีวิวของใบนี้ `{ "review": … หรือ null }` |
 | PUT | `/requisitions/{id}/courier-review` | REQUESTER (เจ้าของ) | รีวิวผู้จัดส่ง | ส่งหรือแก้รีวิว `{ "rating": 4, "comment": "…" }` ใบต้องเป็น `DELIVERED` |
-| GET | `/courier-reviews/summary` | OFFICER | รีวิวผู้จัดส่ง | ดาวเฉลี่ยและจำนวนรีวิวของผู้จัดส่งที่มีรีวิว |
-| GET | `/courier-reviews/couriers/{courierId}?page&pageSize` | OFFICER | รีวิวผู้จัดส่ง | รีวิวของผู้จัดส่ง พร้อมชื่อผู้รีวิวและเลขใบเบิก |
 | GET | `/courier-reviews/received?page&pageSize` | COURIER | รีวิวผู้จัดส่ง | ดาวเฉลี่ย ดาว และความเห็นที่ตนได้รับ ไม่มีชื่อ เลขใบเบิก และวันที่ |
 | GET | `/points/me` | REQUESTER | แต้มสะสม | แต้มคงเหลือ กติกา และจำนวนครั้งที่ได้แต้มวันนี้กับเดือนนี้ |
 | GET | `/points/me/transactions?page&pageSize` | REQUESTER | แต้มสะสม | ประวัติแต้มของฉัน (ใหม่ → เก่า) |

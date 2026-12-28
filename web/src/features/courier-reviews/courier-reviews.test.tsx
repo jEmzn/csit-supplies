@@ -71,23 +71,18 @@ describe("requester reviews the courier", () => {
   });
 });
 
-it("officer: this delivery's review, and the courier's average opens all reviews with names", async () => {
+it("officer sees the review of this delivery only", async () => {
   navState.params = { id: "7" };
-  mockFetch({
+  const { calls } = mockFetch({
     "GET /requisitions/7": { body: delivered },
     "GET /materials": materials,
     "GET /requisitions/7/courier-review": { body: { review: review() } },
-    "GET /courier-reviews/summary": { body: [{ courierId: 4, averageRating: 3.5, reviewCount: 2 }] },
-    "GET /courier-reviews/couriers/4": {
-      body: { items: [{ ...review(), reviewer: { id: 1, name: "อ.สมชาย ใจดี" }, requisition: { id: 7, number: "REQ-202612-0007" } }], total: 1, page: 1, pageSize: 10 },
-    },
   });
   renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
   await waitFor(() => expect(screen.getByTestId("delivery-review")).toHaveTextContent("ตรงเวลา"));
-  await userEvent.click(await screen.findByTestId("courier-rating"));
-  const row = await screen.findByTestId("review-row");
-  expect(row).toHaveTextContent("อ.สมชาย ใจดี");
-  expect(within(row).getByRole("link", { name: "REQ-202612-0007" })).toHaveAttribute("href", "/officer/requisitions/7");
+  expect(screen.getByRole("img", { name: "4 จาก 5 ดาว" })).toBeInTheDocument();
+  expect(screen.queryByTestId("courier-rating")).toBeNull();
+  expect(calls.some((c) => c.path.startsWith("/courier-reviews"))).toBe(false);
 });
 
 describe("courier history", () => {

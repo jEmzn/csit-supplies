@@ -6,7 +6,6 @@ import type {
   CreatePurchaseRequestRequest,
   CreateRequisitionRequest,
   CourierReviewOfRequisition,
-  CourierReviewSummary,
   CreateRewardRequest,
   Budget,
   CreateStockReceiptRequest,
@@ -18,7 +17,6 @@ import type {
   MaterialPage,
   MonthlyReport,
   NotificationList,
-  OfficerCourierReviewPage,
   OfficerSupplyReviewPage,
   PointSummary,
   PointTransactionPage,
@@ -207,9 +205,6 @@ export const api = {
     apiFetch<CourierReviewOfRequisition>(`/requisitions/${requisitionId}/courier-review`),
   saveCourierReview: (requisitionId: number, body: SaveSupplyReviewRequest) =>
     apiFetch<SavedCourierReview>(`/requisitions/${requisitionId}/courier-review`, { method: "PUT", body }),
-  courierReviewSummary: () => apiFetch<CourierReviewSummary[]>("/courier-reviews/summary"),
-  courierReviews: (courierId: number, page = 1, pageSize = 10) =>
-    apiFetch<OfficerCourierReviewPage>(`/courier-reviews/couriers/${courierId}`, { query: { page, pageSize } }),
   receivedCourierReviews: (page = 1, pageSize = 10) =>
     apiFetch<ReceivedCourierReviewPage>("/courier-reviews/received", { query: { page, pageSize } }),
 

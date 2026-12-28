@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { COURIER_REVIEW_TEXT, SUPPLY_REVIEW_TEXT } from "@/constants/supply-reviews";
@@ -9,12 +8,11 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Stars } from "@/components/patterns/StarRating";
 import { RatingButton } from "@/features/reviews/RatingButton";
 import { ReviewDialog } from "@/features/reviews/ReviewDialog";
-import { formatThaiDate } from "@/lib/date";
 import { useToast } from "@/providers/ToastProvider";
 
 const reviewKey = (requisitionId: number) => ["courier-reviews", "requisition", requisitionId];
-const useCourierReview = (requisitionId: number, enabled = true) =>
-  useQuery({ queryKey: reviewKey(requisitionId), queryFn: () => api.courierReview(requisitionId), enabled });
+const useCourierReview = (requisitionId: number) =>
+  useQuery({ queryKey: reviewKey(requisitionId), queryFn: () => api.courierReview(requisitionId) });
 
 /** Requester: write, or see and edit, the review of a finished delivery. */
 export function MyCourierReview({ requisitionId, courierName }: { requisitionId: number; courierName: string }) {
@@ -59,54 +57,22 @@ export function MyCourierReview({ requisitionId, courierName }: { requisitionId:
   );
 }
 
-/** Officer: the courier's average (opens all reviews) and the review of this delivery. */
-export function OfficerCourierReview({ requisitionId, courier, delivered }: { requisitionId: number; courier: { id: number; name: string }; delivered: boolean }) {
-  const summaries = useQuery({ queryKey: ["courier-reviews", "summary"], queryFn: api.courierReviewSummary });
-  const q = useCourierReview(requisitionId, delivered);
-  const summary = summaries.data?.find((s) => s.courierId === courier.id);
+/** Officer: the review of this delivery. */
+export function OfficerCourierReview({ requisitionId }: { requisitionId: number }) {
+  const q = useCourierReview(requisitionId);
   const review = q.data?.review;
   return (
-    <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2" data-testid="courier-review">
-      <div>
-        <dt className="text-muted">{COURIER_REVIEW_TEXT.courierRating}</dt>
-        <dd>
-          {summary ? (
-            <RatingButton
-              averageRating={summary.averageRating}
-              reviewCount={summary.reviewCount}
-              subject={courier.name}
-              title={SUPPLY_REVIEW_TEXT.listTitle(courier.name)}
-              queryKey={["courier-reviews", "courier", courier.id]}
-              load={(page) => api.courierReviews(courier.id, page)}
-              heading={(r) => (
-                <>
-                  <span className="font-semibold">{r.reviewer.name}</span>
-                  <span className="text-sm text-muted">
-                    <Link href={`/officer/requisitions/${r.requisition.id}`} className="text-primary-700 underline underline-offset-2">{r.requisition.number}</Link>
-                    {" "}{formatThaiDate(r.updatedAt)}
-                  </span>
-                </>
-              )}
-              testId="courier-rating"
-            />
-          ) : summaries.isError ? <Button variant="outline" size="sm" onClick={() => summaries.refetch()}>{SUPPLY_REVIEW_TEXT.reload}</Button>
-            : summaries.data ? COURIER_REVIEW_TEXT.none : "…"}
-        </dd>
-      </div>
-      {delivered && (
-        <div>
-          <dt className="text-muted">{COURIER_REVIEW_TEXT.thisDelivery}</dt>
-          <dd data-testid="delivery-review">
-            {review ? (
-              <>
-                <Stars value={review.rating} />
-                {review.comment && <p className="whitespace-pre-wrap wrap-break-word">{review.comment}</p>}
-              </>
-            ) : q.isError ? <Button variant="outline" size="sm" onClick={() => q.refetch()}>{SUPPLY_REVIEW_TEXT.reload}</Button>
-              : q.data ? COURIER_REVIEW_TEXT.none : "…"}
-          </dd>
-        </div>
-      )}
+    <dl className="text-sm">
+      <dt className="text-muted">{COURIER_REVIEW_TEXT.thisDelivery}</dt>
+      <dd data-testid="delivery-review">
+        {review ? (
+          <>
+            <Stars value={review.rating} />
+            {review.comment && <p className="whitespace-pre-wrap wrap-break-word">{review.comment}</p>}
+          </>
+        ) : q.isError ? <Button variant="outline" size="sm" onClick={() => q.refetch()}>{SUPPLY_REVIEW_TEXT.reload}</Button>
+          : q.data ? COURIER_REVIEW_TEXT.none : "…"}
+      </dd>
     </dl>
   );
 }

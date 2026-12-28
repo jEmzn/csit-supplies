@@ -2184,95 +2184,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/courier-reviews/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * ดาวเฉลี่ยและจำนวนรีวิวของผู้จัดส่งแต่ละคน
-         * @description Role: OFFICER — ส่งเฉพาะผู้จัดส่งที่มีรีวิวแล้ว
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description สำเร็จ */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CourierReviewSummary"][];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/courier-reviews/couriers/{courierId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * รีวิวทั้งหมดของผู้จัดส่ง พร้อมชื่อผู้รีวิวและเลขใบเบิก
-         * @description Role: OFFICER — เรียงตามวันที่แก้ล่าสุด ใหม่ → เก่า
-         */
-        get: {
-            parameters: {
-                query?: {
-                    page?: components["parameters"]["Page"];
-                    pageSize?: components["parameters"]["PageSize"];
-                };
-                header?: never;
-                path: {
-                    courierId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description สำเร็จ */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OfficerCourierReviewPage"];
-                    };
-                };
-                400: components["responses"]["ValidationError"];
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/courier-reviews/received": {
         parameters: {
             query?: never;
@@ -3736,25 +3647,6 @@ export interface components {
             isNew: boolean;
             /** @description 5 เมื่อเป็นรีวิวใหม่และยังไม่ครบเพดานเดือน นอกนั้น 0 (BR-C4) */
             pointsEarned: number;
-        };
-        CourierReviewSummary: {
-            courierId: number;
-            /** @description ปัดทศนิยม 1 ตำแหน่ง */
-            averageRating: number;
-            reviewCount: number;
-        };
-        OfficerCourierReview: components["schemas"]["CourierReview"] & {
-            reviewer: components["schemas"]["UserRef"];
-            requisition: {
-                id: number;
-                number: string;
-            };
-        };
-        OfficerCourierReviewPage: {
-            items: components["schemas"]["OfficerCourierReview"][];
-            total: number;
-            page: number;
-            pageSize: number;
         };
         ReceivedCourierReview: {
             rating: number;
