@@ -2,7 +2,7 @@
 
 คำศัพท์อยู่ใน [GLOSSARY.md](GLOSSARY.md) · API อยู่ใน [03-api-contract.md](../03-api-contract.md)
 
-Flowchart และ swimlane (UC-03, UC-06, UC-11 และ UC-13) อยู่ใน [feat-delivery/diagrams/](../feat-delivery/diagrams/)
+Flowchart และ swimlane (UC-03, UC-06 และ UC-11) อยู่ใน [feat-delivery/diagrams/](../feat-delivery/diagrams/)
 
 ## เป้าหมาย
 
