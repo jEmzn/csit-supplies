@@ -26,7 +26,8 @@ import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
 import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
 import { OfficerCourierReview } from "@/features/courier-reviews/CourierReviews";
-import { RECEIPT_TEXT } from "@/constants/supply-reviews";
+import { RequesterSupplyReviewCell } from "@/features/supply-reviews/RequesterSupplyReviewCell";
+import { RECEIPT_TEXT, SUPPLY_REVIEW_TEXT } from "@/constants/supply-reviews";
 import { DELIVERIES_TEXT, PREPARED_OR_LATER } from "@/constants/deliveries";
 
 const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
@@ -44,6 +45,12 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   const [fundSource, setFundSource] = useState<FundSource | null>(null);
   const [fundError, setFundError] = useState<string | null>(null);
   const fundGroup = useId();
+  const received = r.status === "RECEIVED" || r.status === "DELIVERED";
+  const reviews = useQuery({
+    queryKey: ["supply-reviews", "requisition", r.id],
+    queryFn: () => api.requisitionSupplyReviews(r.id),
+    enabled: received,
+  });
 
   const closeAcknowledge = () => {
     setConfirm(null);
@@ -171,6 +178,7 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
                 <th className="num">{REQUISITIONS_TEXT.requestedQty}</th>
                 <th className="num">{REQUISITIONS_TEXT.issuedQty}</th>
                 <th>{COMMON_TEXT.unit}</th>
+                {received && <th>{SUPPLY_REVIEW_TEXT.title}</th>}
               </tr>
             </thead>
             <tbody>
@@ -201,6 +209,11 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
                       <span data-testid="issued-qty">{issuedQty ?? COMMON_TEXT.unavailable}</span>
                     </td>
                     <td data-label={COMMON_TEXT.unit}>{it.unit}</td>
+                    {received && (
+                      <td data-label={SUPPLY_REVIEW_TEXT.title} data-testid="requester-review">
+                        <RequesterSupplyReviewCell item={it} reviews={reviews} />
+                      </td>
+                    )}
                   </tr>
                 );
               })}

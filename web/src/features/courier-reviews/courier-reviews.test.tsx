@@ -77,6 +77,7 @@ it("officer sees the review of this delivery only", async () => {
     "GET /requisitions/7": { body: delivered },
     "GET /materials": materials,
     "GET /requisitions/7/courier-review": { body: { review: review() } },
+    "GET /supply-reviews/requisitions/7": { body: [] },
   });
   renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
   await waitFor(() => expect(screen.getByTestId("delivery-review")).toHaveTextContent("ตรงเวลา"));

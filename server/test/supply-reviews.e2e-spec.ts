@@ -254,6 +254,27 @@ describe('Receipt confirmation and supply reviews (e2e)', () => {
       expect(await notes('requester1', third, 'SUPPLY_REVIEW_REMINDER')).toHaveLength(0);
     });
 
+    it('officers see the requester\'s own reviews on a requisition, once it is received', async () => {
+      const id = await prepared({}, { [PEN]: 2, [USB]: 0 });
+      const list = async (who: AccountKey = 'officer', requisitionId = id) =>
+        ctx.as(who).get(`/supply-reviews/requisitions/${requisitionId}`);
+      await ctx.prisma.supplyReview.createMany({
+        data: [
+          { reviewerId: 1, materialId: PEN, rating: 4 },
+          { reviewerId: 1, materialId: USB, rating: 1 }, // issued 0 here
+          { reviewerId: 2, materialId: PEN, rating: 2 }, // someone else
+        ],
+      });
+      expect((await list()).body).toEqual([]);
+      await confirm('officer', id).expect(200);
+      await confirm('requester1', id).expect(200);
+      expect((await list()).body).toEqual([expect.objectContaining({ materialId: PEN, rating: 4 })]);
+      expect((await list('officer', 99999)).status).toBe(404);
+      for (const who of ['requester1', 'courier1', 'head'] as const) {
+        expect((await list(who)).status).toBe(403);
+      }
+    });
+
     it('officers see averages and names; nobody else can read reviews', async () => {
       await received();
       await review('requester1', PEN, { rating: 5, comment: 'ดีมาก' }).expect(200);

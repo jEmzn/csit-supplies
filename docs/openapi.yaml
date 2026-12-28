@@ -1239,6 +1239,32 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /supply-reviews/requisitions/{requisitionId}:
+    get:
+      tags: [SupplyReviews]
+      summary: รีวิววัสดุของผู้เบิกเจ้าของใบ สำหรับวัสดุในใบนี้
+      description: 'Role: OFFICER — ส่งเฉพาะวัสดุที่จ่ายจริงและมีรีวิว ใบที่ยังไม่ได้รับของส่ง [] รีวิวเป็นของคนกับวัสดุ จึงอาจเขียนจากใบก่อนหน้า'
+      parameters:
+        - name: requisitionId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupplyReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /supply-reviews/materials/{materialId}:
     get:
       tags: [SupplyReviews]

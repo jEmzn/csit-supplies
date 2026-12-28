@@ -94,6 +94,7 @@
 | GET | `/supply-reviews/mine` | REQUESTER | รีวิววัสดุ | รีวิวทั้งหมดของฉัน |
 | PUT | `/supply-reviews/materials/{materialId}/mine` | REQUESTER | รีวิววัสดุ | ส่งหรือแก้รีวิวของฉัน `{ "rating": 4, "comment": "…" }` |
 | GET | `/supply-reviews/summary` | OFFICER | รีวิววัสดุ | ดาวเฉลี่ยและจำนวนรีวิวของวัสดุที่มีรีวิว |
+| GET | `/supply-reviews/requisitions/{requisitionId}` | OFFICER | รีวิววัสดุ | รีวิวของผู้เบิกเจ้าของใบ สำหรับวัสดุในใบที่ได้รับแล้ว |
 | GET | `/supply-reviews/materials/{materialId}?page&pageSize` | OFFICER | รีวิววัสดุ | รีวิวของวัสดุ พร้อมชื่อผู้รีวิว |
 | GET | `/requisitions/{id}/courier-review` | REQUESTER (เจ้าของ) / OFFICER | รีวิวผู้จัดส่ง | รีวิวของใบนี้ `{ "review": … หรือ null }` |
 | PUT | `/requisitions/{id}/courier-review` | REQUESTER (เจ้าของ) | รีวิวผู้จัดส่ง | ส่งหรือแก้รีวิว `{ "rating": 4, "comment": "…" }` ใบต้องเป็น `DELIVERED` |

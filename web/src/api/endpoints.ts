@@ -197,6 +197,8 @@ export const api = {
   saveSupplyReview: (materialId: number, body: SaveSupplyReviewRequest) =>
     apiFetch<SavedSupplyReview>(`/supply-reviews/materials/${materialId}/mine`, { method: "PUT", body }),
   supplyReviewSummary: () => apiFetch<SupplyReviewSummary[]>("/supply-reviews/summary"),
+  requisitionSupplyReviews: (requisitionId: number) =>
+    apiFetch<SupplyReview[]>(`/supply-reviews/requisitions/${requisitionId}`),
   supplyReviews: (materialId: number, page = 1, pageSize = 10) =>
     apiFetch<OfficerSupplyReviewPage>(`/supply-reviews/materials/${materialId}`, { query: { page, pageSize } }),
 

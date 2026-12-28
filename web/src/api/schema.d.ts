@@ -2058,6 +2058,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supply-reviews/requisitions/{requisitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รีวิววัสดุของผู้เบิกเจ้าของใบ สำหรับวัสดุในใบนี้
+         * @description Role: OFFICER — ส่งเฉพาะวัสดุที่จ่ายจริงและมีรีวิว ใบที่ยังไม่ได้รับของส่ง [] รีวิวเป็นของคนกับวัสดุ จึงอาจเขียนจากใบก่อนหน้า
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requisitionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplyReview"][];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/supply-reviews/materials/{materialId}": {
         parameters: {
             query?: never;

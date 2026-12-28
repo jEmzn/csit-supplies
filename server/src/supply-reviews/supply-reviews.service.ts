@@ -77,6 +77,29 @@ export class SupplyReviewsService {
     });
   }
 
+  /**
+   * GET /supply-reviews/requisitions/{requisitionId} — what this requester thinks of the materials
+   * they got here. A review belongs to the person and material, so it may come from an earlier
+   * requisition; nothing before the materials are received.
+   */
+  async listForRequisition(requisitionId: number) {
+    const r = await this.prisma.requisition.findUnique({
+      where: { id: requisitionId },
+      select: {
+        requesterId: true,
+        status: true,
+        items: { where: { issuedQty: { gt: 0 } }, select: { materialId: true } },
+      },
+    });
+    if (!r) throw AppException.notFound();
+    if (r.status !== 'RECEIVED' && r.status !== 'DELIVERED') return [];
+    const rows = await this.prisma.supplyReview.findMany({
+      where: { reviewerId: r.requesterId, materialId: { in: r.items.map((i) => i.materialId) } },
+      orderBy: { materialId: 'asc' },
+    });
+    return rows.map(toSupplyReviewDto);
+  }
+
   /** GET /supply-reviews/summary — reviewed materials only. */
   async summary() {
     const rows = await this.prisma.supplyReview.groupBy({

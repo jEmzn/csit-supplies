@@ -71,7 +71,7 @@ export function OfficerCourierReview({ requisitionId }: { requisitionId: number 
             {review.comment && <p className="whitespace-pre-wrap wrap-break-word">{review.comment}</p>}
           </>
         ) : q.isError ? <Button variant="outline" size="sm" onClick={() => q.refetch()}>{SUPPLY_REVIEW_TEXT.reload}</Button>
-          : q.data ? COURIER_REVIEW_TEXT.none : "…"}
+          : q.data ? SUPPLY_REVIEW_TEXT.none : "…"}
       </dd>
     </dl>
   );
@@ -84,7 +84,7 @@ export function MyReceivedReviews() {
     <div className="flex flex-wrap items-center gap-x-3 border-b border-line pb-3" data-testid="my-courier-rating">
       <span className="text-sm text-muted">{COURIER_REVIEW_TEXT.myRating}</span>
       {q.data ? (
-        q.data.averageRating === null ? <span className="text-sm">{COURIER_REVIEW_TEXT.none}</span> : (
+        q.data.averageRating === null ? <span className="text-sm">{SUPPLY_REVIEW_TEXT.none}</span> : (
           <RatingButton
             averageRating={q.data.averageRating}
             reviewCount={q.data.total}
