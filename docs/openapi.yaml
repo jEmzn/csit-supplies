@@ -135,9 +135,9 @@ paths:
                 items:
                   $ref: '#/components/schemas/Room'
               example:
-                - { id: 1, name: SC2-201 }
-                - { id: 2, name: SC2-202 }
-                - { id: 3, name: SC2-305 }
+                - { id: 1, name: SC2-201, normalDeliveryMinutes: 15 }
+                - { id: 2, name: SC2-202, normalDeliveryMinutes: 18 }
+                - { id: 3, name: SC2-305, normalDeliveryMinutes: 20 }
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -202,6 +202,26 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /materials/{id}/initial-receipt:
+    get:
+      tags: [Materials]
+      summary: ข้อมูลรับเข้าครั้งแรกของวัสดุ (เจ้าหน้าที่พัสดุ)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: ยอดและแหล่งเงินของการรับเข้าครั้งแรก หรือ null หากยังไม่มีข้อมูล
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialInitialReceipt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /materials/{id}:
     parameters:
@@ -297,7 +317,7 @@ paths:
                 signature:
                   type: string
                   format: binary
-                  description: ภาพลายเซ็นผู้เบิก PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                  description: ภาพลายเซ็นผู้เบิกขนาดไม่เกิน 2 MB ระบบแปลงไฟล์รูปที่เปิดได้เป็น PNG
       responses:
         '201':
           description: สร้างสำเร็จ
@@ -334,7 +354,7 @@ paths:
           schema: { type: string }
         - name: location
           in: query
-          description: สถานที่ใช้งาน (contains, ค้นจากชื่อสถานที่หรือสถานที่อื่น)
+          description: ค้นหาสถานที่ใช้งาน หรือค้นหาสถานที่จัดส่งเมื่อระบุ deliveryStatus
           schema: { type: string }
         - name: number
           in: query
@@ -345,6 +365,11 @@ paths:
           description: PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ด้วย (สถานะอื่นกรองตรงตัว)
           schema:
             $ref: '#/components/schemas/RequisitionStatus'
+        - name: deliveryStatus
+          in: query
+          description: เฉพาะใบเบิกแบบจัดส่งที่จัดเตรียมแล้ว โดย WAITING รวม PREPARED และ ASSIGNED
+          schema:
+            $ref: '#/components/schemas/OfficerDeliveryStatus'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -378,6 +403,50 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /requisitions/mine/pickup-offers:
+    get:
+      tags: [Requisitions]
+      summary: ใบเบิกที่จัดเตรียมแล้วและไม่มีผู้จัดส่งรับงานครบ 30 นาที
+      responses:
+        '200':
+          description: ตัวเลือกมารับเองที่ผู้เบิกยังไม่ได้ปิด
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PickupOffer'
+
+  /requisitions/{id}/pickup:
+    post:
+      tags: [Requisitions]
+      summary: เปลี่ยนเป็นมารับเองหลังจัดเตรียมเสร็จและก่อนผู้จัดส่งรับงาน
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: ใบเบิกที่เปลี่ยนวิธีรับวัสดุแล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requisition'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: ผู้จัดส่งรับงานแล้วหรือสถานะเปลี่ยนไป
+
+  /requisitions/{id}/pickup-offer/dismiss:
+    post:
+      tags: [Requisitions]
+      summary: ปิดคำแนะนำให้มารับเองและรอจัดส่งต่อ
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: ปิดคำแนะนำแล้ว
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /requisitions/{id}:
     get:
@@ -460,8 +529,9 @@ paths:
       description: |
         Role: OFFICER
         ต้องส่ง issuedQty ให้ **ครบทุกรายการ** ในใบเบิก (0 ≤ issuedQty ≤ requestedQty)
-        BE ทำใน transaction เดียว: บันทึก issuedQty ของแต่ละรายการ, acknowledgedAt = now, acknowledgedBy,
-        status → ACKNOWLEDGED (ยอดคงเหลือลดลงทันทีตาม issuedQty)
+        เลือก fundSource สำหรับทั้งใบ หรือส่ง stateBudgetQty ของแต่ละรายการเมื่อจ่ายแบบผสม
+        เงินรายได้เท่ากับ issuedQty ลบ stateBudgetQty
+        ระบบตรวจยอดคงเหลือแยกตามแหล่งเงิน บันทึกยอดจ่าย และเปลี่ยนสถานะเป็น ACKNOWLEDGED ในธุรกรรมเดียวกัน
         → สร้าง Notification `REQUISITION_ACKNOWLEDGED` ให้ผู้เบิก
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -472,6 +542,7 @@ paths:
             schema:
               $ref: '#/components/schemas/AcknowledgeRequisitionRequest'
             example:
+              fundSource: STATE_BUDGET
               items:
                 - { materialId: 1, issuedQty: 2 }
                 - { materialId: 4, issuedQty: 1 }
@@ -605,7 +676,7 @@ paths:
               required: [name, signature]
               properties:
                 name: { type: string, maxLength: 120 }
-                signature: { type: string, format: binary, description: PNG หรือ JPEG ขนาดไม่เกิน 2 MB }
+                signature: { type: string, format: binary, description: ไฟล์รูปขนาดไม่เกิน 2 MB ระบบจัดเก็บเป็น PNG }
       responses:
         '204':
           description: บันทึกแล้ว
@@ -628,7 +699,7 @@ paths:
               type: object
               required: [signature]
               properties:
-                signature: { type: string, format: binary, description: PNG หรือ JPEG ขนาดไม่เกิน 2 MB }
+                signature: { type: string, format: binary, description: ไฟล์รูปขนาดไม่เกิน 2 MB ระบบจัดเก็บเป็น PNG }
       responses:
         '204':
           description: บันทึกแล้ว
@@ -849,6 +920,7 @@ paths:
       description: |
         Role: OFFICER
         ยอดคงเหลือและยอดที่เบิกได้ของวัสดุเพิ่มขึ้นทันที
+        หากวัสดุยังไม่มียอดตั้งต้นและไม่เคยรับเข้า ระบบใช้จำนวนและวันที่รับเข้าครั้งนี้เป็นยอดตั้งต้น
       requestBody:
         required: true
         content:
@@ -1042,7 +1114,7 @@ paths:
         - DROP_OFF: ต้องแนบรูปหลักฐาน 1 รูปพอดี (ไม่มี / เกิน → 400 field `photos`)
         - HAND_OVER: ไม่แนบรูป (แนบมา → 400 field `photos`)
         - note (หมายเหตุจากผู้จัดส่ง) ไม่บังคับทั้ง 2 แบบ
-        รูป JPEG/PNG/WebP ไม่เกินรูปละ 5 MB → สร้าง Notification `DELIVERED` ให้ผู้เบิก
+        ไฟล์รูปขนาดไม่เกิน 5 MB ระบบแปลงเป็น WebP → สร้าง Notification `DELIVERED` ให้ผู้เบิก
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -1074,9 +1146,9 @@ paths:
   /couriers/availability:
     get:
       tags: [Deliveries]
-      summary: จำนวนผู้จัดส่งที่พร้อมรับงาน (BR-D10)
+      summary: จำนวนผู้จัดส่งที่ออนไลน์และจำนวนที่ตั้งสถานะพร้อมรับงาน (BR-D10)
       description: |
-        Role: REQUESTER — ใช้ประกอบการเลือกวิธีรับวัสดุ (availableCount = 0 คือไม่มีผู้จัดส่งพร้อมรับงาน)
+        Role: REQUESTER — ใช้ประกอบการเลือกวิธีรับวัสดุ (onlineCount = 0 คือไม่มีผู้จัดส่งออนไลน์)
       responses:
         '200':
           description: สำเร็จ
@@ -1088,6 +1160,14 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /couriers/me/heartbeat:
+    post:
+      tags: [Deliveries]
+      summary: บันทึกสถานะออนไลน์ของผู้จัดส่ง
+      responses:
+        '204':
+          description: บันทึกเวลาใช้งานล่าสุดแล้ว
 
   /couriers/me/availability:
     get:
@@ -1613,21 +1693,35 @@ components:
       properties:
         id: { type: integer }
         name: { type: string }
+        normalDeliveryMinutes:
+          type: integer
+          minimum: 1
+          example: 15
+          description: ระยะเวลาจัดส่งปกติโดยประมาณเป็นนาที (แสดงใน GET /rooms)
 
     # ---------- Materials ----------
     UpdateMaterialRequest:
       type: object
-      required: [code, name, categoryId, unit]
+      required: [code, name, unit]
+      description: ต้องระบุ categoryId หรือ categoryName
       properties:
         code: { type: string, minLength: 1, maxLength: 40 }
         name: { type: string, minLength: 1, maxLength: 180 }
-        categoryId: { type: integer, minimum: 1 }
+        categoryId: { type: integer, minimum: 1, description: ใช้หมวดหมู่เดิมตามรหัส }
+        categoryName: { type: string, minLength: 1, maxLength: 120, description: ใช้หมวดหมู่เดิมเมื่อชื่อตรงกัน หรือสร้างหมวดหมู่ใหม่พร้อมบันทึกวัสดุ }
         unit: { type: string, minLength: 1, maxLength: 50 }
         model: { type: string, nullable: true, maxLength: 180 }
         imageUrl: { type: string, format: uri, nullable: true, maxLength: 1000 }
         openingQuantity: { type: integer, minimum: 0, maximum: 2147483647 }
+        receiveQuantity: { type: integer, minimum: 1, maximum: 2147483647, description: ยอดรับเข้าเพิ่มเมื่อบันทึกวัสดุ }
+        receiveFundSource: { $ref: '#/components/schemas/FundSource' }
+        initialReceiptQuantity: { type: integer, minimum: 0, maximum: 2147483647, description: แก้จำนวนของยอดรับเข้าครั้งแรกผ่าน PATCH }
+        initialReceiptFundSource:
+          description: แก้แหล่งเงินของยอดรับเข้าครั้งแรกผ่าน PATCH
+          allOf:
+            - $ref: '#/components/schemas/FundSource'
         unitPrice: { type: number, nullable: true, minimum: 0, maximum: 21474836.47, multipleOf: 0.01, description: ราคาต่อหน่วยเป็นบาท }
-        reorderPoint: { type: integer, minimum: 0, maximum: 1000000, description: 'จุดสั่งซื้อขั้นต่ำ ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 5)' }
+        reorderPoint: { type: integer, minimum: 5, maximum: 1000000, description: 'จำนวนที่ใกล้หมด ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 5)' }
     CreateMaterialRequest:
       $ref: '#/components/schemas/UpdateMaterialRequest'
     MaterialUploadRequest:
@@ -1635,7 +1729,16 @@ components:
         - $ref: '#/components/schemas/UpdateMaterialRequest'
         - type: object
           properties:
-            image: { type: string, format: binary, description: รูป PNG หรือ JPEG หรือ WebP ขนาดไม่เกิน 5 MB }
+            image: { type: string, format: binary, description: ไฟล์รูปขนาดไม่เกิน 5 MB และความละเอียดไม่เกิน 64 ล้านพิกเซล ระบบจัดเก็บเป็น WebP }
+    MaterialInitialReceipt:
+      type: object
+      required: [quantity, fundSource]
+      properties:
+        quantity: { type: integer, minimum: 0, nullable: true }
+        fundSource:
+          allOf:
+            - $ref: '#/components/schemas/FundSource'
+          nullable: true
     Material:
       type: object
       required: [id, code, name, categoryId, categoryName, unit, balance, available, reorderPoint, lowStock, unitPrice]
@@ -1652,6 +1755,12 @@ components:
         unitPrice: { type: number, nullable: true, minimum: 0, description: 'ราคาต่อหน่วยปัจจุบันเป็นบาท (null = ยังไม่ระบุ รายงานคิดเป็น 0)' }
         balance: { type: integer, description: 'ยอดคงเหลือ (ของในคลังจริง)' }
         available: { type: integer, description: 'ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING' }
+        fundBalances:
+          type: object
+          required: [STATE_BUDGET, REVENUE]
+          properties:
+            STATE_BUDGET: { type: integer }
+            REVENUE: { type: integer }
         reorderPoint: { type: integer, minimum: 0, description: 'จุดสั่งซื้อขั้นต่ำ ยอดคงเหลือไม่เกินค่านี้ถือว่าใกล้หมด' }
         lowStock: { type: boolean, description: 'true เมื่อ balance <= reorderPoint (วัสดุที่หมดแล้วเป็น true เสมอ)' }
       example:
@@ -1751,12 +1860,13 @@ components:
               requestedQty: { type: integer, minimum: 1 }
     DeliveryRequest:
       type: object
-      required: [date, slot, handoverMethod]
-      description: ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่) เมื่อระบุเวลาให้ส่ง startTime และ endTime คู่กัน โดยเวลาสิ้นสุดต้องหลังเวลาเริ่มต้นในวันเดียวกัน
+      required: [handoverMethod]
+      description: NORMAL และ ADVANCE ต้องระบุ roomId โดย NORMAL ต้องมีผู้จัดส่งออนไลน์ ส่วน ADVANCE ต้องระบุวันที่ตั้งแต่วันถัดไปตามเวลาไทยและเวลาเริ่มต้น–สิ้นสุดในวันเดียวกัน รูปแบบเดิมที่ไม่ส่ง schedule ใช้ date และ slot
       properties:
+        schedule: { type: string, enum: [NORMAL, ADVANCE] }
         roomId: { type: integer, nullable: true }
         otherLocation: { type: string, nullable: true, maxLength: 200 }
-        date: { type: string, format: date, description: 'YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป' }
+        date: { type: string, format: date, description: 'YYYY-MM-DD ตามเวลาไทย ตั้งแต่วันถัดไปสำหรับ ADVANCE และตั้งแต่วันนี้สำหรับรูปแบบเดิม' }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
         startTime: { type: string, pattern: '^(?:[01]\d|2[0-3]):[0-5]\d$', example: '13:15', description: เวลาเริ่มต้นตามเวลาไทย }
@@ -1771,7 +1881,8 @@ components:
         otherLocation: { type: string, nullable: true, maxLength: 200 }
     AcknowledgeRequisitionRequest:
       type: object
-      required: [fundSource, items]
+      required: [items]
+      description: ใช้ fundSource ร่วมกันทั้งใบ หรือระบุ stateBudgetQty ในแต่ละรายการ ส่วนที่เหลือจ่ายจากเงินรายได้
       properties:
         fundSource: { $ref: '#/components/schemas/FundSource' }
         items:
@@ -1784,6 +1895,7 @@ components:
             properties:
               materialId: { type: integer }
               issuedQty: { type: integer, minimum: 0, description: '0 ≤ issuedQty ≤ requestedQty' }
+              stateBudgetQty: { type: integer, minimum: 0, description: จำนวนที่ตัดจากงบประมาณแผ่นดินเมื่อแบ่งแหล่งเงิน }
     RequisitionSignatureSettings:
       type: object
       required: [approverName, approverSignature, officerName, officerSignature]
@@ -1798,6 +1910,7 @@ components:
       required: [materialId, materialName, unit, requestedQty, issuedQty]
       properties:
         materialId: { type: integer }
+        stateBudgetIssuedQty: { type: integer, minimum: 0, description: จำนวนที่จ่ายจริงจากงบประมาณแผ่นดิน }
         materialCode: { type: string }
         materialName: { type: string }
         model: { type: string, nullable: true }
@@ -1905,11 +2018,14 @@ components:
           nullable: true
         otherLocation: { type: string, nullable: true }
         location: { type: string, description: ข้อความแสดงผล (ชื่อห้อง / สถานที่ที่พิมพ์) }
-        date: { type: string, format: date }
+        date: { type: string, format: date, nullable: true, description: เป็น null สำหรับการจัดส่งตามคิวปกติ }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
         startTime: { type: string, nullable: true, example: '13:15' }
         endTime: { type: string, nullable: true, example: '15:45' }
+        durationMinutes: { type: integer, minimum: 1, nullable: true, example: 15, description: ระยะเวลาจัดส่งปกติโดยประมาณเมื่อส่งใบเบิก }
+        estimatedArrivalAt: { type: string, format: date-time, nullable: true, description: เวลาที่คาดว่าจะถึงเมื่อส่งใบเบิกสำหรับการจัดส่งปกติ }
+        revisedArrivalAt: { type: string, format: date-time, nullable: true, description: เวลาที่คาดว่าจะถึงหลังปรับเวลาเมื่อการจัดส่งปกติล่าช้า }
         handoverMethod:
           $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true }
@@ -1937,11 +2053,13 @@ components:
           $ref: '#/components/schemas/RequisitionStatus'
         itemCount: { type: integer }
         location: { type: string }
-        date: { type: string, format: date }
+        date: { type: string, format: date, nullable: true, description: เป็น null สำหรับการจัดส่งตามคิวปกติ }
         slot:
           $ref: '#/components/schemas/DeliverySlot'
         startTime: { type: string, nullable: true, example: '13:15' }
         endTime: { type: string, nullable: true, example: '15:45' }
+        durationMinutes: { type: integer, minimum: 1, nullable: true, example: 15, description: ระยะเวลาจัดส่งปกติโดยประมาณเมื่อส่งใบเบิก }
+        estimatedArrivalAt: { type: string, format: date-time, nullable: true, description: เวลาที่คาดว่าจะถึงสำหรับการจัดส่งปกติ }
         handoverMethod:
           $ref: '#/components/schemas/HandoverMethod'
         note: { type: string, nullable: true }
@@ -1955,6 +2073,13 @@ components:
           allOf:
             - $ref: '#/components/schemas/DeliveryDue'
           nullable: true
+    PickupOffer:
+      type: object
+      required: [id, number]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+
     CourierAvailability:
       type: object
       required: [available]
@@ -1962,9 +2087,10 @@ components:
         available: { type: boolean, description: 'true = พร้อมรับงาน, false = ไม่พร้อมรับงาน (ค่าเริ่มต้น)' }
     CourierAvailabilitySummary:
       type: object
-      required: [availableCount, totalCount]
+      required: [availableCount, onlineCount, totalCount]
       properties:
-        availableCount: { type: integer, description: จำนวนผู้จัดส่งที่พร้อมรับงาน }
+        availableCount: { type: integer, description: จำนวนผู้จัดส่งที่ตั้งสถานะพร้อมรับงาน }
+        onlineCount: { type: integer, description: จำนวนผู้จัดส่งที่ใช้งานระบบอยู่ }
         totalCount: { type: integer, description: จำนวนผู้จัดส่งทั้งหมด }
     DeliveryJobPage:
       type: object
@@ -1977,6 +2103,9 @@ components:
         total: { type: integer }
         page: { type: integer }
         pageSize: { type: integer }
+    OfficerDeliveryStatus:
+      type: string
+      enum: [ALL, WAITING, OUT_FOR_DELIVERY, DELIVERED]
     RequisitionSummary:
       type: object
       required: [id, number, requester, type, location, status, requestedAt, itemCount]
@@ -1988,6 +2117,7 @@ components:
         type:
           $ref: '#/components/schemas/RequisitionType'
         location: { type: string, description: ข้อความสำหรับแสดงผล (เหมือนใน Requisition) }
+        deliveryLocation: { type: string, description: สถานที่จัดส่งเมื่อค้นหาด้วย deliveryStatus }
         status:
           $ref: '#/components/schemas/RequisitionStatus'
         requestedAt: { type: string, format: date-time }
@@ -2216,6 +2346,7 @@ components:
       properties:
         materialId: { type: integer }
         quantity: { type: integer, minimum: 1 }
+        fundSource: { $ref: '#/components/schemas/FundSource' }
         receivedAt:
           type: string
           format: date-time
@@ -2232,6 +2363,8 @@ components:
         materialName: { type: string }
         unit: { type: string }
         quantity: { type: integer }
+        fundSource: { $ref: '#/components/schemas/FundSource' }
+        isMonthlyOpening: { type: boolean, description: เป็นยอดรับเข้าครั้งแรกของเดือนที่นำไปแสดงรวมในยอดตั้งต้นรายเดือน }
         receivedAt: { type: string, format: date-time }
         note: { type: string, nullable: true }
         recordedBy:
@@ -2480,6 +2613,7 @@ components:
               issuedAt: { type: string, format: date-time }
               location: { type: string }
               fundSource: { allOf: [{ $ref: '#/components/schemas/FundSource' }], nullable: true }
+              mixedFunds: { type: boolean }
               issuedValue: { type: number }
               items:
                 type: array

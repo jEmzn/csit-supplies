@@ -5,6 +5,7 @@ import {
   PICKUP_DELIVERY,
   resolveDelivery,
   resolveLocation,
+  revisedDeliveryArrival,
   validateAcknowledgeItems,
 } from './requisition.rules';
 
@@ -64,6 +65,36 @@ describe('BR-3 resolveLocation', () => {
       otherLocation: null,
       officialTask: null,
     });
+  });
+});
+
+describe('revised delivery arrival', () => {
+  const estimate = '2026-12-28T00:13:00+07:00';
+  const at = (minute: string) => new Date(`2026-12-28T00:${minute}+07:00`);
+  const waiting = { status: 'ACKNOWLEDGED' as const, outForDeliveryAt: null };
+
+  it('adds five minutes when waiting within three minutes of the ETA and again if still waiting', () => {
+    expect(revisedDeliveryArrival(estimate, waiting, at('09:59'))).toBeNull();
+    expect(revisedDeliveryArrival(estimate, waiting, at('10:00'))).toBe('2026-12-28T00:18:00+07:00');
+    expect(revisedDeliveryArrival(estimate, waiting, at('14:59'))).toBe('2026-12-28T00:18:00+07:00');
+    expect(revisedDeliveryArrival(estimate, waiting, at('15:00'))).toBe('2026-12-28T00:23:00+07:00');
+  });
+
+  it('keeps the ETA already shown at dispatch and extends again only when it expires in transit', () => {
+    const onTime = { status: 'OUT_FOR_DELIVERY' as const, outForDeliveryAt: at('08:00') };
+    expect(revisedDeliveryArrival(estimate, onTime, at('12:59'))).toBeNull();
+    expect(revisedDeliveryArrival(estimate, onTime, at('13:00'))).toBe('2026-12-28T00:18:00+07:00');
+
+    const late = { ...onTime, outForDeliveryAt: at('11:00') };
+    expect(revisedDeliveryArrival(estimate, late, at('11:00'))).toBe('2026-12-28T00:18:00+07:00');
+    expect(revisedDeliveryArrival(estimate, late, at('17:59'))).toBe('2026-12-28T00:18:00+07:00');
+    expect(revisedDeliveryArrival(estimate, late, at('18:00'))).toBe('2026-12-28T00:23:00+07:00');
+  });
+
+  it('skips terminal deliveries and deliveries without an initial ETA', () => {
+    expect(revisedDeliveryArrival(null, waiting, at('20:00'))).toBeNull();
+    expect(revisedDeliveryArrival(estimate, { ...waiting, status: 'DELIVERED' }, at('20:00'))).toBeNull();
+    expect(revisedDeliveryArrival(estimate, { ...waiting, status: 'CANCELLED' }, at('20:00'))).toBeNull();
   });
 });
 
@@ -140,6 +171,7 @@ describe('resolveDelivery (UC-03 delivery extension)', () => {
       deliverySlot: 'MORNING',
       deliveryStartTime: null,
       deliveryEndTime: null,
+      deliveryDurationMinutes: null,
       handoverMethod: 'DROP_OFF',
       deliveryNote: 'โทรก่อนถึง',
     });

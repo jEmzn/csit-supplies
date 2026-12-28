@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import sharp from 'sharp';
+import { normalizeUploadedImage } from '../common/images/upload-image';
 import type { AuthUser } from '../auth/auth.types';
 import { AppException } from '../common/errors/app.exception';
 import { Page } from '../common/http/pagination';
@@ -29,20 +29,10 @@ const PHOTO_MIME = 'image/webp';
 /** Re-encode an evidence photo (also drops EXIF / GPS metadata); unreadable files -> 400. */
 async function normalizePhoto(buffer: Buffer): Promise<Uint8Array<ArrayBuffer>> {
   try {
-    const image = sharp(buffer, { failOn: 'error', limitInputPixels: 40_000_000 });
-    const { format, pages } = await image.metadata();
-    if ((format === 'jpeg' || format === 'png' || format === 'webp') && (pages ?? 1) === 1) {
-      const content = await image
-        .rotate()
-        .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 80 })
-        .toBuffer();
-      return Uint8Array.from(content);
-    }
+    return await normalizeUploadedImage(buffer, { width: 1600, height: 1600, limitInputPixels: 40_000_000, format: 'webp', quality: 80 });
   } catch {
-    // Invalid or unreadable files use the same field error.
+    throw AppException.field('photos', 'ไม่สามารถเปิดไฟล์รูปหลักฐานนี้ได้ กรุณาเลือกรูปอื่น');
   }
-  throw AppException.field('photos', 'กรุณาเลือกรูป PNG, JPEG หรือ WebP ที่เปิดได้');
 }
 
 /** UC-10 จัดการงานจัดส่งวัสดุ (courier side). */
@@ -170,7 +160,7 @@ export class DeliveriesService {
   async start(user: AuthUser, id: number): Promise<RequisitionDto> {
     const r = await this.findOwnJob(id, user.id);
     assertTransition(r.status, 'start');
-    assertDeliveryDateReached(r.deliveryDate!, bangkokDateString(new Date()));
+    if (r.deliveryDate) assertDeliveryDateReached(r.deliveryDate, bangkokDateString(new Date()));
 
     await this.prisma.$transaction(async (tx) => {
       await transitionRequisition(

@@ -25,9 +25,11 @@ describe('Categories, rooms, materials (e2e)', () => {
       'SC2-202',
       'SC2-305',
       'SC2-306',
-      'SC2-401 (ห้องปฏิบัติการคอมพิวเตอร์)',
+      'SC2-401',
       'ห้องประชุมภาควิชา',
     ]);
+    expect(res.body.map((r: { normalDeliveryMinutes: number }) => r.normalDeliveryMinutes))
+      .toEqual([15, 18, 20, 22, 25, 30]);
   });
 
   it('balances and availability match 04-data-model §4.3 for all 15 materials', async () => {
@@ -67,6 +69,7 @@ describe('Categories, rooms, materials (e2e)', () => {
           openingQuantity: 40,
           balance: 30,
           available: 28,
+          fundBalances: { STATE_BUDGET: 30, REVENUE: 0 },
           reorderPoint: 5,
           lowStock: false,
           unitPrice: 25,
@@ -222,6 +225,71 @@ describe('Categories, rooms, materials (e2e)', () => {
     await ctx.as('officer').patch(`/materials/${id}`, changes).expect(404);
   });
 
+  it('edits the first receipt quantity and fund in place, without changing later receipts', async () => {
+    const officer = ctx.as('officer');
+    const fields = { code: 'QA-INITIAL', name: 'วัสดุทดสอบรับเข้าครั้งแรก', categoryId: 1, unit: 'ชิ้น' };
+    const created = await officer.post('/materials', { ...fields, receiveQuantity: 18, receiveFundSource: 'REVENUE' }).expect(201);
+    const { id } = created.body;
+    await officer.post('/stock-receipts', { materialId: id, quantity: 6, fundSource: 'STATE_BUDGET' }).expect(201);
+    const url = `/materials/${id}/initial-receipt`;
+    await ctx.as('requester1').get(url).expect(403);
+    await officer.get(url).expect(200, { quantity: 18, fundSource: 'REVENUE' });
+
+    const history = await officer.get(`/stock-receipts?materialId=${id}`).expect(200);
+    const changes = { ...fields, name: 'แก้ไขชื่อวัสดุ', initialReceiptQuantity: 21, initialReceiptFundSource: 'STATE_BUDGET' };
+    const updated = await officer.patch(`/materials/${id}`, changes).expect(200);
+    expect(updated.body).toMatchObject({ balance: 27, fundBalances: { STATE_BUDGET: 27, REVENUE: 0 } });
+    await officer.get(url).expect(200, { quantity: 21, fundSource: 'STATE_BUDGET' });
+    await officer.patch(`/materials/${id}`, changes).expect(200);
+    const changedHistory = await officer.get(`/stock-receipts?materialId=${id}`).expect(200);
+    expect(changedHistory.body.items).toEqual([
+      { ...history.body.items[0], materialName: changes.name },
+      { ...history.body.items[1], materialName: changes.name, quantity: 21, fundSource: 'STATE_BUDGET' },
+    ]);
+
+    const { body: request } = await ctx.as('requester1').createRequisition({
+      type: 'OFFICIAL',
+      items: [{ materialId: id, requestedQty: 7 }],
+    }).expect(201);
+    await officer.post(`/requisitions/${request.id}/acknowledge`, {
+      fundSource: 'STATE_BUDGET', items: [{ materialId: id, issuedQty: 7 }],
+    }).expect(200);
+    const rejected = await officer.patch(`/materials/${id}`, { ...fields, initialReceiptFundSource: 'REVENUE' }).expect(400);
+    expect(rejected.body.error.details).toMatchObject([{ field: 'initialReceiptFundSource' }]);
+    const reduced = await officer.patch(`/materials/${id}`, { ...fields, initialReceiptQuantity: 0 }).expect(400);
+    expect(reduced.body.error.details).toMatchObject([{ field: 'initialReceiptQuantity' }]);
+    await officer.get(url).expect(200, { quantity: 21, fundSource: 'STATE_BUDGET' });
+    const { body: list } = await officer.get('/materials?q=QA-INITIAL').expect(200);
+    expect(list.items[0]).toMatchObject({ name: changes.name, balance: 20, fundBalances: { STATE_BUDGET: 20, REVENUE: 0 } });
+  });
+
+  it.each([false, true])('edits opening stock with or without a linked receipt (%s)', async (linked) => {
+    const officer = ctx.as('officer');
+    const fields = { code: linked ? 'QA-LINKED' : 'QA-OPEN', name: 'ทดสอบยอดตั้งต้น', categoryId: 1, unit: 'ชิ้น' };
+    const { body: material } = await officer.post('/materials', { ...fields, openingQuantity: linked ? 0 : 8 }).expect(201);
+    const id: number = material.id;
+    if (linked) await officer.post('/stock-receipts', { materialId: id, quantity: 8 }).expect(201);
+    const url = `/materials/${id}/initial-receipt`;
+    await officer.get(url).expect(200, { quantity: 8, fundSource: 'STATE_BUDGET' });
+    const edited = await officer.patch(`/materials/${id}`, { ...fields, initialReceiptQuantity: 11, initialReceiptFundSource: 'REVENUE' }).expect(200);
+    expect(edited.body).toMatchObject({ openingQuantity: 11, balance: 11, fundBalances: { STATE_BUDGET: 0, REVENUE: 11 } });
+    await officer.get(url).expect(200, { quantity: 11, fundSource: 'REVENUE' });
+    if (linked) {
+      const history = await officer.get(`/stock-receipts?materialId=${id}`).expect(200);
+      expect(history.body.items).toMatchObject([{ quantity: 11, fundSource: 'REVENUE' }]);
+      await ctx.as('requester1').createRequisition({
+        type: 'OFFICIAL', items: [{ materialId: id, requestedQty: 10 }],
+      }).expect(201);
+      const reduced = await officer.patch(`/materials/${id}`, { ...fields, initialReceiptQuantity: 9 }).expect(400);
+      expect(reduced.body.error.details).toMatchObject([{ field: 'initialReceiptQuantity', message: expect.stringContaining('จองไว้') }]);
+      await officer.get(url).expect(200, { quantity: 11, fundSource: 'REVENUE' });
+    } else {
+      const cleared = await officer.patch(`/materials/${id}`, { ...fields, initialReceiptQuantity: 0 }).expect(200);
+      expect(cleared.body).toMatchObject({ openingQuantity: 0, balance: 0 });
+      await officer.get(url).expect(200, { quantity: 0, fundSource: 'REVENUE' });
+    }
+  });
+
   it('uploads material images and corrects opening stock without losing existing receipts or reservations', async () => {
     const png = await sharp({
       create: { width: 30, height: 20, channels: 3, background: '#7044bb' },
@@ -310,5 +378,26 @@ describe('Categories, rooms, materials (e2e)', () => {
       available: 1,
       imageUrl: expect.stringContaining(`/materials/${id}/image?v=`),
     });
+  });
+
+  it('saves a large photo and reuses a typed category with equivalent spacing and case', async () => {
+    const jpeg = await sharp({ create: { width: 8000, height: 6000, channels: 3, background: '#5e4875' } })
+      .jpeg()
+      .toBuffer();
+    const fields = { code: 'QA-TYPED-CATEGORY', name: 'วัสดุหมวดใหม่', categoryName: ' Lab   Supplies ', unit: 'ชิ้น' };
+    const created = await ctx.http()
+      .post(`${API}/materials`)
+      .set('Authorization', `Bearer ${ctx.tokens.officer}`)
+      .field(fields)
+      .attach('image', jpeg, 'large.jpg')
+      .expect(201);
+    expect(created.body.categoryName).toBe('Lab Supplies');
+    const second = await ctx.as('officer')
+      .post('/materials', { ...fields, code: 'QA-TYPED-CATEGORY-2', categoryName: 'LAB supplies' })
+      .expect(201);
+    expect(second.body.categoryId).toBe(created.body.categoryId);
+
+    const stored = await ctx.http().get(`${API}/materials/${created.body.id}/image`).expect(200);
+    expect(await sharp(stored.body).metadata()).toMatchObject({ format: 'webp', width: 1200, height: 900 });
   });
 });

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { REQUISITIONS_TEXT as TEXT } from "@/constants/requisitions";
 import { Button } from "@/components/ui/shadcn/button";
 import { Alert } from "@/components/ui/shadcn/alert";
+import { UploadImagePreview } from "@/components/patterns/UploadImagePreview";
 import { SignaturePadDialog } from "./SignaturePadDialog";
 
 const SIGNATURE_LIMIT = 2 * 1024 * 1024;
@@ -28,19 +29,17 @@ export function RequesterSignatureField({ disabled, onChange }: {
     onChange(null);
   }
 
-  function showPreview(file: File, isDrawn = false) {
+  function showPreview(file: File) {
     setError(null);
     setPreview({ file, url: URL.createObjectURL(file) });
-    onChange(isDrawn ? file : null);
+    onChange(file);
   }
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     if (!file) return;
     event.currentTarget.value = "";
-    const isImage = ["image/png", "image/jpeg"].includes(file.type) ||
-      (!file.type && /\.(png|jpe?g)$/i.test(file.name));
-    if (!isImage || file.size === 0 || file.size > SIGNATURE_LIMIT) {
+    if (file.size === 0 || file.size > SIGNATURE_LIMIT) {
       setError(TEXT.signatureUploadHint);
       return;
     }
@@ -51,19 +50,13 @@ export function RequesterSignatureField({ disabled, onChange }: {
     <div className="grid min-w-0 gap-1.5">
       {preview ? (
         <div className="flex items-center justify-between gap-2 rounded-md border border-line px-2 py-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <UploadImagePreview
             key={preview.url}
             src={preview.url}
+            fileName={preview.file.name}
             alt={TEXT.requesterSignature}
-            className="h-11 min-w-0 max-w-[55%] object-contain"
+            className="h-11 min-w-0 max-w-[55%] rounded-card object-cover"
             data-testid="requester-signature-preview"
-            onLoad={() => onChange(preview.file)}
-            onError={() => {
-              setPreview(null);
-              setError(TEXT.signaturePreviewError);
-              onChange(null);
-            }}
           />
           <Button type="button" variant="ghost" size="sm" onClick={clear} disabled={disabled}>
             {TEXT.clearRequesterSignature}
@@ -72,12 +65,11 @@ export function RequesterSignatureField({ disabled, onChange }: {
       ) : (
         <>
           <ul className="@container/signature grid grid-cols-2 gap-2">
-            <li><SignaturePadDialog disabled={disabled} onSave={(file) => showPreview(file, true)} /></li>
+            <li><SignaturePadDialog disabled={disabled} onSave={showPreview} /></li>
             <li>
               <input
                 ref={input}
                 type="file"
-                accept="image/png,image/jpeg,.png,.jpg,.jpeg"
                 hidden
                 aria-label={TEXT.signatureUpload}
                 onChange={chooseFile}

@@ -9,6 +9,7 @@ import { REQUISITIONS_TEXT as TEXT } from "@/constants/requisitions";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { TextField } from "@/components/patterns/FormFields";
 import { CardSection, PageHeader } from "@/components/patterns/PageSections";
+import { UploadImagePreview } from "@/components/patterns/UploadImagePreview";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 
@@ -40,9 +41,7 @@ function SignatureForm({ role, name, image }: { role: "approver" | "officer"; na
     const file = input.files?.[0];
     if (!file) return;
     input.value = "";
-    const isImage = file.type === "image/png" || file.type === "image/jpeg" ||
-      (!file.type && /\.(png|jpe?g)$/i.test(file.name));
-    if (!isImage || file.size === 0 || file.size > SIGNATURE_LIMIT) {
+    if (file.size === 0 || file.size > SIGNATURE_LIMIT) {
       setDraft(null);
       setError(TEXT.signatureUploadHint);
       return;
@@ -72,20 +71,15 @@ function SignatureForm({ role, name, image }: { role: "approver" | "officer"; na
           id={fileId}
           className="peer sr-only"
           type="file"
-          accept="image/png,image/jpeg"
           aria-label={TEXT.signatureUpload}
           aria-describedby={`${fileId}-hint`}
           onChange={selectSignature}
           disabled={save.isPending}
         />
         <label htmlFor={fileId} className="flex min-h-52 flex-1 cursor-pointer flex-col gap-3 rounded-md border border-dashed border-line bg-surface p-4 text-center transition-colors hover:border-primary-500 hover:bg-primary-50/50 peer-focus-visible:outline-1 peer-focus-visible:-outline-offset-1 peer-focus-visible:outline-primary-500 peer-disabled:cursor-wait">
-          <span className="relative grid min-h-24 flex-1 place-items-center">
+          <span className="relative grid min-h-24 flex-1 place-items-center overflow-hidden rounded-card">
             {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt={title} className="absolute inset-0 m-auto max-h-full max-w-full object-contain" onError={draft ? () => {
-                setDraft(null);
-                setError(TEXT.signaturePreviewError);
-              } : undefined} />
+              <UploadImagePreview key={preview} src={preview} fileName={draft?.file.name} alt={title} className="block h-auto max-h-52 w-full object-cover" />
             ) : <span className="text-sm text-muted">{TEXT.signatureMissing}</span>}
           </span>
           <span className="flex items-center justify-center gap-2 text-sm font-semibold text-primary">

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { toBangkokIsoOrNull } from '../common/time/bangkok';
-import { displayDeliveryLocation } from '../requisitions/requisition.rules';
+import { deliveryEstimate, displayDeliveryLocation } from '../requisitions/requisition.rules';
 import { deliveryDue } from './delivery.rules';
 
 export const deliveryJobInclude = {
@@ -21,16 +21,17 @@ export function toDeliveryJobDto(r: DeliveryJobRow, today: string | null) {
     status: r.status,
     itemCount: r._count.items,
     location: displayDeliveryLocation(r),
-    date: r.deliveryDate!,
+    date: r.deliveryDate,
     slot: r.deliverySlot!,
     startTime: r.deliveryStartTime,
     endTime: r.deliveryEndTime,
+    ...deliveryEstimate(r),
     handoverMethod: r.handoverMethod!,
     note: r.deliveryNote,
     courier: r.courier,
     preparedAt: toBangkokIsoOrNull(r.preparedAt),
     deliveredAt: toBangkokIsoOrNull(r.deliveredAt),
-    due: today ? deliveryDue(r.deliveryDate!, today) : null,
+    due: today && r.deliveryDate ? deliveryDue(r.deliveryDate, today) : null,
   };
 }
 export type DeliveryJobDto = ReturnType<typeof toDeliveryJobDto>;

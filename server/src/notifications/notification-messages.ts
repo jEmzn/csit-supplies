@@ -42,8 +42,8 @@ export const NotificationMessages = {
     `คำขอจัดซื้อเพิ่ม ${purchaseMaterials(line, additionalCount)} ดำเนินการเสร็จสิ้นแล้ว`,
   requisitionPreparedForDelivery: (number: string) =>
     `ใบเบิกวัสดุ ${number} จัดเตรียมเสร็จสิ้น รอผู้จัดส่งวัสดุนำไปส่ง`,
-  newDeliveryJob: (number: string, location: string, date: string) =>
-    `งานจัดส่งใหม่ ${number}: ส่งที่ ${location} วันที่ ${formatThaiDateOnly(date)}`,
+  newDeliveryJob: (number: string, location: string, date: string | null) =>
+    `งานจัดส่งใหม่ ${number}: ส่งที่ ${location}${date ? ` วันที่ ${formatThaiDateOnly(date)}` : ' ตามคิวจัดส่งปกติ'}`,
   deliveryStarted: (number: string, courierName: string) =>
     `${courierName} เริ่มจัดส่งวัสดุตามใบเบิก ${number} แล้ว`,
   delivered: (number: string, dropOff: boolean) =>

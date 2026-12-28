@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { pickDate, pickOption } from "@/test/controls";
-import { todayBangkok } from "@/lib/date";
+import { todayBangkok, tomorrowBangkok } from "@/lib/date";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewRequisitionScreen } from "./NewRequisitionScreen";
@@ -169,7 +169,7 @@ describe("NewRequisitionScreen (S-02)", () => {
     const penQty = penCard.getByTestId("qty-input");
     expect(penQty).toHaveValue("1");
     await userEvent.clear(penQty);
-    await userEvent.type(penQty, "3");
+    await userEvent.type(penQty, "x๓a");
     expect(screen.getAllByTestId("cart-line")).toHaveLength(1);
     expect(screen.getByTestId("cart-qty-1")).toHaveTextContent("3 ด้าม");
     expect(screen.getByTestId("cart-total")).toHaveTextContent("1 รายการ");
@@ -245,20 +245,18 @@ function seedDraft(draft: Omit<DraftState, "fulfillment"> & Partial<Pick<DraftSt
 }
 const line = (m: typeof pen, qty: number) => ({ materialId: m.id, code: m.code, name: m.name, model: m.model ?? null, unit: m.unit, qty, available: m.available });
 
-async function attachReviewSignature() {
+async function attachReviewSignature(file = new File(["signature"], "signature.png", { type: "image/png" })) {
   vi.stubGlobal("URL", class extends URL {
     static createObjectURL = () => "blob:signature";
     static revokeObjectURL = () => {};
   });
-  const file = new File(["signature"], "signature.png", { type: "image/png" });
   await userEvent.upload(screen.getByLabelText("เลือกรูปลายเซ็น"), file);
   const preview = screen.getByTestId("requester-signature-preview");
   return { file, preview };
 }
 
 async function signReview() {
-  const { file, preview } = await attachReviewSignature();
-  fireEvent.load(preview);
+  const { file } = await attachReviewSignature();
   return file;
 }
 
@@ -293,7 +291,7 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getByTestId("review-row")).toHaveTextContent(pen.name);
   });
 
-  it("requires a loaded signature, then submits the items and signature without legacy purpose", async () => {
+  it("keeps a signature when its local preview fails and submits the original for server validation", async () => {
     const savedHeader = { type: "ROOM_ACTIVITY" as const, room: 1, otherLocation: "", purpose: "ใช้สอน" };
     seedDraft({ header: savedHeader, lines: [line(pen, 2), line(brush, 1)] });
     const { calls } = mockFetch({
@@ -308,12 +306,10 @@ describe("ReviewScreen (S-03)", () => {
     expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).not.toContain("purpose");
     expect(screen.getByTestId("review-signature-warning")).toHaveAccessibleName("กรุณาเซ็นหรือแนบรูปลายเซ็นก่อนส่งใบเบิกวัสดุ");
     expect(screen.getByTestId("review-submit")).toBeDisabled();
-    const { preview } = await attachReviewSignature();
-    expect(screen.getByTestId("review-submit")).toBeDisabled();
+    const tiff = new File(["signature"], "signature.tiff", { type: "image/tiff" });
+    const { preview } = await attachReviewSignature(tiff);
     fireEvent.error(preview);
-    expect(screen.getByRole("alert")).toHaveTextContent("ไม่สามารถเปิดรูปลายเซ็นได้");
-    expect(screen.getByTestId("review-submit")).toBeDisabled();
-    await signReview();
+    expect(screen.getByText("signature.tiff")).toBeVisible();
     expect(screen.queryByTestId("review-signature-warning")).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "ช่องเซ็นลายเซ็น" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "เซ็นลายเซ็น" })).not.toBeInTheDocument();
@@ -331,12 +327,12 @@ describe("ReviewScreen (S-03)", () => {
     expect(screen.getByTestId("review-signature-warning")).toBeInTheDocument();
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    const file = await signReview();
+    await attachReviewSignature(tiff);
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/8"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     const form = post.body as FormData;
-    expect(form.get("signature")).toBe(file);
+    expect(form.get("signature")).toBe(tiff);
     expect(JSON.parse(String(form.get("requisition")))).toEqual({
       type: "ROOM_ACTIVITY", roomId: 1, otherLocation: null,
       fulfillmentMethod: "PICKUP", delivery: null,
@@ -350,6 +346,13 @@ describe("ReviewScreen (S-03)", () => {
     seedDraft({ header: { type: "ROOM_ACTIVITY", room: 3, otherLocation: "" }, lines: [line(pen, 1)] });
     const { calls } = mockFetch({
       ...baseRoutes(),
+      "GET /rooms": {
+        body: [
+          { id: 1, name: "SC2-201", normalDeliveryMinutes: 15 },
+          { id: 3, name: "SC2-305", normalDeliveryMinutes: 20 },
+        ],
+      },
+      "GET /couriers/availability": { body: { availableCount: 0, onlineCount: 1, totalCount: 2 } },
       "POST /requisitions": { status: 201, body: requisition({ id: 9, number: "REQ-202612-0004" }) },
     });
     renderWithProviders(<ReviewScreen />, { user: requester });
@@ -360,26 +363,53 @@ describe("ReviewScreen (S-03)", () => {
     await userEvent.click(screen.getByTestId("fulfillment-DELIVERY"));
     await waitFor(() => expect(screen.getByTestId("delivery-room-select")).toHaveTextContent("SC2-305"));
     expect(screen.getByTestId("review-fulfillment")).toHaveTextContent("ให้จัดส่ง");
+    expect(screen.getByTestId("review-delivery-time")).toHaveTextContent(/ประมาณ 20 นาที · คาดว่าจะถึง .*\d{2}:\d{2} น\./);
+    expect(screen.queryByTestId("delivery-date")).not.toBeInTheDocument();
+    await pickOption("room-select", "SC2-201");
+    expect(screen.getByTestId("review-delivery-location")).toHaveTextContent("SC2-201");
+    expect(screen.getByTestId("delivery-schedule-NORMAL")).toHaveTextContent(/ประมาณ 15 นาที · คาดว่าจะถึง .*\d{2}:\d{2} น\./);
+    expect(screen.getByTestId("review-delivery-time")).toHaveTextContent(/ประมาณ 15 นาที · คาดว่าจะถึง .*\d{2}:\d{2} น\./);
+    await userEvent.click(screen.getByTestId("delivery-schedule-ADVANCE"));
 
     // date is required: the first submit only shows the field error
     await userEvent.click(screen.getByTestId("review-submit"));
     expect(await screen.findByText("กรุณาระบุวันที่ต้องการรับของ", { selector: "[data-slot=field-error], p, span, div" })).toBeInTheDocument();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
-    await pickDate("delivery-date", todayBangkok());
+    await pickDate("delivery-date", tomorrowBangkok());
     fireEvent.change(screen.getByTestId("delivery-start-time"), { target: { value: "13:15" } });
     fireEvent.change(screen.getByTestId("delivery-end-time"), { target: { value: "15:45" } });
     await userEvent.click(screen.getByTestId("delivery-handover-DROP_OFF"));
     await userEvent.type(screen.getByTestId("delivery-note"), "วางหน้าห้องได้");
     expect(screen.getByTestId("review-delivery-time")).toHaveTextContent("13:15–15:45 น.");
     expect(screen.getByTestId("review-delivery-handover")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
+    await userEvent.click(screen.getByTestId("delivery-schedule-NORMAL"));
+    expect(screen.queryByTestId("review-delivery-date")).not.toBeInTheDocument();
+    expect(screen.getByTestId("review-delivery-time")).toHaveTextContent(/ประมาณ 15 นาที · คาดว่าจะถึง .*\d{2}:\d{2} น\./);
+    await userEvent.click(screen.getByTestId("fulfillment-PICKUP"));
+    expect(screen.queryByTestId("review-delivery-location")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("fulfillment-DELIVERY"));
+    await userEvent.click(screen.getByTestId("delivery-schedule-ADVANCE"));
     await userEvent.click(screen.getByTestId("review-submit"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/requisitions/9"));
     const post = calls.find((c) => c.method === "POST" && c.path === "/requisitions")!;
     expect(JSON.parse(String((post.body as FormData).get("requisition")))).toMatchObject({
       fulfillmentMethod: "DELIVERY",
-      delivery: { roomId: 3, otherLocation: null, date: todayBangkok(), slot: "AFTERNOON", startTime: "13:15", endTime: "15:45", handoverMethod: "DROP_OFF", note: "วางหน้าห้องได้" },
+      delivery: { roomId: 1, schedule: "ADVANCE", date: tomorrowBangkok(), startTime: "13:15", endTime: "15:45", handoverMethod: "DROP_OFF", note: "วางหน้าห้องได้" },
     });
+  });
+
+  it("keeps advance delivery available while normal delivery is disabled without an online courier", async () => {
+    seedDraft({ header: { type: "ROOM_ACTIVITY", room: 1, otherLocation: "" }, lines: [line(pen, 1)] });
+    mockFetch({
+      ...baseRoutes(),
+      "GET /couriers/availability": { body: { availableCount: 1, onlineCount: 0, totalCount: 2 } },
+    });
+    renderWithProviders(<ReviewScreen />, { user: requester });
+    await userEvent.click(screen.getByTestId("fulfillment-DELIVERY"));
+    expect(screen.getByRole("radio", { name: /จัดส่งปกติ/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "เบิกล่วงหน้า" })).toBeChecked();
+    expect(screen.getByTestId("delivery-date")).toBeInTheDocument();
   });
 
   it("409 INSUFFICIENT_AVAILABLE: stays on the page and highlights the rows with the latest available", async () => {
@@ -414,7 +444,8 @@ describe("ReviewScreen (S-03)", () => {
     expect(qty).toHaveValue("2");
     expect(screen.getByTestId("review-submit")).toBeDisabled();
     await userEvent.clear(qty);
-    await userEvent.type(qty, "1");
+    await userEvent.type(qty, "a๑b");
+    expect(qty).toHaveValue("1");
     await waitFor(() => expect(screen.getByTestId("review-submit")).toBeEnabled());
     expect(screen.queryByTestId("conflict-note")).not.toBeInTheDocument();
   });

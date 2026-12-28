@@ -12,13 +12,17 @@ import type {
   DashboardSummary,
   LoginResponse,
   Material,
+  MaterialInitialReceipt,
   MaterialPage,
+  OfficerDeliveryStatus,
   MonthlyReport,
   NotificationList,
   PurchaseRequest,
   PurchaseRequestPage,
   PurchaseRequestStatus,
   Requisition,
+  PickupOffer,
+  CourierAvailabilitySummary,
   RequisitionSignatureSettings,
   RequisitionStatus,
   RequisitionSummaryPage,
@@ -49,6 +53,7 @@ export interface OfficerRequisitionQuery {
   location?: string;
   number?: string;
   status?: RequisitionStatus | "";
+  deliveryStatus?: OfficerDeliveryStatus;
   page?: number;
   pageSize?: number;
 }
@@ -117,6 +122,7 @@ export const api = {
   allMaterials: () => listAllMaterials(),
   materialsForReceiptHistory: () => listAllMaterials(true),
   createMaterial: (body: CreateMaterialRequest, image?: File) => apiFetch<Material>("/materials", { method: "POST", body: materialPayload(body, image) }),
+  materialInitialReceipt: (id: number) => apiFetch<MaterialInitialReceipt>(`/materials/${id}/initial-receipt`),
   updateMaterial: (id: number, body: UpdateMaterialRequest, image?: File) => apiFetch<Material>(`/materials/${id}`, { method: "PATCH", body: materialPayload(body, image) }),
   removeMaterial: (id: number) => apiFetch<void>(`/materials/${id}`, { method: "DELETE" }),
 
@@ -131,6 +137,11 @@ export const api = {
     apiFetch<RequisitionSummaryPage>("/requisitions/mine", { query: { page, pageSize } }),
   requisitions: (q: OfficerRequisitionQuery = {}) =>
     apiFetch<RequisitionSummaryPage>("/requisitions", { query: { ...q } }),
+  pickupOffers: () => apiFetch<PickupOffer[]>("/requisitions/mine/pickup-offers"),
+  dismissPickupOffer: (id: number) =>
+    apiFetch<void>(`/requisitions/${id}/pickup-offer/dismiss`, { method: "POST" }),
+  switchRequisitionToPickup: (id: number) =>
+    apiFetch<Requisition>(`/requisitions/${id}/pickup`, { method: "POST" }),
   requisition: (id: number) => apiFetch<Requisition>(`/requisitions/${id}`),
   updateRequisitionLocation: (id: number, body: UpdateRequisitionLocationRequest) =>
     apiFetch<Requisition>(`/requisitions/${id}/location`, { method: "PATCH", body }),
@@ -202,6 +213,8 @@ export const api = {
   startDelivery: (id: number) => apiFetch<Requisition>(`/deliveries/${id}/start`, { method: "POST" }),
   confirmDelivery: (id: number, body: DeliverRequest) =>
     apiFetch<Requisition>(`/deliveries/${id}/deliver`, { method: "POST", body: deliverPayload(body) }),
+  deliveryAvailability: () => apiFetch<CourierAvailabilitySummary>("/couriers/availability"),
+  courierHeartbeat: () => apiFetch<void>("/couriers/me/heartbeat", { method: "POST" }),
   courierAvailability: () => apiFetch<CourierAvailability>("/couriers/me/availability"),
   setCourierAvailability: (available: boolean) =>
     apiFetch<CourierAvailability>("/couriers/me/availability", { method: "PUT", body: { available } }),

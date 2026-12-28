@@ -1,0 +1,65 @@
+.control:focus {
+  outline: none;
+  border-bottom-color: var(--color-primary-500);
+}
+
+.control[aria-invalid="true"]:focus {
+  border-bottom-color: var(--color-danger-600);
+}
+
+.batchSize {
+  min-width: 75rem;
+}
+
+.batchColumns {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 0.85fr) minmax(0, 1.65fr) minmax(0, 1.45fr)
+    minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 0.65fr) minmax(0, 0.95fr)
+    minmax(0, 1.1fr) minmax(0, 1.35fr) 4rem;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+}
+
+.batchColumns > *,
+.editFields > * {
+  min-width: 0;
+}
+
+.editFields {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  grid-template-areas:
+    "image code name"
+    "image category category"
+    "unit model model"
+    "price reorder reorder"
+    "receipt receipt receipt";
+  gap: 0.75rem;
+}
+
+.editFields .imageCell { grid-area: image; }
+.editFields .codeCell { grid-area: code; }
+.editFields .nameCell { grid-area: name; }
+.editFields .categoryCell { grid-area: category; }
+.editFields .unitCell { grid-area: unit; }
+.editFields .modelCell { grid-area: model; }
+.editFields .priceCell { grid-area: price; }
+.editFields .reorderCell { grid-area: reorder; }
+.editFields .receiptCell { grid-area: receipt; }
+
+.feedback {
+  grid-column: 1 / -1;
+}
+
+@media (width < 36rem) {
+  .editFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "image code"
+      "name name"
+      "category category"
+      "unit model"
+      "price reorder"
+      "receipt receipt";
+  }
+}

@@ -6,6 +6,7 @@ import { COMMON_TEXT } from "@/constants/common";
 import { MATERIALS_TEXT } from "@/constants/materials";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { parseQty, type CartLine } from "@/lib/cart";
+import { filterNumericInput } from "@/lib/number-input";
 import { cn } from "@/lib/cn";
 import styles from "./review-materials.module.css";
 
@@ -138,7 +139,7 @@ export function ReviewMaterialRow({ line, available, imageUrl, disabled, removeR
               aria-describedby={quantityError ? quantityErrorId : undefined}
               data-testid={`review-qty-${line.materialId}`}
               className={cn("h-8 w-9 min-w-0 rounded-full bg-transparent text-center tabular-nums md:w-10", unavailableText)}
-              onChange={(event) => changeQuantity(event.target.value)}
+              onChange={(event) => changeQuantity(filterNumericInput(event.currentTarget))}
               onBlur={() => setTypedQty(null)}
             />
             <Button variant="ghost" size="icon" className="size-6 rounded-full text-primary md:size-7" disabled={disabled || line.qty >= available} aria-label={MATERIALS_TEXT.increaseQuantity(line.name)} onClick={() => onQuantityChange(line.qty + 1)}>

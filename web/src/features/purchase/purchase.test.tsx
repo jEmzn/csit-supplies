@@ -88,7 +88,11 @@ describe("PurchaseRequestDialog (S-05)", () => {
     expect(screen.getByTestId("pr-error-requisition-type")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "แจ้งจัดซื้อเพิ่ม" })).toBeInTheDocument();
 
-    await userEvent.type(screen.getByTestId("pr-quantity"), "20");
+    const user = userEvent.setup();
+    const quantity = screen.getByTestId("pr-quantity");
+    await user.click(quantity);
+    await user.paste("a๒ b๐c");
+    expect(quantity).toHaveValue("20");
     await userEvent.type(screen.getByTestId("pr-reason"), "กระดาษหมด");
     const date = addDays(10);
     await pickDate("pr-needed-date", date);
@@ -206,7 +210,7 @@ describe("PurchaseRequestDialog (S-05)", () => {
     renderWithProviders(<PurchaseRequestDialog onClose={() => {}} />, { user: requester });
     expect(screen.queryByTestId("pr-add-new-material")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /วัสดุรายการที่/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId("pr-usage").querySelector(":scope > legend")).toHaveTextContent(/^ประเภทการเบิก \*$/);
+    expect(screen.getByTestId("pr-usage").querySelector(":scope > legend")).toHaveTextContent(/^ประเภทการเบิก$/);
 
     await userEvent.click(screen.getByTestId("mode-new"));
     await userEvent.type(screen.getByTestId("pr-material-name"), "กล่องเก็บเอกสาร");

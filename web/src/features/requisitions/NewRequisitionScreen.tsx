@@ -227,7 +227,7 @@ export function NewRequisitionScreen({ initialPurchase }: { initialPurchase?: st
                   className={cn(
                     "grid gap-1.5 sm:gap-2.5",
                     view === "grid"
-                      ? "grid-cols-2 @min-[32rem]/catalogue:grid-cols-3 @min-[41.5rem]/catalogue:grid-cols-4 @min-[64rem]/catalogue:grid-cols-5"
+                      ? "items-start grid-cols-2 @min-[32rem]/catalogue:grid-cols-3 @min-[41.5rem]/catalogue:grid-cols-4 @min-[64rem]/catalogue:grid-cols-5"
                       : "grid-cols-1",
                   )}
                   data-testid="material-list"

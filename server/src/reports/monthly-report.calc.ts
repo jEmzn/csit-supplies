@@ -28,6 +28,7 @@ export interface MonthlySummaryRow {
 /**
  * 01-domain §3.4 for the month [start, end):
  *   carriedOver = opening(recorded < start) + receipts(< start) − issued(< start)
+ *                 + first monthly receipts flagged as opening (recorded < end)
  *   received    = receipts in month + opening stock recorded in month
  *   issued      = Σ issuedQty with issuedAt (= acknowledgedAt) in month
  *   closing     = carriedOver + received − issued
@@ -35,7 +36,7 @@ export interface MonthlySummaryRow {
  */
 export function computeMonthlySummary(
   materials: ReportMaterial[],
-  movements: { openings: Movement[]; receipts: Movement[]; issues: Movement[] },
+  movements: { openings: Movement[]; receipts: Movement[]; issues: Movement[]; monthlyOpenings?: Movement[] },
   range: { start: Date; end: Date },
 ): MonthlySummaryRow[] {
   const rows = new Map<number, MonthlySummaryRow>();
@@ -66,6 +67,10 @@ export function computeMonthlySummary(
     if (!row) continue;
     if (before(mv.at)) row.carriedOver -= mv.quantity;
     else if (within(mv.at)) row.issued += mv.quantity;
+  }
+  for (const mv of movements.monthlyOpenings ?? []) {
+    const row = rows.get(mv.materialId);
+    if (row && (before(mv.at) || within(mv.at))) row.carriedOver += mv.quantity;
   }
   for (const row of rows.values()) row.closing = row.carriedOver + row.received - row.issued;
 

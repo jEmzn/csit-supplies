@@ -118,6 +118,26 @@ describe('Delivery (e2e)', () => {
       });
     });
 
+    it('requires a registered room and the requested date and time for advance delivery', async () => {
+      const noRoom = await ctx.as('requester1')
+        .createRequisition(deliveryBody({ schedule: 'NORMAL' })).expect(400);
+      expect(noRoom.body.error.details).toEqual(expect.arrayContaining([
+        expect.objectContaining({ field: 'delivery.roomId' }),
+      ]));
+      const noTime = await ctx.as('requester1')
+        .createRequisition(deliveryBody({ schedule: 'ADVANCE', roomId: 1 })).expect(400);
+      expect(noTime.body.error.details).toEqual(expect.arrayContaining([
+        expect.objectContaining({ field: 'delivery.startTime' }),
+        expect.objectContaining({ field: 'delivery.endTime' }),
+      ]));
+      const advance = await ctx.as('requester1').createRequisition(deliveryBody({
+        schedule: 'ADVANCE', roomId: 1, date: dayFromToday(1), slot: undefined, startTime: '13:00', endTime: '15:00',
+      })).expect(201);
+      expect(advance.body.delivery).toMatchObject({
+        location: 'SC2-201', otherLocation: null, startTime: '13:00', endTime: '15:00', slot: 'AFTERNOON',
+      });
+    });
+
     it.each([
       ['no delivery details', { delivery: null }, 'delivery'],
       [
@@ -249,6 +269,26 @@ describe('Delivery (e2e)', () => {
       await ctx.as('courier1').get(`/deliveries/${id}`).expect(200);
       await ctx.as('courier1').get('/deliveries/1').expect(404); // seeded pickup requisition
     });
+
+    it('uses the room duration for a normal delivery estimate without restricting when it starts', async () => {
+      const id = await preparedDelivery({
+        schedule: 'NORMAL', roomId: 1, date: undefined, slot: undefined,
+      });
+      const detail = await ctx.as('requester1').get(`/requisitions/${id}`).expect(200);
+      const { requestedAt, delivery } = detail.body;
+      expect(delivery).toMatchObject({
+        date: null, startTime: null, endTime: null, durationMinutes: 15,
+      });
+      expect(Date.parse(delivery.estimatedArrivalAt) - Date.parse(requestedAt)).toBe(15 * 60_000);
+
+      const queue = await ctx.as('courier1').get('/deliveries?scope=queue').expect(200);
+      expect(queue.body.items.find((job: { id: number }) => job.id === id)).toMatchObject({
+        date: null, due: null, location: 'SC2-201', durationMinutes: 15,
+        estimatedArrivalAt: delivery.estimatedArrivalAt,
+      });
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      await ctx.as('courier1').post(`/deliveries/${id}/start`).expect(200);
+    });
   });
 
   describe('UC-10: accept / release', () => {
@@ -310,7 +350,7 @@ describe('Delivery (e2e)', () => {
     it('starts as not ready; the switch is saved per courier and counted for requesters', async () => {
       const mine = await ctx.as('courier1').get('/couriers/me/availability').expect(200);
       expect(mine.body).toEqual({ available: false });
-      expect(await summary()).toEqual({ availableCount: 0, totalCount: 2 });
+      expect(await summary()).toEqual({ availableCount: 0, onlineCount: 0, totalCount: 2 });
 
       const res = await ctx
         .as('courier1')
@@ -319,7 +359,7 @@ describe('Delivery (e2e)', () => {
       expect(res.body).toEqual({ available: true });
       const other = await ctx.as('courier2').get('/couriers/me/availability').expect(200);
       expect(other.body).toEqual({ available: false });
-      expect(await summary()).toEqual({ availableCount: 1, totalCount: 2 });
+      expect(await summary()).toEqual({ availableCount: 1, onlineCount: 1, totalCount: 2 });
     });
 
     it('a courier who is not ready sees the queue but cannot accept; taken jobs go on as usual', async () => {
@@ -348,6 +388,58 @@ describe('Delivery (e2e)', () => {
       await ctx.as('requester1').put('/couriers/me/availability', { available: true }).expect(403);
       await ctx.as('officer').get('/couriers/me/availability').expect(403);
       await ctx.as('courier1').get('/couriers/availability').expect(403);
+    });
+  });
+
+  describe('Unassigned delivery and pickup', () => {
+    beforeAll(async () => {
+      await ctx.reseed();
+      await setAllCouriersReady();
+    });
+
+    it('offers pickup after 30 minutes and allows pickup after choosing to wait', async () => {
+      const id = await preparedDelivery();
+      const offers = async (who: 'requester1' | 'requester2') =>
+        (await ctx.as(who).get('/requisitions/mine/pickup-offers').expect(200)).body;
+
+      expect(await offers('requester1')).toEqual([]);
+      await ctx.prisma.requisition.update({
+        where: { id },
+        data: { preparedAt: new Date(Date.now() - 30 * 60_000) },
+      });
+      expect(await offers('requester1')).toEqual([{ id, number: expect.any(String) }]);
+      expect(await offers('requester2')).toEqual([]);
+      await ctx.as('requester2').post(`/requisitions/${id}/pickup`).expect(404);
+      await ctx.as('requester1').post(`/requisitions/${id}/pickup-offer/dismiss`).expect(204);
+      expect(await offers('requester1')).toEqual([]);
+
+      const pickup = await ctx.as('requester1').post(`/requisitions/${id}/pickup`).expect(200);
+      expect(pickup.body).toMatchObject({ status: 'PREPARED', fulfillmentMethod: 'PICKUP', delivery: null });
+      expect(pickup.body.items[0].issuedQty).toBe(1);
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(404);
+    });
+
+    it('rejects pickup once a courier has taken the job', async () => {
+      const id = await preparedDelivery();
+      await ctx.as('courier1').post(`/deliveries/${id}/accept`).expect(200);
+      await ctx.as('requester1').post(`/requisitions/${id}/pickup`).expect(409);
+    });
+
+    it('requires a live courier for normal delivery and only allows advance delivery from tomorrow', async () => {
+      await ctx.prisma.user.updateMany({
+        where: { role: 'COURIER' },
+        data: { courierAvailable: false, courierLastSeenAt: new Date(Date.now() - 120_000) },
+      });
+
+      const normal = deliveryBody({ schedule: 'NORMAL', roomId: 1, date: undefined, slot: undefined });
+      await ctx.as('requester1').createRequisition(normal).expect(409);
+      const advance = { schedule: 'ADVANCE', roomId: 1, startTime: '13:00', endTime: '15:00', slot: undefined };
+      const sameDay = await ctx.as('requester1').createRequisition(deliveryBody(advance)).expect(400);
+      expect(sameDay.body.error.details).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'delivery.date' })]));
+      await ctx.as('requester1').createRequisition(deliveryBody({ ...advance, date: dayFromToday(1) })).expect(201);
+      await ctx.as('courier1').post('/couriers/me/heartbeat').expect(204);
+      await ctx.as('requester1').createRequisition(normal).expect(201);
+      await setAllCouriersReady();
     });
   });
 

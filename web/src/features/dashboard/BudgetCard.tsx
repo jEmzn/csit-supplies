@@ -17,6 +17,7 @@ import { DASHBOARD_TEXT } from "@/constants/dashboard";
 import { THAI_MONTHS_SHORT, toBuddhistYear } from "@/lib/date";
 import { fiscalYearLabel, formatBaht } from "@/lib/fiscal-year";
 import { cn } from "@/lib/cn";
+import { filterNumericInput } from "@/lib/number-input";
 
 type BudgetSummary = DashboardSummary["budget"];
 type FundTotal = BudgetSummary["funds"][number];
@@ -133,6 +134,7 @@ function FundBox({ fund }: { fund: FundTotal }) {
 
 const moneyFormat = new Intl.NumberFormat("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatNumberBaht = (v: number) => moneyFormat.format(v);
+const budgetAmountPattern = "(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})";
 
 function BudgetDialog({ budget, onClose }: { budget: BudgetSummary; onClose: () => void }) {
   const client = useQueryClient();
@@ -168,8 +170,15 @@ function BudgetDialog({ budget, onClose }: { budget: BudgetSummary; onClose: () 
       </>
     }>
       <form id={formId} onSubmit={submit} className="grid gap-3">
-        <TextField label={DASHBOARD_TEXT.fundBudgetField(FUND_SOURCE_LABEL.STATE_BUDGET)} name="stateBudget" type="number" min={0} step={0.01} defaultValue={current("STATE_BUDGET")} hint={DASHBOARD_TEXT.leaveBlankIfUnknown} error={fieldError("stateBudget")} />
-        <TextField label={DASHBOARD_TEXT.fundBudgetField(FUND_SOURCE_LABEL.REVENUE)} name="revenue" type="number" min={0} step={0.01} defaultValue={current("REVENUE")} hint={DASHBOARD_TEXT.leaveBlankIfUnknown} error={fieldError("revenue")} />
+        {FUND_SOURCES.map((fund) => {
+          const field = fund === "STATE_BUDGET" ? "stateBudget" : "revenue";
+          return (
+            <TextField key={fund} label={DASHBOARD_TEXT.fundBudgetField(FUND_SOURCE_LABEL[fund])} name={field}
+              inputMode="decimal" pattern={budgetAmountPattern} defaultValue={current(fund)}
+              hint={DASHBOARD_TEXT.leaveBlankIfUnknown} error={fieldError(field)}
+              onChange={(event) => filterNumericInput(event.currentTarget, true)} />
+          );
+        })}
         {save.isError && !anyFieldError && <Alert variant="destructive">{errorMessage(save.error)}</Alert>}
       </form>
     </Modal>

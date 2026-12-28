@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FundSource } from '@prisma/client';
 import {
   idInt,
   optionalText,
@@ -11,6 +12,7 @@ import {
 export const createStockReceiptSchema = z.object({
   materialId: idInt(),
   quantity: positiveInt(),
+  fundSource: z.enum(FundSource).optional(),
   receivedAt: z.string({ error: 'วันที่รับเข้าไม่ถูกต้อง' }).nullable().optional(),
   note: optionalText(500),
 });

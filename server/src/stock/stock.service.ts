@@ -31,11 +31,11 @@ export class StockService {
     const [openings, receipts, items] = await Promise.all([
       db.openingStock.findMany({
         where: whereMaterial,
-        select: { materialId: true, quantity: true },
+        select: { materialId: true, quantity: true, fundSource: true },
       }),
       db.stockReceipt.groupBy({
-        by: ['materialId'],
-        where: whereMaterial,
+        by: ['materialId', 'fundSource'],
+        where: { ...whereMaterial, openingStock: null },
         _sum: { quantity: true },
       }),
       db.requisitionItem.findMany({
@@ -47,6 +47,7 @@ export class StockService {
           materialId: true,
           requestedQty: true,
           issuedQty: true,
+          stateBudgetIssuedQty: true,
           requisition: { select: { status: true } },
         },
       }),
@@ -55,11 +56,12 @@ export class StockService {
     return computeStockFigures(
       ids,
       openings,
-      receipts.map((r) => ({ materialId: r.materialId, quantity: r._sum.quantity ?? 0 })),
+      receipts.map((r) => ({ materialId: r.materialId, quantity: r._sum.quantity ?? 0, fundSource: r.fundSource })),
       items.map((i) => ({
         materialId: i.materialId,
         requestedQty: i.requestedQty,
         issuedQty: i.issuedQty,
+        stateBudgetIssuedQty: i.stateBudgetIssuedQty,
         status: i.requisition.status,
       })),
     );

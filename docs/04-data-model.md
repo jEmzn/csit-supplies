@@ -89,6 +89,9 @@ erDiagram
 | quantity | int (≥ 0) |
 | recordedAt | datetime |
 | recordedById | int FK → User |
+| stockReceiptId | int? FK → StockReceipt (unique) |
+
+ยอดตั้งต้นเดิมอยู่ใน OpeningStock และจัดอยู่ในงบประมาณแผ่นดิน ใบรับเข้าเดิมที่เชื่อมกับ OpeningStock ถูกนับผ่านยอดตั้งต้นครั้งเดียว
 
 ### StockReceipt (การรับเข้า)
 | Field | Type |
@@ -96,10 +99,14 @@ erDiagram
 | id | int PK |
 | materialId | int FK |
 | quantity | int (≥ 1) |
+| fundSource | enum `STATE_BUDGET` \| `REVENUE` |
+| isMonthlyOpening | boolean |
 | receivedAt | datetime |
 | note | string? |
 | recordedById | int FK → User |
 | createdAt | datetime |
+
+การรับเข้าครั้งแรกของวัสดุในเดือนปัจจุบันตามเวลาไทยจะเพิ่มยอดตั้งต้นในรายงานเดือนนั้น การรับเข้าครั้งถัดไปเพิ่มยอดรับเข้าของเดือน ยอดคงเหลือในคลังรวมใบรับเข้าทั้งสองแบบครั้งเดียวและแยกตามแหล่งเงิน
 
 ### Requisition (ใบเบิก)
 | Field | Type | หมายเหตุ |
@@ -112,7 +119,7 @@ erDiagram
 | otherLocation | string? | ใช้เมื่อ `ROOM_ACTIVITY` + สถานที่อื่น |
 | officialTask | string? | ข้อมูลเดิม ระบบไม่ถามแล้ว (ค่าใหม่เป็น null) |
 | purpose | string? | |
-| fundSource | enum? `STATE_BUDGET` \| `REVENUE` | แหล่งเงิน เลือกตอนรับทราบ (null = ยังไม่รับทราบ หรือใบเก่า) |
+| fundSource | enum? `STATE_BUDGET` \| `REVENUE` | แหล่งเงินเมื่อจ่ายจากแหล่งเดียว ค่า null ใช้กับใบเบิกแบบผสม ใบที่ยังไม่รับทราบ และใบเก่าที่ไม่ระบุแหล่งเงิน |
 | status | enum `PENDING` \| `ACKNOWLEDGED` \| `PREPARED` \| `ASSIGNED` \| `OUT_FOR_DELIVERY` \| `DELIVERED` \| `CANCELLED` | default `PENDING` |
 | requestedAt | datetime | default now |
 | acknowledgedAt | datetime? | **= วันที่จ่ายจริง** (ใช้ในรายงานรายเดือน) |
@@ -123,6 +130,7 @@ erDiagram
 | fulfillmentMethod | enum `PICKUP` \| `DELIVERY` | default `PICKUP` |
 | deliveryRoomId / deliveryOtherLocation | int? FK → Room / string? | สถานที่จัดส่ง (อย่างใดอย่างหนึ่ง) |
 | deliveryDate | string? `YYYY-MM-DD` | วันที่ต้องการรับของ |
+| deliveryDurationMinutes | int? | ระยะเวลาจัดส่งปกติโดยประมาณ ณ ตอนส่งใบเบิก ใช้บวกกับ requestedAt เพื่อแสดงเวลาที่คาดว่าจะถึง |
 | deliverySlot | enum? `MORNING` \| `AFTERNOON` \| `ANY` | |
 | handoverMethod | enum? `HAND_OVER` \| `DROP_OFF` | วิธีส่งมอบที่ผู้เบิกเลือก ผู้จัดส่งต้องส่งตามนี้ (BR-D7) |
 | deliveryNote | string? | หมายเหตุถึงผู้จัดส่ง |
@@ -148,6 +156,7 @@ erDiagram
 | materialId | int FK | unique ร่วมกับ (requisitionId, materialId) |
 | requestedQty | int (≥ 1) | |
 | issuedQty | int? (≥ 0) | **จำนวนที่จ่ายจริง** บันทึกตอนรับทราบ, `null` = ยังไม่รับทราบ |
+| stateBudgetIssuedQty | int? (0 ถึง issuedQty) | จำนวนที่ตัดจากงบประมาณแผ่นดิน ส่วนที่เหลือตัดจากเงินรายได้ ใบเก่าที่ไม่มีค่านี้ใช้ยอดงบประมาณแผ่นดินในการคำนวณสต็อก |
 
 > ไม่มีตาราง Issuance แยก เพราะการจ่ายเกิดครั้งเดียวตอนรับทราบ (`issuedQty` + `Requisition.acknowledgedAt` เก็บข้อมูลการจ่ายครบตามอภิธานศัพท์: เลขที่ใบเบิก, วันที่จ่าย, ผู้เบิก, รายการ, จำนวนจ่ายจริง, เจ้าหน้าที่ผู้จ่าย)
 
@@ -203,6 +212,7 @@ reserved  = SUM(RequisitionItem.requestedQty) WHERE Requisition.status = 'PENDIN
 available = balance - reserved
 ```
 - คำนวณใน JS ที่ฟังก์ชันเดียวคือ `StockService.getStockSummary(materialIds?)` แล้วใช้ร่วมกันทุก endpoint
+- คำนวณยอดคงเหลือรายแหล่งเงินจากยอดตั้งต้นเดิมและยอดรับเข้า หักยอดจ่ายจริงของแหล่งเงินนั้น การรับทราบใบเบิกตรวจยอดรายแหล่งเงินและบันทึกจำนวนที่จ่ายในธุรกรรมเดียวกัน
 - **ตอน `POST /requisitions`** ต้องคำนวณ available และ insert อยู่ใน `prisma.$transaction` เดียวกัน และต่อคิวด้วย `StockService.runExclusive` เพื่อไม่ให้เกิดการจองซ้อน
 - **ตอน acknowledge / cancel / prepare และทุก action ของการจัดส่ง** ให้ update แบบมีเงื่อนไขสถานะ (`updateMany({ where: { id, status: 'PENDING' } })` แล้วเช็คว่า count = 1) เพื่อกันกรณีสองคนกดพร้อมกัน ถ้า count = 0 ให้ตอบ 409
 - **เลขที่ใบเบิก**: ภายใน transaction เดียวกัน หาเลขลำดับล่าสุดของเดือนนั้น (`number LIKE 'REQ-202612-%'`) แล้ว +1 · มี unique constraint กันซ้ำอีกชั้น
@@ -223,7 +233,7 @@ available = balance - reserved
 
 ### 4.2 หมวดหมู่ และห้อง
 - หมวดหมู่: 1 เครื่องเขียน · 2 กระดาษ · 3 อุปกรณ์คอมพิวเตอร์และไฟฟ้า · 4 วัสดุงานบ้านงานครัว
-- ห้อง: 1 SC2-201 · 2 SC2-202 · 3 SC2-305 · 4 SC2-306 · 5 SC2-401 (ห้องปฏิบัติการคอมพิวเตอร์) · 6 ห้องประชุมภาควิชา
+- ห้อง: 1 SC2-201 · 2 SC2-202 · 3 SC2-305 · 4 SC2-306 · 5 SC2-401 · 6 ห้องประชุมภาควิชา
 
 > รายชื่อห้องเป็นตัวอย่าง ทีมควรเปลี่ยนเป็นห้องจริงของภาควิชาก่อน demo
 

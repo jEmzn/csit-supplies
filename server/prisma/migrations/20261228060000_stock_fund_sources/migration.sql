@@ -1,0 +1,3 @@
+ALTER TABLE "StockReceipt" ADD COLUMN "fundSource" TEXT NOT NULL DEFAULT 'STATE_BUDGET';
+ALTER TABLE "StockReceipt" ADD COLUMN "isMonthlyOpening" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "RequisitionItem" ADD COLUMN "stateBudgetIssuedQty" INTEGER;

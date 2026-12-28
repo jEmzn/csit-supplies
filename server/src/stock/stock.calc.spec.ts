@@ -84,6 +84,7 @@ describe('computeStockFigures (01-domain §3.1)', () => {
       reserved: 0,
       balance: 0,
       available: 0,
+      fundBalances: { STATE_BUDGET: 0, REVENUE: 0 },
     });
   });
 

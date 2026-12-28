@@ -121,16 +121,18 @@ describe("DashboardScreen (S-11, department head)", () => {
     });
     const { calls } = mockFetch({
       "GET /dashboard": { body: noBudget },
-      "PUT /dashboard/budget/2027": { body: { fiscalYear: 2027, stateBudget: 45000, revenue: null } },
+      "PUT /dashboard/budget/2027": { body: { fiscalYear: 2027, stateBudget: 45000.25, revenue: null } },
     });
     renderWithProviders(<DashboardScreen />, { user: head });
     expect(await screen.findAllByTestId("fund-missing")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "ตั้งงบประมาณ" }));
     const dialog = within(await screen.findByRole("dialog", { name: "งบประมาณค่าวัสดุ ปีงบประมาณ 2570" }));
-    await userEvent.type(dialog.getByRole("spinbutton", { name: "งบประมาณแผ่นดิน (บาท)" }), "45000");
+    const amount = dialog.getByRole("textbox", { name: "งบประมาณแผ่นดิน (บาท)" });
+    await userEvent.type(amount, "฿45,000.๒g5");
+    expect(amount).toHaveValue("45000.25");
     // revenue left blank = amount not known yet
     await userEvent.click(dialog.getByRole("button", { name: "บันทึกงบประมาณ" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ stateBudget: 45000, revenue: null });
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ stateBudget: 45000.25, revenue: null });
   });
 });

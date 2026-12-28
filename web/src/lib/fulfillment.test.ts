@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildFulfillment, EMPTY_FULFILLMENT, validateFulfillment, withDeliveryDefaults } from "./fulfillment";
+import { buildFulfillment, EMPTY_FULFILLMENT, formatDeliveryEta, resolveDeliveryRoom, validateFulfillment } from "./fulfillment";
 
 const today = "2026-12-19";
-const delivery = { ...EMPTY_FULFILLMENT, method: "DELIVERY" as const, room: 1, date: today, startTime: "09:30", endTime: "11:15" };
+const tomorrow = "2026-12-20";
+const delivery = { ...EMPTY_FULFILLMENT, method: "DELIVERY" as const, schedule: "ADVANCE" as const, room: 1, date: tomorrow, startTime: "09:30", endTime: "11:15" };
 
 describe("fulfillment draft (UC-03 delivery extension)", () => {
   it("PICKUP needs nothing and sends delivery = null", () => {
@@ -10,13 +11,14 @@ describe("fulfillment draft (UC-03 delivery extension)", () => {
     expect(buildFulfillment({ ...EMPTY_FULFILLMENT, date: today })).toEqual({ fulfillmentMethod: "PICKUP", delivery: null });
   });
 
-  it("DELIVERY needs a place, a current or future date, and an ordered time range", () => {
+  it("DELIVERY needs a place, a date from tomorrow onward, and an ordered time range", () => {
     expect(validateFulfillment({ ...delivery, room: null, date: "" }, today)).toEqual({
-      room: "กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง",
+      room: "กรุณาเลือกห้องจัดส่ง",
       date: "กรุณาระบุวันที่ต้องการรับของ",
     });
-    expect(validateFulfillment({ ...delivery, room: "OTHER", otherLocation: "  " }, today)).toHaveProperty("otherLocation");
-    expect(validateFulfillment({ ...delivery, date: "2026-12-18" }, today)).toEqual({ date: "วันที่ต้องการรับของต้องไม่เป็นวันในอดีต" });
+    for (const date of ["2026-12-18", today]) {
+      expect(validateFulfillment({ ...delivery, date }, today)).toEqual({ date: "เบิกล่วงหน้าได้ตั้งแต่วันถัดไป" });
+    }
     expect(validateFulfillment({ ...delivery, startTime: "", endTime: "" }, today)).toEqual({
       startTime: "กรุณาระบุเวลาเริ่มต้น",
       endTime: "กรุณาระบุเวลาสิ้นสุด",
@@ -25,17 +27,39 @@ describe("fulfillment draft (UC-03 delivery extension)", () => {
     expect(validateFulfillment(delivery, today)).toEqual({});
   });
 
-  it("defaults the delivery place to the usage place, but keeps a place already chosen", () => {
-    const header = { type: "ROOM_ACTIVITY" as const, room: "OTHER" as const, otherLocation: "ลานกิจกรรม" };
-    expect(withDeliveryDefaults(EMPTY_FULFILLMENT, header)).toMatchObject({ method: "DELIVERY", room: "OTHER", otherLocation: "ลานกิจกรรม" });
-    expect(withDeliveryDefaults({ ...EMPTY_FULFILLMENT, room: 2 }, header)).toMatchObject({ room: 2 });
-    expect(withDeliveryDefaults(EMPTY_FULFILLMENT, { type: "OFFICIAL", room: null, otherLocation: "" })).toMatchObject({ room: null });
+  it("defaults to the current usage room and never reuses a typed location", () => {
+    const header = { type: "ROOM_ACTIVITY" as const, room: 1, otherLocation: "" };
+    expect(resolveDeliveryRoom(null, header)).toBe(1);
+    expect(resolveDeliveryRoom(null, { ...header, room: 3 })).toBe(3);
+    expect(resolveDeliveryRoom(2, header)).toBe(2);
+    expect(resolveDeliveryRoom(null, { ...header, room: "OTHER" })).toBeNull();
+    expect(resolveDeliveryRoom(null, { ...header, type: "OFFICIAL" })).toBeNull();
   });
 
-  it("builds the request body (typed place trimmed, empty note -> null)", () => {
-    expect(buildFulfillment({ ...delivery, room: "OTHER", otherLocation: " ห้องพัก ", note: " " })).toEqual({
+  it("builds the advance request body and omits stale schedule values when switching to normal", () => {
+    expect(buildFulfillment({ ...delivery, note: " " })).toEqual({
       fulfillmentMethod: "DELIVERY",
-      delivery: { roomId: null, otherLocation: "ห้องพัก", date: today, slot: "MORNING", startTime: "09:30", endTime: "11:15", handoverMethod: "HAND_OVER", note: null },
+      delivery: { roomId: 1, schedule: "ADVANCE", date: tomorrow, startTime: "09:30", endTime: "11:15", handoverMethod: "HAND_OVER", note: null },
     });
+    const normal = { ...delivery, schedule: "NORMAL" as const, date: "2000-01-01" };
+    expect(validateFulfillment(normal, today)).toEqual({});
+    expect(buildFulfillment(normal)).toEqual({
+      fulfillmentMethod: "DELIVERY",
+      delivery: { roomId: 1, schedule: "NORMAL", handoverMethod: "HAND_OVER", note: null },
+    });
+  });
+});
+
+describe("normal delivery estimate", () => {
+  it("shows duration and the arrival time in Bangkok", () => {
+    const now = new Date("2026-12-27T14:45:00+07:00");
+    const arrival = new Date("2026-12-27T15:00:00+07:00");
+    expect(formatDeliveryEta(15, arrival, now)).toBe("ประมาณ 15 นาที · คาดว่าจะถึง 15:00 น.");
+  });
+
+  it("includes the arrival date when delivery crosses midnight", () => {
+    const now = new Date("2026-12-27T23:50:00+07:00");
+    const arrival = new Date("2026-12-28T00:05:00+07:00");
+    expect(formatDeliveryEta(15, arrival, now)).toBe("ประมาณ 15 นาที · คาดว่าจะถึง 28 ธ.ค. 2569 00:05 น.");
   });
 });

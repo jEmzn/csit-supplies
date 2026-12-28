@@ -6,7 +6,7 @@ import { MyRequisitionsScreen } from "./MyRequisitionsScreen";
 import { OfficerRequisitionsScreen } from "./OfficerRequisitionsScreen";
 import { mockFetch, renderWithProviders } from "@/test/utils";
 import { officer, requester } from "@/test/fixtures";
-import { router } from "@/test/navigation-mock";
+import { navState, router } from "@/test/navigation-mock";
 
 const summary = (over = {}) => ({
   id: 7, number: "REQ-202612-0002", requester: { id: 1, name: "อ.สมชาย ใจดี" }, type: "ROOM_ACTIVITY" as const, location: "SC2-201",
@@ -64,6 +64,41 @@ describe("OfficerRequisitionsScreen (S-07 list)", () => {
         expect(sp.get("status")).toBe(expected);
       });
     }
+  });
+
+  it("shows preparation and delivery progress separately and filters deliveries by stage and destination", async () => {
+    const rows = ["PREPARED", "ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED"].map((status, index) =>
+      summary({ status, id: index + 7, deliveryLocation: "SC2-305", fulfillmentMethod: "DELIVERY" }),
+    );
+    const { calls } = mockFetch({ "GET /requisitions": page(rows) });
+    const { rerender } = renderWithProviders(<OfficerRequisitionsScreen />, { user: officer });
+    await userEvent.click(screen.getByTestId("tab-PREPARED"));
+    for (const row of await screen.findAllByTestId("requisition-row")) {
+      expect(within(row).getByTestId("status-badge")).toHaveTextContent(/^จัดเตรียมเสร็จสิ้น$/);
+    }
+
+    await userEvent.click(screen.getByRole("tab", { name: "การจัดส่ง" }));
+    expect(router.replace).toHaveBeenCalledWith("/officer/requisitions?tab=delivery", { scroll: false });
+    navState.search = new URLSearchParams("tab=delivery");
+    rerender(<OfficerRequisitionsScreen />);
+    expect(screen.getByRole("tab", { name: "การจัดส่ง" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: "รอจัดส่ง" })).not.toBeInTheDocument();
+    const deliveryRows = await screen.findAllByTestId("requisition-row");
+    expect(deliveryRows.map((row) => within(row).getByTestId("status-badge").textContent)).toEqual([
+      "รอจัดส่ง", "รอจัดส่ง", "กำลังจัดส่ง", "จัดส่งเสร็จสิ้น",
+    ]);
+    expect(deliveryRows[0]).toHaveTextContent("SC2-305");
+    expect(within(deliveryRows[0]).getByTestId("requisition-link")).toHaveAttribute("href", "/officer/requisitions/7?tab=delivery");
+
+    await userEvent.click(screen.getByRole("combobox", { name: "สถานะการจัดส่ง" }));
+    await userEvent.click(await screen.findByRole("option", { name: "รอจัดส่ง" }));
+    await userEvent.type(screen.getByPlaceholderText("ค้นหาสถานที่จัดส่ง"), "SC2-305");
+    await waitFor(() => {
+      const search = new URLSearchParams(calls.at(-1)!.search);
+      expect(search.get("deliveryStatus")).toBe("WAITING");
+      expect(search.get("location")).toBe("SC2-305");
+      expect(search.has("status")).toBe(false);
+    });
   });
 
   it("keeps live totals and only clears viewed terminal badges until new items arrive", async () => {

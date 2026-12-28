@@ -30,14 +30,14 @@ const PR_TONE: Record<PurchaseRequestStatus, Tone> = {
 };
 
 type Props =
-  | { kind?: "requisition"; status: RequisitionStatus; fulfillmentMethod?: FulfillmentMethod; className?: string }
+  | { kind?: "requisition"; status: RequisitionStatus; fulfillmentMethod?: FulfillmentMethod; className?: string; label?: string }
   | { kind: "purchase"; status: PurchaseRequestStatus; className?: string };
 
 /** C-02: status badge. Colours per 01-domain.md: yellow / blue / green / grey. Always shows Thai text, never the enum. */
 export function StatusBadge(props: Props) {
   const isPurchase = props.kind === "purchase";
   const tone = isPurchase ? PR_TONE[props.status as PurchaseRequestStatus] : REQ_TONE[props.status as RequisitionStatus];
-  const label = isPurchase ? purchaseStatusLabel(props.status) : requisitionStatusText(props.status, props.fulfillmentMethod);
+  const label = isPurchase ? purchaseStatusLabel(props.status) : props.label ?? requisitionStatusText(props.status, props.fulfillmentMethod);
   return (
     <Badge
       variant="outline"

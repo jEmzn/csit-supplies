@@ -1,5 +1,6 @@
-import type { DeliverySlot, HandoverMethod, RequisitionType } from '@prisma/client';
+import type { DeliverySlot, HandoverMethod, Requisition, RequisitionType } from '@prisma/client';
 import { AppException, FieldError } from '../common/errors/app.exception';
+import { toBangkokIso } from '../common/time/bangkok';
 
 export interface LocationInput {
   type: RequisitionType;
@@ -32,10 +33,11 @@ export function resolveLocation(input: LocationInput): ResolvedLocation {
 }
 
 export interface DeliveryInput {
+  schedule?: 'NORMAL' | 'ADVANCE';
   roomId?: number | null;
   otherLocation: string | null;
-  date: string;
-  slot: DeliverySlot;
+  date?: string;
+  slot?: DeliverySlot;
   startTime?: string;
   endTime?: string;
   handoverMethod: HandoverMethod;
@@ -51,6 +53,7 @@ export interface ResolvedDelivery {
   deliverySlot: DeliverySlot | null;
   deliveryStartTime: string | null;
   deliveryEndTime: string | null;
+  deliveryDurationMinutes: number | null;
   handoverMethod: HandoverMethod | null;
   deliveryNote: string | null;
 }
@@ -63,6 +66,7 @@ export const PICKUP_DELIVERY: ResolvedDelivery = {
   deliverySlot: null,
   deliveryStartTime: null,
   deliveryEndTime: null,
+  deliveryDurationMinutes: null,
   handoverMethod: null,
   deliveryNote: null,
 };
@@ -75,24 +79,67 @@ export const PICKUP_DELIVERY: ResolvedDelivery = {
 export function resolveDelivery(
   method: 'PICKUP' | 'DELIVERY',
   input: DeliveryInput | null | undefined,
+  durationMinutes: number | null = null,
 ): ResolvedDelivery {
   if (method === 'PICKUP') return PICKUP_DELIVERY;
   if (!input) throw AppException.field('delivery', 'กรุณาระบุข้อมูลการจัดส่ง');
   const hasRoom = input.roomId !== undefined && input.roomId !== null;
+  if (!hasRoom && input.schedule) {
+    throw AppException.field('delivery.roomId', 'กรุณาเลือกห้องจัดส่ง');
+  }
   if (!hasRoom && !input.otherLocation) {
     throw AppException.field('delivery.otherLocation', 'กรุณาเลือกห้องหรือระบุสถานที่จัดส่ง');
   }
+  const normal = input.schedule === 'NORMAL';
+  const slot = input.schedule === 'ADVANCE' && input.startTime
+    ? (input.startTime < '12:00' ? 'MORNING' : 'AFTERNOON')
+    : input.slot ?? 'ANY';
   return {
     fulfillmentMethod: 'DELIVERY',
     deliveryRoomId: hasRoom ? input.roomId! : null,
     deliveryOtherLocation: hasRoom ? null : input.otherLocation,
-    deliveryDate: input.date,
-    deliverySlot: input.slot,
-    deliveryStartTime: input.startTime ?? null,
-    deliveryEndTime: input.endTime ?? null,
+    deliveryDate: normal ? null : input.date ?? null,
+    deliverySlot: normal ? 'ANY' : slot,
+    deliveryStartTime: normal ? null : input.startTime ?? null,
+    deliveryEndTime: normal ? null : input.endTime ?? null,
+    deliveryDurationMinutes: normal ? durationMinutes : null,
     handoverMethod: input.handoverMethod,
     deliveryNote: input.note,
   };
+}
+
+export function deliveryEstimate(r: { deliveryDurationMinutes: number | null; requestedAt: Date }) {
+  const durationMinutes = r.deliveryDurationMinutes;
+  return {
+    durationMinutes,
+    estimatedArrivalAt: durationMinutes === null
+      ? null
+      : toBangkokIso(new Date(r.requestedAt.getTime() + durationMinutes * 60_000)),
+  };
+}
+
+const DISPATCH_BUFFER_MS = 3 * 60_000;
+const ARRIVAL_EXTENSION_MS = 5 * 60_000;
+
+/** Adjust the original ETA in fixed steps, keeping any extensions already applied at dispatch. */
+export function revisedDeliveryArrival(
+  estimatedArrivalAt: string | null,
+  delivery: Pick<Requisition, 'status' | 'outForDeliveryAt'>,
+  now = new Date(),
+): string | null {
+  if (!estimatedArrivalAt || delivery.status === 'DELIVERED' || delivery.status === 'CANCELLED') {
+    return null;
+  }
+  const arrival = Date.parse(estimatedArrivalAt);
+  const dispatchCutoff = delivery.status === 'OUT_FOR_DELIVERY' ? delivery.outForDeliveryAt : now;
+  const elapsed = now.getTime() - arrival;
+  const delay = dispatchCutoff
+    ? Math.max(elapsed, dispatchCutoff.getTime() + DISPATCH_BUFFER_MS - arrival)
+    : elapsed;
+  if (delay < 0) return null;
+
+  const steps = Math.floor(delay / ARRIVAL_EXTENSION_MS) + 1;
+  return toBangkokIso(new Date(arrival + steps * ARRIVAL_EXTENSION_MS));
 }
 
 /** `location` display text: room name ?? otherLocation; empty for OFFICIAL (no location). */

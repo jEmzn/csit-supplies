@@ -101,8 +101,8 @@ export function RequisitionTypeFields({ header, errors, onChange, idPrefix = "",
                     ? "min-h-11 gap-1.5 rounded-card border px-2.5 py-1.5 font-semibold leading-snug transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500"
                     : "min-h-9 gap-2 rounded-md px-1 hover:bg-primary-50",
                   asTabs && (selected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-line bg-surface text-primary hover:border-primary-300 hover:bg-primary-50"),
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-line bg-surface text-primary hover:bg-primary-50"),
                 )}
                 data-testid={asTabs ? `review-type-card-${type}` : undefined}
               >

@@ -6,8 +6,10 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
-import type { Material } from "@/api/types";
+import type { FundSource, Material } from "@/api/types";
+import { FUND_SOURCE_LABEL, FUND_SOURCES } from "@/constants/status-labels";
 import { todayBangkok } from "@/lib/date";
+import { filterNumericInput } from "@/lib/number-input";
 import { buildReceiptBody, validateReceiptForm, type ReceiptErrors } from "@/lib/validation";
 import { Button } from "@/components/ui/shadcn/button";
 import { SelectField, TextField } from "@/components/patterns/FormFields";
@@ -28,16 +30,18 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
   const [materialId, setMaterialId] = useState<number | null>(initialMaterialId);
   const [quantity, setQuantity] = useState("");
   const [receivedDate, setReceivedDate] = useState(today);
-  const [errors, setErrors] = useState<ReceiptErrors>({});
+  const [fundSource, setFundSource] = useState<FundSource | "">("");
+  const [errors, setErrors] = useState<ReceiptErrors & { fundSource?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const material = materials.find((m) => m.id === materialId) ?? null;
 
   const save = useMutation({
-    mutationFn: () => api.createStockReceipt(buildReceiptBody({ materialId, quantity, receivedDate }, today)),
+    mutationFn: (fund: FundSource) => api.createStockReceipt({ ...buildReceiptBody({ materialId, quantity, receivedDate }, today), fundSource: fund }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["stock-receipts"] });
+      void queryClient.invalidateQueries({ queryKey: ["reports"] });
       onClose();
     },
     onError: (err) => {
@@ -52,10 +56,10 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const errs = validateReceiptForm({ materialId, quantity, receivedDate }, today);
+    const errs = { ...validateReceiptForm({ materialId, quantity, receivedDate }, today), ...(!fundSource && { fundSource: STOCK_TEXT.chooseReceiveFund }) };
     setErrors(errs);
     setFormError(null);
-    if (Object.keys(errs).length === 0) save.mutate();
+    if (fundSource && Object.keys(errs).length === 0) save.mutate(fundSource);
   }
 
   return (
@@ -84,13 +88,9 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
       <TextField
         label={STOCK_TEXT.receivedQuantityLabel(material?.unit)}
         required
-        type="number"
         inputMode="numeric"
-        className="no-number-spinner"
-        min={1}
-        step={1}
         value={quantity}
-        onChange={(e) => setQuantity(e.target.value)}
+        onChange={(e) => setQuantity(filterNumericInput(e.currentTarget))}
         error={errors.quantity}
         data-testid="receive-quantity"
         id="receive-quantity"
@@ -105,6 +105,11 @@ function ReceiveForm({ materials, initialMaterialId, onClose, today }: Omit<Prop
         data-testid="receive-date"
         id="receive-date"
       />
+      <SelectField label={STOCK_TEXT.receiveFundSource} required value={fundSource} error={errors.fundSource}
+        onValueChange={(value) => setFundSource(FUND_SOURCES.find((fund) => fund === value) ?? "")}>
+        <option value="">{STOCK_TEXT.chooseReceiveFund}</option>
+        {FUND_SOURCES.map((fund) => <option key={fund} value={fund}>{FUND_SOURCE_LABEL[fund]}</option>)}
+      </SelectField>
       {formError && <Alert variant="destructive">{formError}</Alert>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onClose} disabled={save.isPending} data-testid="receive-cancel">

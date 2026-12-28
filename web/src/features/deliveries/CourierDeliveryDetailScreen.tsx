@@ -76,7 +76,8 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
   // if the status cannot be loaded, leave the button on: the server checks it again (BR-D10)
   const canAccept = availability.data?.available ?? availability.isError;
   const d = r.delivery!;
-  const notYetDue = d.date > todayBangkok();
+  const futureDeliveryDate = d.date && d.date > todayBangkok() ? d.date : null;
+  const notYetDue = Boolean(futureDeliveryDate);
 
   const afterChange = (updated: Requisition | null) => {
     if (!updated) {
@@ -145,7 +146,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
         <>
           <Button variant="accent" size={actionSize} onClick={() => setConfirm("start")} disabled={notYetDue} data-testid="start-delivery"><Truck aria-hidden />{DELIVERIES_TEXT.start}</Button>
           <Button variant="outline" size={actionSize} onClick={() => setConfirm("release")} data-testid="release-delivery"><Undo2 aria-hidden />{DELIVERIES_TEXT.release}</Button>
-          {notYetDue && <p className="text-sm text-muted md:self-center" data-testid="not-yet-due">{DELIVERIES_TEXT.notYetDue(formatThaiDate(d.date))}</p>}
+          {futureDeliveryDate && <p className="text-sm text-muted md:self-center" data-testid="not-yet-due">{DELIVERIES_TEXT.notYetDue(formatThaiDate(futureDeliveryDate))}</p>}
         </>
       )}
     </>
@@ -162,7 +163,7 @@ export function CourierDeliveryBody({ requisition: r }: { requisition: Requisiti
         info={[
           { label: COMMON_TEXT.requisitionNumber, value: r.number, testId: "req-number" },
           { label: DELIVERIES_TEXT.requester, value: r.requester.name, testId: "delivery-requester" },
-          ...deliveryInfoItems(d).map((item) => ({ ...item, className: "col-span-full" })),
+          ...deliveryInfoItems(d, r.status).map((item) => ({ ...item, className: "col-span-full" })),
         ]}
         tracking={
           <>

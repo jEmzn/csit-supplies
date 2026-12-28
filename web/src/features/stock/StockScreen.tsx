@@ -2,6 +2,7 @@
 
 import { COMMON_TEXT } from "@/constants/common";
 import { STOCK_TEXT } from "@/constants/stock";
+import { FUND_SOURCE_LABEL, FUND_SOURCES } from "@/constants/status-labels";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -107,7 +108,12 @@ function BalanceTab({ categories, onReceive, onManage, receiveAction }: {
                       {m.unitPrice == null ? COMMON_TEXT.unavailable : formatUnitPrice.format(m.unitPrice)}
                     </td>
                     <td className={cn("num font-semibold", m.balance === 0 && "text-danger-700")} data-label={COMMON_TEXT.balance} data-testid="stock-balance">
-                      {m.balance}
+                      <span>{m.balance}</span>
+                      {m.fundBalances && (
+                        <ul className="text-xs font-normal text-muted">
+                          {FUND_SOURCES.map((fund) => <li key={fund}>{FUND_SOURCE_LABEL[fund]} {m.fundBalances?.[fund]}</li>)}
+                        </ul>
+                      )}
                     </td>
                     <td className="num" data-label={COMMON_TEXT.available} data-testid="stock-available">
                       {m.available}
@@ -196,6 +202,7 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
                       <th>{STOCK_TEXT.receivedOn}</th>
                       <th>{COMMON_TEXT.material}</th>
                       <th className="num">{COMMON_TEXT.quantity}</th>
+                      <th>{STOCK_TEXT.receiveFundSource}</th>
                       <th>{STOCK_TEXT.recordedBy}</th>
                     </tr>
                   </thead>
@@ -214,7 +221,9 @@ function HistoryTab({ receiveAction }: { receiveAction: ReactNode }) {
                         </td>
                         <td className="num" data-label={COMMON_TEXT.quantity}>
                           {r.quantity} {r.unit}
+                          {r.isMonthlyOpening && <span className="block text-xs text-muted">{STOCK_TEXT.monthlyOpening}</span>}
                         </td>
+                        <td data-label={STOCK_TEXT.receiveFundSource}>{FUND_SOURCE_LABEL[r.fundSource ?? "STATE_BUDGET"]}</td>
                         <td data-label={STOCK_TEXT.recordedBy}>{r.recordedBy.name}</td>
                       </tr>
                     ))}

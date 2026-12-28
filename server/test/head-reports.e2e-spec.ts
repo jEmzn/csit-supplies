@@ -263,6 +263,8 @@ describe('Department head: delivered requisitions, prices and access (e2e)', () 
       .expect(201);
     expect(unpriced.body.unitPrice).toBeNull();
     unpricedId = unpriced.body.id;
+    await ctx.as('officer').post('/stock-receipts', { materialId: 5, quantity: 3, fundSource: 'REVENUE' }).expect(201);
+    await ctx.as('officer').post('/stock-receipts', { materialId: unpricedId, quantity: 2, fundSource: 'REVENUE' }).expect(201);
     yearlyBefore = await yearly();
     dashboardBefore = await read('/dashboard');
 
@@ -423,11 +425,22 @@ describe('Department head: delivered requisitions, prices and access (e2e)', () 
       .field('unit', 'ชิ้น')
       .field('model', 'M1')
       .field('imageUrl', 'https://example.com/a.png')
-      .field('openingQuantity', '3')
+      .field('openingQuantity', '7')
       .field('unitPrice', '12.57')
-      .field('reorderPoint', '3')
+      .field('reorderPoint', '7')
       .expect(201);
-    expect(res.body).toMatchObject({ unitPrice: 12.57, reorderPoint: 3, lowStock: true });
+    expect(res.body).toMatchObject({ unitPrice: 12.57, reorderPoint: 7, lowStock: true });
+    const invalid = await ctx
+      .as('officer')
+      .patch(`/materials/${res.body.id}`, {
+        code: 'QA-MULTI',
+        name: 'วัสดุ multipart',
+        categoryId: 1,
+        unit: 'ชิ้น',
+        reorderPoint: 4,
+      })
+      .expect(400);
+    expect(invalid.body.error.details).toEqual([expect.objectContaining({ field: 'reorderPoint' })]);
     const edited = await ctx
       .as('officer')
       .patch(`/materials/${res.body.id}`)
@@ -435,8 +448,8 @@ describe('Department head: delivered requisitions, prices and access (e2e)', () 
       .field('name', 'วัสดุ multipart')
       .field('categoryId', '1')
       .field('unit', 'ชิ้น')
-      .field('reorderPoint', '1')
+      .field('reorderPoint', '5')
       .expect(200);
-    expect(edited.body).toMatchObject({ unitPrice: 12.57, reorderPoint: 1, lowStock: false });
+    expect(edited.body).toMatchObject({ unitPrice: 12.57, reorderPoint: 5, lowStock: false });
   });
 });

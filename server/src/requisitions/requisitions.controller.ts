@@ -89,6 +89,26 @@ export class RequisitionsController {
     return this.requisitions.listAll(query);
   }
 
+  @Get('mine/pickup-offers')
+  @Roles('REQUESTER')
+  pickupOffers(@CurrentUser() user: AuthUser) {
+    return this.requisitions.listPickupOffers(user.id);
+  }
+
+  @Post(':id/pickup-offer/dismiss')
+  @HttpCode(204)
+  @Roles('REQUESTER')
+  async dismissPickupOffer(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
+    await this.requisitions.dismissPickupOffer(user.id, id);
+  }
+
+  @Post(':id/pickup')
+  @HttpCode(200)
+  @Roles('REQUESTER')
+  switchToPickup(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.requisitions.switchToPickup(user.id, id);
+  }
+
   @Get(':id')
   @Roles('REQUESTER', 'OFFICER')
   detail(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: AuthUser) {

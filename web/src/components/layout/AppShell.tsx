@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { api } from "@/api/endpoints";
+import { RequesterPickupOffers } from "@/features/requisitions/RequesterPickupOffers";
 import { usePurchaseRequestTabCounts } from "@/features/purchase/status-counts";
 import { useRequisitionTabCounts } from "@/features/requisitions/status-counts";
 import { cn } from "@/lib/cn";
@@ -21,8 +23,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isStaff = user ? hasSidebar(user.role) : false;
   const isCatalogue = pathname === "/requisitions/new";
   const isRequisitionReview = pathname === "/requisitions/new/review";
-  const footerScrolls = isCatalogue || isRequisitionReview;
-  const mobilePageScrolls = !isStaff && pathname === REQUESTER_STATUS_PATH;
+  const isRequisitionDetail = user?.role === "REQUESTER" && /^\/requisitions\/\d+\/?$/.test(pathname);
+  const usesCatalogueSpacing = isCatalogue || isRequisitionReview;
+  const footerScrolls = usesCatalogueSpacing || isRequisitionDetail;
+  const isRequesterHistory = user?.role === "REQUESTER" && pathname === REQUESTER_STATUS_PATH;
   const requisitionCounts = useRequisitionTabCounts(isOfficer ? user?.id : undefined, null, { poll: pathname !== "/officer/requisitions" });
   const purchaseCounts = usePurchaseRequestTabCounts(isOfficer ? user?.id : undefined, null, { poll: true });
   const menuCounts = { REQUISITION: requisitionCounts.ALL, PURCHASE_REQUEST: purchaseCounts.ALL };
@@ -32,6 +36,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (main.current) main.current.scrollTop = 0;
   }, [pathname]);
 
+  useEffect(() => {
+    if (user?.role !== "COURIER") return;
+    const announcePresence = () => { void api.courierHeartbeat().catch(() => undefined); };
+    announcePresence();
+    const interval = window.setInterval(announcePresence, 30_000);
+    window.addEventListener("focus", announcePresence);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", announcePresence);
+    };
+  }, [user?.id, user?.role]);
+
   if (!user) return null;
 
   return (
@@ -40,6 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       sidebarCollapsed ? "[--officer-sidebar-width:4rem]" : "[--officer-sidebar-width:var(--app-sidebar-width)]",
     )}>
       <AppHeader user={user} logout={logout} counts={menuCounts} />
+      {user.role === "REQUESTER" && <RequesterPickupOffers userId={user.id} />}
       {hasSidebar(user.role) && (
         <OfficerSidebar role={user.role} counts={menuCounts} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
       )}
@@ -50,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           isStaff && "md:ml-(--officer-sidebar-width)",
           footerScrolls && "overflow-auto overscroll-contain",
           isCatalogue && "max-lg:scroll-pb-14",
-          mobilePageScrolls && "max-md:overflow-auto max-md:overscroll-contain",
+          isRequesterHistory && "max-md:overflow-auto max-md:overscroll-contain",
         )}
       >
         <main
@@ -61,9 +78,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             "flex w-full min-w-0 flex-1 flex-col",
             isStaff
               ? "officer-workspace @container/officer p-2.5 sm:p-3"
-              : cn("px-(--app-page-gutter)", footerScrolls ? "py-(--catalogue-offset)" : "py-5 sm:py-6"),
+              : !isRequesterHistory && cn("px-(--app-page-gutter)", usesCatalogueSpacing ? "py-(--catalogue-offset)" : "py-5 sm:py-6"),
+            isRequisitionDetail && "max-md:pt-0",
             !footerScrolls && "min-h-0 overflow-auto overscroll-contain",
-            mobilePageScrolls && "max-md:min-h-fit max-md:overflow-visible",
+            isRequesterHistory && "max-md:min-h-fit max-md:overflow-visible",
           )}
         >
           {children}

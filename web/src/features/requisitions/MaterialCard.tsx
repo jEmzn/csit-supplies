@@ -8,6 +8,7 @@ import type { Material } from "@/api/types";
 import type { AddResult, UpdateResult } from "@/lib/cart";
 import { Button } from "@/components/ui/shadcn/button";
 import { Pill } from "@/components/patterns/StatusBadge";
+import { filterNumericInput } from "@/lib/number-input";
 import { cn } from "@/lib/cn";
 
 export type MaterialView = "grid" | "list";
@@ -90,7 +91,7 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
       )}>
         {material.imageUrl && !imgFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={material.imageUrl} alt={material.name} className={cn("h-full w-full", listView ? "absolute inset-0 object-contain" : "object-cover")} loading="lazy" onError={() => setImgFailed(true)} />
+          <img src={material.imageUrl} alt={material.name} className={cn("h-full w-full object-cover", listView && "absolute inset-0")} loading="lazy" onError={() => setImgFailed(true)} />
         ) : (
           <Placeholder fill={listView} />
         )}
@@ -180,7 +181,7 @@ export function MaterialCard({ material, view = "grid", inCartQty, onAdd, onSetQ
                     type="text"
                     inputMode="numeric"
                     value={typedQty ?? inCartQty}
-                    onChange={(event) => changeQty(event.target.value)}
+                    onChange={(event) => changeQty(filterNumericInput(event.currentTarget))}
                     onBlur={() => {
                       if (typedQty !== null) {
                         setTypedQty(null);

@@ -18,6 +18,8 @@ npm run start:dev        # http://localhost:3000/api/v1 (watch mode)
 
 Production-style run: `npm run build && npm run start`.
 
+Image uploads are decoded by Sharp. The macOS development server uses the built-in `sips` for additional formats such as HEIC and BMP. The server Docker image includes ImageMagick for those formats. For a native Linux server, provide ImageMagick's `convert` command with the required image codecs to enable the same fallback.
+
 ### Demo accounts (password `demo1234` for all)
 
 | Email | Role | Name |

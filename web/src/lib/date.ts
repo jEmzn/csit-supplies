@@ -86,6 +86,10 @@ export function todayBangkok(now: Date = new Date()): string {
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
+export function tomorrowBangkok(now: Date = new Date()): string {
+  return todayBangkok(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+}
+
 /** Current year/month in Thailand. */
 export function currentBangkokYearMonth(now: Date = new Date()): { year: number; month: number } {
   const p = bangkokParts(now)!;

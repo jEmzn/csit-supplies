@@ -93,6 +93,7 @@ model User {
   requisitionSignature Bytes?
   /// COURIER only: พร้อมรับงานจัดส่งใหม่หรือไม่ (BR-D10) ผู้จัดส่งกดเปลี่ยนเอง
   courierAvailable     Boolean  @default(false)
+  courierLastSeenAt    DateTime?
 
   requisitions             Requisition[]     @relation("RequisitionRequester")
   acknowledgedRequisitions Requisition[]     @relation("RequisitionAcknowledgedBy")
@@ -159,6 +160,9 @@ model OpeningStock {
   recordedAt   DateTime
   recordedById Int
   recordedBy   User     @relation(fields: [recordedById], references: [id])
+  stockReceiptId Int?   @unique
+  stockReceipt   StockReceipt? @relation(fields: [stockReceiptId], references: [id], onDelete: SetNull)
+  fundSource     FundSource @default(STATE_BUDGET)
 }
 
 model StockReceipt {
@@ -171,6 +175,9 @@ model StockReceipt {
   recordedById Int
   recordedBy   User     @relation(fields: [recordedById], references: [id])
   createdAt    DateTime @default(now())
+  openingStock OpeningStock?
+  fundSource   FundSource @default(STATE_BUDGET)
+  isMonthlyOpening Boolean @default(false)
 
   @@index([materialId])
 }
@@ -187,7 +194,7 @@ model Requisition {
   officialTask     String?
   purpose          String?
   status           RequisitionStatus @default(PENDING)
-  fundSource       FundSource? // null = ยังไม่รับทราบ หรือใบเบิกเก่าที่ไม่ได้ระบุ
+  fundSource       FundSource? // null for mixed, pending, or legacy issue without a fund
   requestedAt      DateTime          @default(now())
   acknowledgedAt   DateTime? // = date of actual issue (used by the monthly report)
   acknowledgedById Int?
@@ -206,6 +213,8 @@ model Requisition {
   deliverySlot          DeliverySlot?
   deliveryStartTime     String? // Bangkok local time "HH:MM"
   deliveryEndTime       String?
+  deliveryDurationMinutes Int? // Estimated duration at submission for normal delivery
+  pickupOfferDismissedAt  DateTime?
   handoverMethod        HandoverMethod?
   deliveryNote          String?
   courierId             Int?
@@ -267,6 +276,7 @@ model RequisitionItem {
   material      Material    @relation(fields: [materialId], references: [id])
   requestedQty  Int
   issuedQty     Int? // null = not acknowledged yet
+  stateBudgetIssuedQty Int? // Revenue is issuedQty minus this amount. Null indicates a legacy issue.
 
   @@unique([requisitionId, materialId])
 }

@@ -6,10 +6,9 @@ import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import { FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { SelectField, TextAreaField, TextField } from "@/components/patterns/FormFields";
-import { OTHER_LOCATION, type RequisitionDraftHeader } from "@/lib/cart";
 import { cn } from "@/lib/cn";
-import { todayBangkok } from "@/lib/date";
-import { withDeliveryDefaults, type FulfillmentDraft, type FulfillmentErrors } from "@/lib/fulfillment";
+import { tomorrowBangkok } from "@/lib/date";
+import type { FulfillmentDraft, FulfillmentErrors } from "@/lib/fulfillment";
 import { useRequisitionRooms } from "./RequisitionTypeFields";
 
 const METHODS: { value: FulfillmentMethod; hint: string }[] = [
@@ -21,25 +20,27 @@ const HANDOVERS: { value: HandoverMethod; hint: string }[] = [
   { value: "DROP_OFF", hint: DELIVERIES_TEXT.dropOffHint },
 ];
 
-function ChoiceCard({ name, checked, label, hint, onSelect, testId }: {
+function ChoiceCard({ name, checked, label, hint, onSelect, testId, disabled }: {
   name: string;
   checked: boolean;
   label: string;
   hint?: string;
   onSelect: () => void;
   testId: string;
+  disabled?: boolean;
 }) {
   return (
     <label
       className={cn(
         "relative flex cursor-pointer items-start gap-2 rounded-card border px-2.5 py-1.5 text-sm leading-snug transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-500",
         checked
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-line bg-surface text-primary hover:border-primary-300 hover:bg-primary-50",
+          ? "border-primary bg-primary/10 text-primary"
+          : "border-line bg-surface text-primary hover:bg-primary-50",
+        disabled && "cursor-not-allowed opacity-65",
       )}
       data-testid={testId}
     >
-      <input type="radio" name={name} className="sr-only" checked={checked} onChange={onSelect} />
+      <input type="radio" name={name} className="sr-only" checked={checked} disabled={disabled} onChange={onSelect} />
       <span className="grid min-w-0 flex-1">
         <span className="font-semibold">{label}</span>
         {hint && <span className={cn("text-[0.8125rem] leading-snug", !checked && "text-muted")}>{hint}</span>}
@@ -50,13 +51,16 @@ function ChoiceCard({ name, checked, label, hint, onSelect, testId }: {
 }
 
 /** UC-03 pickup or delivery with place, date, requested hours, handover and note. */
-export function FulfillmentFields({ value, header, errors, onChange }: {
+export function FulfillmentFields({ value, room, normalEstimate, normalAvailable, errors, onChange }: {
   value: FulfillmentDraft;
-  header: RequisitionDraftHeader;
+  room: number | null;
+  normalEstimate: string;
+  normalAvailable: boolean;
   errors: FulfillmentErrors;
   onChange: (next: FulfillmentDraft) => void;
 }) {
   const methodGroup = useId();
+  const scheduleGroup = useId();
   const handoverGroup = useId();
   const isDelivery = value.method === "DELIVERY";
   const rooms = useRequisitionRooms(isDelivery);
@@ -72,8 +76,11 @@ export function FulfillmentFields({ value, header, errors, onChange }: {
             name={methodGroup}
             checked={value.method === method.value}
             label={FULFILLMENT_METHOD_LABEL[method.value]}
-            hint={method.hint}
-            onSelect={() => onChange(method.value === "DELIVERY" ? withDeliveryDefaults(value, header) : { ...value, method: "PICKUP" })}
+            hint={method.value === "DELIVERY" && !normalAvailable ? DELIVERIES_TEXT.noCouriersOnline : method.hint}
+            onSelect={() => patch({
+              method: method.value,
+              ...(method.value === "DELIVERY" && !normalAvailable && { schedule: "ADVANCE" }),
+            })}
             testId={`fulfillment-${method.value}`}
           />
         ))}
@@ -83,69 +90,78 @@ export function FulfillmentFields({ value, header, errors, onChange }: {
         <div className="grid gap-2" data-testid="delivery-fields">
           <SelectField
             label={DELIVERIES_TEXT.deliveryPlace}
-            hint={DELIVERIES_TEXT.deliveryPlaceHint}
+            hint={value.room === null && room !== null ? DELIVERIES_TEXT.deliveryPlaceHint : undefined}
             required
-            value={value.room ?? ""}
-            onValueChange={(next) => patch({ room: next === "" ? null : next === OTHER_LOCATION ? OTHER_LOCATION : Number(next) })}
+            value={room ?? ""}
+            onValueChange={(next) => patch({ room: next === "" ? null : Number(next) })}
             error={errors.room}
             data-testid="delivery-room-select"
             id="delivery-room-select"
           >
             <option value="">{DELIVERIES_TEXT.chooseDeliveryRoom}</option>
             {(rooms.data ?? []).map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
-            <option value={OTHER_LOCATION}>{DELIVERIES_TEXT.otherDeliveryPlaceOption}</option>
           </SelectField>
           {rooms.isError && <p className="text-sm text-danger-700">{REQUISITIONS_TEXT.roomsLoadFailed}</p>}
-          {value.room === OTHER_LOCATION && (
-            <TextField
-              label={DELIVERIES_TEXT.otherDeliveryPlace}
-              required
-              maxLength={200}
-              placeholder={DELIVERIES_TEXT.otherDeliveryPlaceExample}
-              value={value.otherLocation}
-              onChange={(event) => patch({ otherLocation: event.target.value })}
-              error={errors.otherLocation}
-              data-testid="delivery-other-location"
-              id="delivery-other-location"
+          <fieldset className="grid min-w-0 grid-cols-2 gap-1.5">
+            <legend className="mb-1 text-sm font-medium">{DELIVERIES_TEXT.deliverySchedule}</legend>
+            <ChoiceCard
+              name={scheduleGroup}
+              checked={value.schedule === "NORMAL"}
+              label={DELIVERIES_TEXT.normalDelivery}
+              hint={normalAvailable ? normalEstimate : DELIVERIES_TEXT.noCouriersOnline}
+              disabled={!normalAvailable}
+              onSelect={() => patch({ schedule: "NORMAL" })}
+              testId="delivery-schedule-NORMAL"
             />
-          )}
-
-          <DatePickerField
-            label={DELIVERIES_TEXT.deliveryDate}
-            required
-            min={todayBangkok()}
-            value={value.date}
-            onValueChange={(date) => patch({ date })}
-            error={errors.date}
-            data-testid="delivery-date"
-            id="delivery-date"
-          />
-
-          <fieldset className="grid min-w-0 grid-cols-2 gap-2">
-            <legend className="mb-1 text-sm font-medium">{DELIVERIES_TEXT.deliveryTime}</legend>
-            <TextField
-              type="time"
-              label={DELIVERIES_TEXT.deliveryStartTime}
-              required
-              value={value.startTime}
-              onChange={(event) => patch({ startTime: event.target.value })}
-              error={errors.startTime}
-              data-testid="delivery-start-time"
-              id="delivery-start-time"
-              className="min-w-0 px-2"
-            />
-            <TextField
-              type="time"
-              label={DELIVERIES_TEXT.deliveryEndTime}
-              required
-              value={value.endTime}
-              onChange={(event) => patch({ endTime: event.target.value })}
-              error={errors.endTime}
-              data-testid="delivery-end-time"
-              id="delivery-end-time"
-              className="min-w-0 px-2"
+            <ChoiceCard
+              name={scheduleGroup}
+              checked={value.schedule === "ADVANCE"}
+              label={DELIVERIES_TEXT.advanceDelivery}
+              onSelect={() => patch({ schedule: "ADVANCE" })}
+              testId="delivery-schedule-ADVANCE"
             />
           </fieldset>
+
+          {value.schedule === "ADVANCE" ? (
+            <>
+              <DatePickerField
+                label={DELIVERIES_TEXT.deliveryDate}
+                required
+                min={tomorrowBangkok()}
+                value={value.date}
+                onValueChange={(date) => patch({ date })}
+                error={errors.date}
+                data-testid="delivery-date"
+                id="delivery-date"
+              />
+
+              <fieldset className="grid min-w-0 grid-cols-2 gap-2">
+                <legend className="mb-1 text-sm font-medium">{DELIVERIES_TEXT.deliveryTime}</legend>
+                <TextField
+                  type="time"
+                  label={DELIVERIES_TEXT.deliveryStartTime}
+                  required
+                  value={value.startTime}
+                  onChange={(event) => patch({ startTime: event.target.value })}
+                  error={errors.startTime}
+                  data-testid="delivery-start-time"
+                  id="delivery-start-time"
+                  className="min-w-0 px-2"
+                />
+                <TextField
+                  type="time"
+                  label={DELIVERIES_TEXT.deliveryEndTime}
+                  required
+                  value={value.endTime}
+                  onChange={(event) => patch({ endTime: event.target.value })}
+                  error={errors.endTime}
+                  data-testid="delivery-end-time"
+                  id="delivery-end-time"
+                  className="min-w-0 px-2"
+                />
+              </fieldset>
+            </>
+          ) : <p className="text-sm text-muted">{DELIVERIES_TEXT.normalDeliveryQueue}</p>}
 
           <fieldset className="grid gap-1.5">
             <legend className="mb-1 text-sm font-medium">{DELIVERIES_TEXT.handoverMethod}</legend>
@@ -164,9 +180,10 @@ export function FulfillmentFields({ value, header, errors, onChange }: {
 
           <TextAreaField
             label={DELIVERIES_TEXT.deliveryNote}
-            hint={DELIVERIES_TEXT.deliveryNoteHint}
+            placeholder={DELIVERIES_TEXT.deliveryNotePlaceholder}
             maxLength={500}
             rows={2}
+            className="field-sizing-content min-h-16 resize-none"
             value={value.note}
             onChange={(event) => patch({ note: event.target.value })}
             data-testid="delivery-note"

@@ -81,7 +81,7 @@ export function RequesterDetailDialog({ requester, fiscalYear, month, period, on
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{r.number}</span>
                       <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-800" data-testid="requester-detail-fund">
-                        {r.fundSource ? FUND_SOURCE_LABEL[r.fundSource] : DASHBOARD_TEXT.noFundSource}
+                        {r.fundSource ? FUND_SOURCE_LABEL[r.fundSource] : r.mixedFunds ? DASHBOARD_TEXT.mixedFunds : DASHBOARD_TEXT.noFundSource}
                       </span>
                     </span>
                     <span className="text-sm text-muted">{DASHBOARD_TEXT.issuedOn(formatThaiDate(r.issuedAt))} · {r.location}</span>

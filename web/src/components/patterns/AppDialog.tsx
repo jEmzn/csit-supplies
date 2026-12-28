@@ -9,6 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogOverlay, D
 
 interface ModalProps {
   open: boolean;
+  role?: "alertdialog";
   title: ReactNode;
   description?: ReactNode;
   onClose: () => void;
@@ -16,13 +17,22 @@ interface ModalProps {
   footer?: ReactNode;
   busy?: boolean;
   dismissible?: boolean;
+  closeOnOutsideClick?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
+  bodyClassName?: string;
   testId?: string;
 }
 
-export function Modal({ open, title, description, onClose, children, footer, busy, dismissible = true, returnFocusRef, size = "md", className, testId = "modal" }: ModalProps) {
+const modalWidth = {
+  sm: "sm:max-w-md",
+  md: "sm:max-w-lg",
+  lg: "sm:max-w-2xl",
+  xl: "sm:max-w-4xl",
+};
+
+export function Modal({ open, role, title, description, onClose, children, footer, busy, dismissible = true, closeOnOutsideClick = true, returnFocusRef, size = "md", className, bodyClassName, testId = "modal" }: ModalProps) {
   const opener = useRef<HTMLElement | null>(null);
   const canClose = dismissible && !busy;
 
@@ -32,15 +42,10 @@ export function Modal({ open, title, description, onClose, children, footer, bus
         <DialogOverlay data-testid={`${testId}-backdrop`} />
         <DialogContent
           aria-modal="true"
+          {...(role && { role })}
           {...(!description && { "aria-describedby": undefined })}
           data-testid={testId}
-          className={cn(
-            size === "sm" && "sm:max-w-md",
-            size === "md" && "sm:max-w-lg",
-            size === "lg" && "sm:max-w-2xl",
-            size === "xl" && "sm:max-w-4xl",
-            className,
-          )}
+          className={cn(modalWidth[size], className)}
           onOpenAutoFocus={() => {
             const active = document.activeElement;
             opener.current = active instanceof HTMLElement ? active : null;
@@ -53,7 +58,7 @@ export function Modal({ open, title, description, onClose, children, footer, bus
             }
           }}
           onEscapeKeyDown={(event) => { if (!canClose) event.preventDefault(); }}
-          onPointerDownOutside={(event) => { if (!canClose) event.preventDefault(); }}
+          onPointerDownOutside={(event) => { if (!canClose || !closeOnOutsideClick) event.preventDefault(); }}
         >
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">
             <DialogTitle>{title}</DialogTitle>
@@ -65,7 +70,7 @@ export function Modal({ open, title, description, onClose, children, footer, bus
               </DialogClose>
             )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", bodyClassName)}>
             {description && <DialogDescription>{description}</DialogDescription>}
             {children}
           </div>

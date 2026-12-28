@@ -500,6 +500,8 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
         materialName: 'กระดาษ A4 80 แกรม',
         unit: 'รีม',
         quantity: 50,
+        fundSource: 'STATE_BUDGET',
+        isMonthlyOpening: false,
         receivedAt: expect.stringMatching(BANGKOK_ISO),
         note: 'จัดซื้อตามคำขอของ อ.สมชาย',
         recordedBy: { id: 3, name: 'คุณมานี มีของ' },
@@ -578,6 +580,68 @@ describe('Purchase requests (F2) and stock receipts (F6) (e2e)', () => {
       expect(page.body).toMatchObject({ total: 4, page: 2, pageSize: 1 });
       expect(page.body.items).toHaveLength(1);
     });
+
+    it('uses the first purchase as opening stock and counts both receipts once', async () => {
+      const officer = ctx.as('officer');
+      const material = await officer
+        .post('/materials', { code: 'QA-OPENING', name: 'วัสดุทดสอบยอดตั้งต้น', categoryId: 1, unit: 'ชิ้น' })
+        .expect(201);
+      const materialId: number = material.body.id;
+      const receivedAt = daysFromNow(-1);
+      expect(material.body.openingQuantity).toBe(0);
+      await officer.post('/stock-receipts', { materialId, quantity: 12, receivedAt }).expect(201);
+      await officer.post('/stock-receipts', { materialId, quantity: 5, receivedAt }).expect(201);
+
+      const list = await officer.get('/materials?q=QA-OPENING').expect(200);
+      expect(list.body.items[0]).toMatchObject({ openingQuantity: 12, balance: 17, available: 17 });
+      const history = await officer.get(`/stock-receipts?materialId=${materialId}`).expect(200);
+      expect(history.body.items.map((receipt: { quantity: number }) => receipt.quantity)).toEqual([5, 12]);
+
+      const [year, month] = receivedAt.split('-').map(Number);
+      const report = await officer.get(`/reports/monthly?year=${year}&month=${month}`).expect(200);
+      expect(report.body.summary.find((row: { materialId: number }) => row.materialId === materialId))
+        .toMatchObject({ received: 17, closing: 17 });
+    });
+  });
+
+  it('tracks both funds under one material and accepts only a split backed by stock', async () => {
+    const officer = ctx.as('officer');
+    const fields = { code: 'QA-FUNDS', name: 'วัสดุทดสอบแหล่งเงิน', categoryId: 1, unit: 'ชิ้น', unitPrice: 10 };
+    const { body: first } = await officer.post('/materials', {
+      ...fields, receiveQuantity: 3, receiveFundSource: 'STATE_BUDGET',
+    }).expect(201);
+    const { body: second } = await officer.post('/materials', {
+      ...fields, receiveQuantity: 5, receiveFundSource: 'REVENUE',
+    }).expect(201);
+    const materialId: number = first.id;
+    expect(second).toMatchObject({ id: materialId, balance: 8, fundBalances: { STATE_BUDGET: 3, REVENUE: 5 } });
+    const history = await officer.get(`/stock-receipts?materialId=${materialId}`).expect(200);
+    expect(history.body.items).toMatchObject([
+      { fundSource: 'REVENUE', quantity: 5, isMonthlyOpening: false },
+      { fundSource: 'STATE_BUDGET', quantity: 3, isMonthlyOpening: true },
+    ]);
+
+    const { body: requisition } = await ctx.as('requester1').createRequisition({
+      type: 'ROOM_ACTIVITY', roomId: 1, items: [{ materialId, requestedQty: 6 }],
+    }).expect(201);
+    const url = `/requisitions/${requisition.id}/acknowledge`;
+    const items = [{ materialId, issuedQty: 6 }];
+    const insufficient = await officer.post(url, { fundSource: 'STATE_BUDGET', items }).expect(400);
+    expectError(insufficient.body, 'VALIDATION_ERROR');
+    expect(insufficient.body.error.details).toMatchObject([{ field: 'items[0].stateBudgetQty' }]);
+    const before = await officer.get(`/requisitions/${requisition.id}`).expect(200);
+    expect(before.body.status).toBe('PENDING');
+    const issued = await officer.post(url, { items: [{ ...items[0], stateBudgetQty: 2 }] }).expect(200);
+    expect(issued.body).toMatchObject({
+      status: 'ACKNOWLEDGED', fundSource: null, items: [{ issuedQty: 6, stateBudgetIssuedQty: 2 }],
+    });
+    const list = await officer.get('/materials?q=QA-FUNDS').expect(200);
+    expect(list.body.items).toMatchObject([{ id: materialId, balance: 2, fundBalances: { STATE_BUDGET: 1, REVENUE: 1 } }]);
+
+    const [year, month] = daysFromNow(0).split('-').map(Number);
+    const report = await officer.get(`/reports/monthly?year=${year}&month=${month}`).expect(200);
+    expect(report.body.summary.find((row: { materialId: number }) => row.materialId === materialId))
+      .toMatchObject({ carriedOver: 3, received: 5, issued: 6, closing: 2 });
   });
 
   describe('POST /purchase-requests/{id}/cancel (BR-16)', () => {

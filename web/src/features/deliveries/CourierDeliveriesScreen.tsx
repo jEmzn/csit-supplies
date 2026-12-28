@@ -15,9 +15,10 @@ const REFRESH_MS = 30_000;
 // same card and tab style as the requester status screen
 const VIEW_CARD = "flex min-w-0 shrink-0 grow flex-col gap-4";
 const VIEW_TRIGGER = "min-h-10 min-w-0 flex-1 rounded-md border-0 px-1.5 py-1.5 text-center text-sm leading-tight text-balance whitespace-normal data-[state=active]:bg-primary-action data-[state=active]:text-primary-action-foreground";
-const DUE_GROUPS: { due: DeliveryDue; title: string }[] = [
+const DUE_GROUPS: { due: DeliveryDue | null; title: string }[] = [
   { due: "OVERDUE", title: DELIVERIES_TEXT.dueOverdue },
   { due: "TODAY", title: DELIVERIES_TEXT.dueToday },
+  { due: null, title: DELIVERIES_TEXT.normalDelivery },
   { due: "UPCOMING", title: DELIVERIES_TEXT.dueUpcoming },
 ];
 
@@ -47,7 +48,7 @@ function JobList({ scope }: { scope: Exclude<DeliveryScope, "history"> }) {
   return (
     <div className="grid gap-4">
       {groupByDue(q.data.items).map((group) => (
-        <section key={group.due} aria-label={group.title} data-testid={`due-${group.due}`}>
+        <section key={group.due ?? "NORMAL"} aria-label={group.title} data-testid={`due-${group.due ?? "NORMAL"}`}>
           <h2 className="mb-2 text-sm font-semibold text-primary">{group.title} ({group.jobs.length})</h2>
           <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
             {group.jobs.map((job) => <DeliveryJobCard key={job.id} job={job} />)}

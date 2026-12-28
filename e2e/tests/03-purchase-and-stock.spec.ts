@@ -173,6 +173,8 @@ test.describe('F2 purchase request → officer receives stock → DONE creates a
     await page.getByTestId('go-receive').click();
     await expect(page.getByTestId('receive-modal')).toBeVisible();
     await page.getByTestId('receive-quantity').fill('25');
+    await page.getByRole('combobox', { name: 'แหล่งเงิน' }).click();
+    await page.getByRole('option', { name: 'งบประมาณแผ่นดิน', exact: true }).click();
     await page.getByTestId('receive-submit').click();
     await expect(page.getByTestId('receive-modal')).toBeHidden();
 

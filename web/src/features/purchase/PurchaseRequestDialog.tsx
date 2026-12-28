@@ -20,6 +20,7 @@ import { TextAreaField, TextField } from "@/components/patterns/FormFields";
 import { DatePickerField } from "@/components/patterns/DatePickerField";
 import { Alert } from "@/components/ui/shadcn/alert";
 import { Modal } from "@/components/patterns/AppDialog";
+import { filterNumericInput } from "@/lib/number-input";
 import { cn } from "@/lib/cn";
 import { parseQty, validateRequisitionHeader, type HeaderErrors, type RequisitionDraftHeader } from "@/lib/cart";
 import { requisitionTypeLabel } from "@/lib/labels";
@@ -103,7 +104,7 @@ function PurchaseMaterialCard({ entry, errors, quantityTestId, onQuantityChange,
             aria-describedby={errors?.quantity ? errorId : stockHint ? hintId : undefined}
             data-testid={quantityTestId}
             className="h-8 w-10 min-w-0 rounded-full bg-transparent px-1 text-center tabular-nums"
-            onChange={(event) => onQuantityChange(event.target.value)}
+            onChange={(event) => onQuantityChange(filterNumericInput(event.currentTarget))}
           />
           <Button
             variant="ghost"
@@ -449,7 +450,7 @@ export function PurchaseRequestDialog({ initialMaterial, initialMaterialId = nul
             )}
           </section>
           <fieldset className="grid gap-2 rounded-lg border border-line p-3" data-testid="pr-usage">
-            <legend className="px-1 font-semibold text-primary">{COMMON_TEXT.requisitionType}<span className="text-danger-700"> *</span></legend>
+            <legend className="px-1 font-semibold text-primary">{COMMON_TEXT.requisitionType}</legend>
             <p className="text-sm text-muted">{PURCHASE_TEXT.usageHint}</p>
             <RequisitionTypeFields
               header={usage}

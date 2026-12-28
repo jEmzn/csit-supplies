@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { toBangkokIso, toBangkokIsoOrNull } from '../common/time/bangkok';
-import { displayDeliveryLocation, displayLocation } from './requisition.rules';
+import { deliveryEstimate, displayDeliveryLocation, displayLocation, revisedDeliveryArrival } from './requisition.rules';
 
 const userRef = { select: { id: true, name: true } } as const;
 
@@ -36,14 +36,17 @@ export const deliveryPhotoPath = (requisitionId: number, photoId: number) =>
 /** `DeliveryInfo` schema of openapi.yaml; null for PICKUP. */
 export function toDeliveryInfo(r: RequisitionWithRelations) {
   if (r.fulfillmentMethod !== 'DELIVERY') return null;
+  const estimate = deliveryEstimate(r);
   return {
     room: r.deliveryRoom,
     otherLocation: r.deliveryOtherLocation,
     location: displayDeliveryLocation(r),
-    date: r.deliveryDate!,
+    date: r.deliveryDate,
     slot: r.deliverySlot!,
     startTime: r.deliveryStartTime,
     endTime: r.deliveryEndTime,
+    ...estimate,
+    revisedArrivalAt: revisedDeliveryArrival(estimate.estimatedArrivalAt, r),
     handoverMethod: r.handoverMethod!,
     note: r.deliveryNote,
     courier: r.courier,
@@ -88,6 +91,7 @@ export function toRequisitionDto(r: RequisitionWithRelations) {
       unit: i.material.unit,
       requestedQty: i.requestedQty,
       issuedQty: i.issuedQty,
+      ...(i.stateBudgetIssuedQty === null ? {} : { stateBudgetIssuedQty: i.stateBudgetIssuedQty }),
     })),
   };
 }

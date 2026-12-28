@@ -15,12 +15,18 @@ export const HOME_BY_ROLE: Record<Role, string> = {
 export const homePathFor = (role: Role) => HOME_BY_ROLE[role];
 export const REQUESTER_STATUS_PATH = "/requisitions/status";
 export const REQUESTER_PROFILE_PATH = "/profile";
+export const OFFICER_REQUISITIONS_PATH = HOME_BY_ROLE.OFFICER;
 export const REQUISITION_SIGNATURES_PATH = "/officer/requisition-signatures";
 export const COURIER_DELIVERIES_PATH = "/courier/deliveries";
 export const COURIER_HISTORY_PATH = "/courier/deliveries/history";
 
 export function requesterStatusPath(tab: "requisitions" | "purchases" = "requisitions") {
   return tab === "purchases" ? `${REQUESTER_STATUS_PATH}?tab=purchases` : REQUESTER_STATUS_PATH;
+}
+
+export function officerDeliveryPath(id?: number) {
+  const pathname = id === undefined ? OFFICER_REQUISITIONS_PATH : `${OFFICER_REQUISITIONS_PATH}/${id}`;
+  return `${pathname}?tab=delivery`;
 }
 
 export function purchaseRequestFormPath(materialId?: string) {

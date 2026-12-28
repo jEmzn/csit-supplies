@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
@@ -20,6 +20,13 @@ export class CourierAvailabilityController {
   @Roles('COURIER')
   async mine(@CurrentUser() user: AuthUser) {
     return { available: await this.availability.isAvailable(user.id) };
+  }
+
+  @Post('me/heartbeat')
+  @HttpCode(204)
+  @Roles('COURIER')
+  async heartbeat(@CurrentUser() user: AuthUser) {
+    await this.availability.heartbeat(user.id);
   }
 
   @Put('me/availability')

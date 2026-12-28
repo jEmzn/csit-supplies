@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MyRequisitionDetailScreen } from "./MyRequisitionDetailScreen";
 import { OfficerRequisitionDetailScreen } from "./OfficerRequisitionDetailScreen";
@@ -47,7 +47,11 @@ describe("requester detail (S-04): button visibility per status", () => {
     routes(status);
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     await screen.findByTestId("timeline");
-    expect(screen.queryByTestId("cancel-requisition") !== null).toBe(visible);
+    if (visible) {
+      expect(within(screen.getByTestId("timeline-submitted")).getByRole("button", { name: "ยกเลิก" })).toBeVisible();
+    } else {
+      expect(screen.queryByTestId("cancel-requisition")).toBeNull();
+    }
     // a requester never sees officer actions
     expect(screen.queryByTestId("acknowledge")).toBeNull();
     expect(screen.queryByTestId("prepare")).toBeNull();
@@ -75,16 +79,20 @@ describe("requester detail (S-04): button visibility per status", () => {
     expect(screen.queryByTestId("req-source-purchase")).toBeNull();
   });
 
-  it("shows requested vs issued quantities and a timeline with officer name and time", async () => {
+  it("shows a single disbursed quantity column and the timeline time", async () => {
     routes("ACKNOWLEDGED");
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
     const rows = await screen.findAllByTestId("item-row");
     expect(rows).toHaveLength(2);
     const leadingCell = within(rows[0]).getAllByRole("cell")[0];
     expect(await within(leadingCell).findByTestId("material-thumbnail-image")).toHaveAttribute("src", "/materials/ST-001.jpg");
-    expect(within(rows[0]).getByTestId("requested-qty")).toHaveTextContent("2");
+    const table = within(screen.getByTestId("items-table"));
+    expect(table.getByRole("columnheader", { name: "จำนวนที่เบิกจ่าย" })).toBeVisible();
+    expect(table.queryByRole("columnheader", { name: "จำนวนที่ขอเบิก" })).not.toBeInTheDocument();
+    expect(table.queryByRole("columnheader", { name: "จำนวนที่จ่ายจริง" })).not.toBeInTheDocument();
     expect(within(rows[0]).getByTestId("issued-qty")).toHaveTextContent("2");
-    expect(screen.getByTestId("timeline-ack")).toHaveTextContent("6 ธ.ค. 2569 09:45 น. · คุณมานี มีของ");
+    expect(within(screen.getByTestId("timeline-ack")).getByText("6 ธ.ค. 2569 09:45 น.")).toBeVisible();
+    expect(screen.getByTestId("timeline-ack")).not.toHaveTextContent("คุณมานี มีของ");
     expect(screen.getByTestId("timeline-ack")).toHaveAttribute("data-tone", "done");
     expect(screen.getByTestId("timeline-prepared")).toHaveAttribute("data-tone", "todo");
     const info = within(screen.getByRole("region", { name: "ข้อมูลใบเบิกวัสดุ" }));
@@ -102,7 +110,7 @@ describe("requester detail (S-04): button visibility per status", () => {
     expect(screen.queryByTestId("req-issued-total")).not.toBeInTheDocument();
   });
 
-  it("keeps the requester header on the detail route and puts the back icon inside the information card", async () => {
+  it("keeps the requester header and renders the back links at the appropriate breakpoints", async () => {
     routes("CANCELLED");
     navState.pathname = "/requisitions/7";
     renderWithProviders(<AppShell><MyRequisitionDetailScreen /></AppShell>, { user: requester });
@@ -112,15 +120,55 @@ describe("requester detail (S-04): button visibility per status", () => {
     const menu = within(screen.getByRole("banner")).getByTestId("requester-header-nav");
     expect(within(menu).getByRole("link", { name: "ประวัติ" })).toHaveAttribute("aria-current", "page");
     const info = within(screen.getByRole("region", { name: "ข้อมูลใบเบิกวัสดุ" }));
-    const back = info.getByRole("link", { name: "กลับไปใบเบิกวัสดุของฉัน" });
+    const statusCard = screen.getByTestId("timeline").closest<HTMLElement>('[data-slot="card"]')!;
+    const backLabel = "กลับไปใบเบิกวัสดุของฉัน";
+    const back = info.getByRole("link", { name: backLabel });
+    const mobileBack = within(statusCard).getByRole("link", { name: backLabel });
+    expect(back.parentElement).toHaveClass("hidden", "md:flex");
+    expect(mobileBack.parentElement).toHaveClass("md:hidden");
+    expect(mobileBack).toHaveAttribute("href", "/requisitions/status");
     expect(info.getByRole("heading", { name: "ข้อมูลใบเบิกวัสดุ" })).toBeVisible();
     const number = info.getByTestId("req-number");
     expect(number.tagName).toBe("DD");
     expect(number.previousElementSibling).toHaveTextContent("เลขที่ใบเบิกวัสดุ");
-    expect(back.closest('[data-slot="card"]')).toContainElement(number);
+    expect(screen.getByTestId("items-table").closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByRole("main").parentElement).toContainElement(screen.getByRole("contentinfo"));
+    expect(screen.getByRole("main").parentElement).toHaveClass("overflow-auto");
     expect(back).toHaveAttribute("href", "/requisitions/status");
     expect(back.textContent).toBe("");
     expect(screen.queryByRole("heading", { name: "รายการวัสดุ" })).not.toBeInTheDocument();
+  });
+
+  it("offers pickup globally, then still allows pickup from the detail after choosing to wait", async () => {
+    navState.params = { id: "7" };
+    navState.pathname = "/requisitions/7";
+    let waiting = true;
+    let pickedUp = false;
+    mockFetch({
+      "GET /notifications": { body: { items: [], unreadCount: 0 } },
+      "GET /requisitions/mine/pickup-offers": () => ({ body: waiting ? [{ id: 7, number: "REQ-202612-0002" }] : [] }),
+      "GET /requisitions/7": () => ({ body: pickedUp ? withStatus("PREPARED") : deliveryRequisition() }),
+      "POST /requisitions/7/pickup-offer/dismiss": () => {
+        waiting = false;
+        return { status: 204 };
+      },
+      "POST /requisitions/7/pickup": () => {
+        pickedUp = true;
+        return { body: withStatus("PREPARED") };
+      },
+      "GET /materials": { body: materials },
+    });
+    renderWithProviders(<AppShell><MyRequisitionDetailScreen /></AppShell>, { user: requester });
+
+    const offer = await screen.findByRole("alertdialog", { name: "ยังไม่มีผู้จัดส่งรับงาน" });
+    expect(offer).toHaveTextContent("REQ-202612-0002");
+    await userEvent.click(within(offer).getByRole("button", { name: "รอจัดส่งต่อ" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    await userEvent.click(await screen.findByTestId("switch-to-pickup"));
+    await userEvent.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("switch-to-pickup")).not.toBeInTheDocument());
+    expect(screen.getByTestId("toast")).toHaveTextContent("เปลี่ยนเป็นมารับเองแล้ว");
   });
 
   it("cancel flow: confirm modal -> POST cancel -> status becomes cancelled", async () => {
@@ -320,6 +368,42 @@ describe("officer detail (S-07): button visibility per status", () => {
     expect(screen.queryByTestId("acknowledge")).toBeNull();
   });
 
+  it("rejects an insufficient fund and submits the selected split for each material", async () => {
+    navState.params = { id: "7" };
+    const { calls } = mockFetch({
+      "GET /requisitions/7": { body: withStatus("PENDING") },
+      "GET /materials": { body: {
+        ...materials,
+        items: [
+          { ...materials.items[0], fundBalances: { STATE_BUDGET: 1, REVENUE: 29 } },
+          { ...materials.items[1], fundBalances: { STATE_BUDGET: 8, REVENUE: 0 } },
+        ],
+      } },
+      "POST /requisitions/7/acknowledge": { body: withStatus("ACKNOWLEDGED") },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await user.click(await screen.findByTestId("acknowledge"));
+    await user.click(screen.getByTestId("ack-fund-STATE_BUDGET"));
+    await user.click(screen.getByTestId("confirm-modal-confirm"));
+    expect(await screen.findByTestId("ack-fund-error")).toHaveTextContent("มียอดจากงบประมาณแผ่นดินเหลือ 1");
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+
+    await user.click(screen.getByTestId("ack-fund-MIXED"));
+    const fields = within(screen.getByRole("dialog")).getAllByRole("textbox");
+    for (const field of fields) {
+      await user.clear(field);
+      await user.type(field, "1");
+    }
+    await user.click(screen.getByTestId("confirm-modal-confirm"));
+    await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+      items: [
+        { materialId: 1, issuedQty: 2, stateBudgetQty: 1 },
+        { materialId: 4, issuedQty: 1, stateBudgetQty: 1 },
+      ],
+    }));
+  });
+
   it("forgets the fund source and its error when the acknowledge dialog is cancelled", async () => {
     routes("PENDING");
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
@@ -391,37 +475,52 @@ describe("officer detail (S-07): button visibility per status", () => {
 });
 
 describe("officer detail: delivery requisition (UC-06 → UC-10)", () => {
-  it("labels PREPARED as waiting for delivery and shows the delivery details", async () => {
+  it("keeps preparation marked complete and links to delivery tracking after handoff", async () => {
+    const ready = deliveryRequisition({ status: "OUT_FOR_DELIVERY" });
     navState.params = { id: "7" };
     mockFetch({
       "GET /notifications": { body: { items: [], unreadCount: 0 } },
-      "GET /requisitions/7": { body: deliveryRequisition() },
+      "GET /requisitions/7": { body: ready },
       "GET /materials": { body: materials },
     });
     renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
-    const timeline = await screen.findByTestId("timeline");
-    expect(timeline).toHaveTextContent("จัดเตรียมเสร็จสิ้น (รอจัดส่ง)");
-    expect(timeline).toHaveTextContent("ผู้จัดส่งรับงานแล้ว");
-    expect(timeline).toHaveTextContent("จัดส่งแล้ว");
+    const prepared = await screen.findByTestId("timeline-prepared");
+    expect(prepared).toHaveTextContent("จัดเตรียมเสร็จสิ้น");
+    expect(prepared).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByTestId("timeline-out")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("delivery-details")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ดูการจัดส่ง" })).toHaveAttribute("href", "/officer/requisitions/7?tab=delivery");
     expect(screen.getByTestId("req-fulfillment")).toHaveTextContent("ให้จัดส่ง");
+    expect(screen.getByTestId("export-requisition-pdf")).toBeInTheDocument();
+  });
+
+  it("shows the four delivery steps and information without editing actions", async () => {
+    navState.params = { id: "7" };
+    navState.search = new URLSearchParams("tab=delivery");
+    const assigned = deliveryRequisition({ status: "ASSIGNED" }, {
+      courier: { id: 4, name: "คุณสมศักดิ์ ส่งไว" },
+      assignedAt: "2026-12-07T08:00:00+07:00",
+    });
+    mockFetch({ "GET /requisitions/7": { body: assigned }, "GET /materials": { body: materials } });
+    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+
+    const timeline = await screen.findByTestId("timeline");
+    const steps = within(timeline).getAllByRole("listitem");
+    expect(steps).toHaveLength(4);
+    for (const [index, label] of ["จัดเตรียมเสร็จสิ้น", "รอจัดส่ง", "กำลังจัดส่ง", "จัดส่งเสร็จสิ้น"].entries()) {
+      expect(steps[index]).toHaveTextContent(label);
+    }
+    expect(screen.getByTestId("timeline-waiting-delivery")).toHaveAttribute("aria-current", "step");
     const details = screen.getByTestId("delivery-details");
     expect(details).toHaveTextContent("ห้องพักอาจารย์ SC2-310");
     expect(details).toHaveTextContent("ช่วงเช้า");
     expect(details).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
     expect(details).toHaveTextContent("วางที่โต๊ะหน้าห้องได้");
-  });
-
-  it("keeps the PDF available after a courier has taken the job", async () => {
-    navState.params = { id: "7" };
-    mockFetch({
-      "GET /notifications": { body: { items: [], unreadCount: 0 } },
-      "GET /requisitions/7": { body: deliveryRequisition({ status: "ASSIGNED" }, { courier: { id: 4, name: "คุณสมศักดิ์ ส่งไว" }, assignedAt: "2026-12-07T08:00:00+07:00" }) },
-      "GET /materials": { body: materials },
-    });
-    renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
-    await screen.findByTestId("timeline");
-    expect(screen.getByTestId("export-requisition-pdf")).toBeInTheDocument();
     expect(screen.getByTestId("delivery-courier")).toHaveTextContent("คุณสมศักดิ์ ส่งไว");
+    expect(screen.getByRole("link", { name: "กลับไปแท็บการจัดส่ง" })).toHaveAttribute("href", "/officer/requisitions?tab=delivery");
+    expect(screen.queryByRole("button", { name: "แก้ไขสถานที่ใช้งาน" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("export-requisition-pdf")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("prepare")).not.toBeInTheDocument();
   });
 });
 
@@ -443,6 +542,94 @@ describe("officer detail: prepare confirmation", () => {
 });
 
 describe("requester detail: delivery tracking and evidence (UC-03)", () => {
+  it("shows duration separately and refreshes a delayed ETA until delivery is complete", async ({ onTestFinished }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => { vi.useRealTimers(); });
+    vi.setSystemTime(new Date("2026-12-28T00:09:55+07:00"));
+    navState.params = { id: "7" };
+    const normal = {
+      date: null,
+      durationMinutes: 20,
+      estimatedArrivalAt: "2026-12-28T00:13:00+07:00",
+    };
+    const initial = deliveryRequisition({ status: "PENDING" }, normal);
+    const delayed = deliveryRequisition({ status: "PENDING" }, {
+      ...normal, revisedArrivalAt: "2026-12-28T00:18:00+07:00",
+    });
+    const delivered = deliveryRequisition({ status: "DELIVERED" }, {
+      ...normal, deliveredAt: "2026-12-28T00:10:50+07:00",
+    });
+    let response = initial;
+    const { calls } = mockFetch({
+      "GET /requisitions/7": () => ({ body: response }),
+      "GET /materials": { body: materials },
+    });
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+
+    expect(await screen.findByTestId("delivery-when")).toHaveTextContent(/^20 นาที$/);
+    expect(screen.getByText("เวลาที่คาดว่าจะถึง")).toBeVisible();
+    const arrival = screen.getByTestId("delivery-arrival");
+    expect(arrival).toHaveTextContent(/^00:13 น\.$/);
+
+    response = delayed;
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await waitFor(() => expect(arrival).toHaveTextContent(/00:18 น\.\s*ล่าช้า/));
+    expect(screen.getByTestId("delivery-when")).toHaveTextContent(/^20 นาที$/);
+
+    response = delivered;
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(await screen.findByTestId("delivery-delivered-at")).toHaveTextContent("00:10 น.");
+    expect(screen.queryByTestId("delivery-arrival")).not.toBeInTheDocument();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(calls.filter((call) => call.path === "/requisitions/7")).toHaveLength(3);
+  });
+
+  it.each([
+    ["PENDING", "preparation", "submitted", null],
+    ["ACKNOWLEDGED", "preparation", "ack", null],
+    ["PREPARED", "delivery", "prepared", "waiting-delivery"],
+    ["ASSIGNED", "delivery", "prepared", "waiting-delivery"],
+    ["OUT_FOR_DELIVERY", "delivery", "prepared", "out"],
+    ["CANCELLED", null, null, null],
+  ] as const)("%s marks the current stage in each delivery tab", async (status, overview, preparation, delivery) => {
+    navState.params = { id: "7" };
+    mockFetch({
+      "GET /requisitions/7": { body: deliveryRequisition({ status }) },
+      "GET /materials": { body: materials },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
+
+    const list = await screen.findByRole("tablist", { name: "ติดตามสถานะ" });
+    const mobileBack = within(list.closest<HTMLElement>('[data-slot="card"]')!).getByRole("link", { name: "กลับไปใบเบิกวัสดุของฉัน" });
+    expect(mobileBack.parentElement).toHaveClass("md:hidden");
+    expect(list.compareDocumentPosition(mobileBack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const currentStep = (tab: string, key: string | null) => {
+      const panel = screen.getByRole("tabpanel", { name: tab });
+      expect(panel).toHaveAttribute("data-state", "active");
+      const timeline = within(panel).getByTestId("timeline");
+      expect(within(timeline).getAllByRole("listitem")).toHaveLength(3);
+      expect(timeline.querySelector('[aria-current="step"]')?.getAttribute("data-testid") ?? null)
+        .toBe(key ? `timeline-${key}` : null);
+      const cancel = within(timeline).queryByRole("button", { name: "ยกเลิก" });
+      if (status === "PENDING" && key) {
+        expect(within(timeline).getByTestId(`timeline-${key}`)).toContainElement(cancel);
+        expect(cancel).toBeVisible();
+      } else {
+        expect(cancel).toBeNull();
+      }
+    };
+
+    expect(within(list).getByRole("tab", { name: "ภาพรวม" })).toHaveAttribute("aria-selected", "true");
+    currentStep("ภาพรวม", overview);
+    await user.click(within(list).getByRole("tab", { name: "จัดเตรียมวัสดุ" }));
+    currentStep("จัดเตรียมวัสดุ", preparation);
+    await user.click(within(list).getByRole("tab", { name: "จัดส่ง" }));
+    currentStep("จัดส่ง", delivery);
+    if (status === "CANCELLED") expect(screen.getByTestId("timeline-cancelled")).toHaveTextContent("ยกเลิกใบเบิกวัสดุ");
+  });
+
   it("shows the courier, the handover method, the courier note and the evidence photo", async () => {
     navState.params = { id: "7" };
     URL.createObjectURL ??= () => "blob:photo";
@@ -462,8 +649,21 @@ describe("requester detail: delivery tracking and evidence (UC-03)", () => {
       "GET /requisitions/7/delivery-photos/1": { body: "x" },
     });
     renderWithProviders(<MyRequisitionDetailScreen />, { user: requester });
-    const timeline = await screen.findByTestId("timeline");
-    expect(timeline).toHaveTextContent("กำลังจัดส่ง");
+    const overview = await screen.findByRole("tabpanel", { name: "ภาพรวม" });
+    const timeline = within(overview).getByTestId("timeline");
+    expect(within(timeline).getByTestId("timeline-complete")).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByRole("heading", { name: "ติดตามสถานะ" })).not.toBeInTheDocument();
+    const table = screen.getByTestId("items-table");
+    const info = screen.getByRole("region", { name: "ข้อมูลใบเบิกวัสดุ" });
+    expect(timeline.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: "จัดส่ง" }));
+    expect(screen.getByTestId("timeline-out")).toHaveTextContent("กำลังจัดส่ง");
+    const deliveryStep = screen.getByTestId("timeline-delivered");
+    expect(deliveryStep).toHaveTextContent("จัดส่งเสร็จสิ้น");
+    expect(within(deliveryStep).getByText("8 ธ.ค. 2569 09:30 น.")).toBeVisible();
+    expect(deliveryStep).not.toHaveTextContent("คุณสมศักดิ์ ส่งไว");
+    expect(deliveryStep).toHaveAttribute("aria-current", "step");
     expect(screen.getByTestId("delivery-courier")).toHaveTextContent("คุณสมศักดิ์ ส่งไว");
     expect(screen.getByTestId("delivery-handover-method")).toHaveTextContent("วางไว้ ณ จุดที่ระบุ");
     expect(screen.getByTestId("delivery-result-note")).toHaveTextContent("วางไว้ใต้โต๊ะ");

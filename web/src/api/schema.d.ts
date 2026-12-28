@@ -205,15 +205,18 @@ export interface paths {
                          * @example [
                          *       {
                          *         "id": 1,
-                         *         "name": "SC2-201"
+                         *         "name": "SC2-201",
+                         *         "normalDeliveryMinutes": 15
                          *       },
                          *       {
                          *         "id": 2,
-                         *         "name": "SC2-202"
+                         *         "name": "SC2-202",
+                         *         "normalDeliveryMinutes": 18
                          *       },
                          *       {
                          *         "id": 3,
-                         *         "name": "SC2-305"
+                         *         "name": "SC2-305",
+                         *         "normalDeliveryMinutes": 20
                          *       }
                          *     ]
                          */
@@ -303,6 +306,47 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{id}/initial-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ข้อมูลรับเข้าครั้งแรกของวัสดุ (เจ้าหน้าที่พัสดุ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ยอดและแหล่งเงินของการรับเข้าครั้งแรก หรือ null หากยังไม่มีข้อมูล */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaterialInitialReceipt"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -448,12 +492,14 @@ export interface paths {
                     month?: string;
                     /** @description ชื่อผู้เบิก (contains) */
                     requester?: string;
-                    /** @description สถานที่ใช้งาน (contains, ค้นจากชื่อสถานที่หรือสถานที่อื่น) */
+                    /** @description ค้นหาสถานที่ใช้งาน หรือค้นหาสถานที่จัดส่งเมื่อระบุ deliveryStatus */
                     location?: string;
                     /** @description เลขที่ใบเบิก (contains) */
                     number?: string;
                     /** @description PREPARED = เจ้าหน้าที่จัดเตรียมเสร็จแล้ว จึงรวม ASSIGNED / OUT_FOR_DELIVERY / DELIVERED ด้วย (สถานะอื่นกรองตรงตัว) */
                     status?: components["schemas"]["RequisitionStatus"];
+                    /** @description เฉพาะใบเบิกแบบจัดส่งที่จัดเตรียมแล้ว โดย WAITING รวม PREPARED และ ASSIGNED */
+                    deliveryStatus?: components["schemas"]["OfficerDeliveryStatus"];
                     page?: components["parameters"]["Page"];
                     pageSize?: components["parameters"]["PageSize"];
                 };
@@ -500,7 +546,7 @@ export interface paths {
                         requisition: string;
                         /**
                          * Format: binary
-                         * @description ภาพลายเซ็นผู้เบิก PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         * @description ภาพลายเซ็นผู้เบิกขนาดไม่เกิน 2 MB ระบบแปลงไฟล์รูปที่เปิดได้เป็น PNG
                          */
                         signature: string;
                     };
@@ -574,6 +620,125 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/mine/pickup-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ใบเบิกที่จัดเตรียมแล้วและไม่มีผู้จัดส่งรับงานครบ 30 นาที */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ตัวเลือกมารับเองที่ผู้เบิกยังไม่ได้ปิด */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PickupOffer"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** เปลี่ยนเป็นมารับเองหลังจัดเตรียมเสร็จและก่อนผู้จัดส่งรับงาน */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ใบเบิกที่เปลี่ยนวิธีรับวัสดุแล้ว */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Requisition"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description ผู้จัดส่งรับงานแล้วหรือสถานะเปลี่ยนไป */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}/pickup-offer/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ปิดคำแนะนำให้มารับเองและรอจัดส่งต่อ */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ปิดคำแนะนำแล้ว */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -732,8 +897,9 @@ export interface paths {
          * รับทราบใบเบิก + บันทึกจำนวนที่จ่ายจริง (F4) ได้เฉพาะตอนสถานะ PENDING
          * @description Role: OFFICER
          *     ต้องส่ง issuedQty ให้ **ครบทุกรายการ** ในใบเบิก (0 ≤ issuedQty ≤ requestedQty)
-         *     BE ทำใน transaction เดียว: บันทึก issuedQty ของแต่ละรายการ, acknowledgedAt = now, acknowledgedBy,
-         *     status → ACKNOWLEDGED (ยอดคงเหลือลดลงทันทีตาม issuedQty)
+         *     เลือก fundSource สำหรับทั้งใบ หรือส่ง stateBudgetQty ของแต่ละรายการเมื่อจ่ายแบบผสม
+         *     เงินรายได้เท่ากับ issuedQty ลบ stateBudgetQty
+         *     ระบบตรวจยอดคงเหลือแยกตามแหล่งเงิน บันทึกยอดจ่าย และเปลี่ยนสถานะเป็น ACKNOWLEDGED ในธุรกรรมเดียวกัน
          *     → สร้าง Notification `REQUISITION_ACKNOWLEDGED` ให้ผู้เบิก
          */
         post: {
@@ -749,6 +915,7 @@ export interface paths {
                 content: {
                     /**
                      * @example {
+                     *       "fundSource": "STATE_BUDGET",
                      *       "items": [
                      *         {
                      *           "materialId": 1,
@@ -981,7 +1148,7 @@ export interface paths {
                         name: string;
                         /**
                          * Format: binary
-                         * @description PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         * @description ไฟล์รูปขนาดไม่เกิน 2 MB ระบบจัดเก็บเป็น PNG
                          */
                         signature: string;
                     };
@@ -1028,7 +1195,7 @@ export interface paths {
                     "multipart/form-data": {
                         /**
                          * Format: binary
-                         * @description PNG หรือ JPEG ขนาดไม่เกิน 2 MB
+                         * @description ไฟล์รูปขนาดไม่เกิน 2 MB ระบบจัดเก็บเป็น PNG
                          */
                         signature: string;
                     };
@@ -1393,6 +1560,7 @@ export interface paths {
          * บันทึกรับเข้าวัสดุ (F6)
          * @description Role: OFFICER
          *     ยอดคงเหลือและยอดที่เบิกได้ของวัสดุเพิ่มขึ้นทันที
+         *     หากวัสดุยังไม่มียอดตั้งต้นและไม่เคยรับเข้า ระบบใช้จำนวนและวันที่รับเข้าครั้งนี้เป็นยอดตั้งต้น
          */
         post: {
             parameters: {
@@ -1721,7 +1889,7 @@ export interface paths {
          *     - DROP_OFF: ต้องแนบรูปหลักฐาน 1 รูปพอดี (ไม่มี / เกิน → 400 field `photos`)
          *     - HAND_OVER: ไม่แนบรูป (แนบมา → 400 field `photos`)
          *     - note (หมายเหตุจากผู้จัดส่ง) ไม่บังคับทั้ง 2 แบบ
-         *     รูป JPEG/PNG/WebP ไม่เกินรูปละ 5 MB → สร้าง Notification `DELIVERED` ให้ผู้เบิก
+         *     ไฟล์รูปขนาดไม่เกิน 5 MB ระบบแปลงเป็น WebP → สร้าง Notification `DELIVERED` ให้ผู้เบิก
          */
         post: {
             parameters: {
@@ -1769,8 +1937,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * จำนวนผู้จัดส่งที่พร้อมรับงาน (BR-D10)
-         * @description Role: REQUESTER — ใช้ประกอบการเลือกวิธีรับวัสดุ (availableCount = 0 คือไม่มีผู้จัดส่งพร้อมรับงาน)
+         * จำนวนผู้จัดส่งที่ออนไลน์และจำนวนที่ตั้งสถานะพร้อมรับงาน (BR-D10)
+         * @description Role: REQUESTER — ใช้ประกอบการเลือกวิธีรับวัสดุ (onlineCount = 0 คือไม่มีผู้จัดส่งออนไลน์)
          */
         get: {
             parameters: {
@@ -1796,6 +1964,40 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/couriers/me/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** บันทึกสถานะออนไลน์ของผู้จัดส่ง */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description บันทึกเวลาใช้งานล่าสุดแล้ว */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2392,28 +2594,48 @@ export interface components {
         Room: {
             id: number;
             name: string;
+            /**
+             * @description ระยะเวลาจัดส่งปกติโดยประมาณเป็นนาที (แสดงใน GET /rooms)
+             * @example 15
+             */
+            normalDeliveryMinutes?: number;
         };
+        /** @description ต้องระบุ categoryId หรือ categoryName */
         UpdateMaterialRequest: {
             code: string;
             name: string;
-            categoryId: number;
+            /** @description ใช้หมวดหมู่เดิมตามรหัส */
+            categoryId?: number;
+            /** @description ใช้หมวดหมู่เดิมเมื่อชื่อตรงกัน หรือสร้างหมวดหมู่ใหม่พร้อมบันทึกวัสดุ */
+            categoryName?: string;
             unit: string;
             model?: string | null;
             /** Format: uri */
             imageUrl?: string | null;
             openingQuantity?: number;
+            /** @description ยอดรับเข้าเพิ่มเมื่อบันทึกวัสดุ */
+            receiveQuantity?: number;
+            receiveFundSource?: components["schemas"]["FundSource"];
+            /** @description แก้จำนวนของยอดรับเข้าครั้งแรกผ่าน PATCH */
+            initialReceiptQuantity?: number;
+            /** @description แก้แหล่งเงินของยอดรับเข้าครั้งแรกผ่าน PATCH */
+            initialReceiptFundSource?: components["schemas"]["FundSource"];
             /** @description ราคาต่อหน่วยเป็นบาท */
             unitPrice?: number | null;
-            /** @description จุดสั่งซื้อขั้นต่ำ ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 5) */
+            /** @description จำนวนที่ใกล้หมด ไม่ส่ง = ค่าเดิม (วัสดุใหม่ค่าเริ่มต้น 5) */
             reorderPoint?: number;
         };
         CreateMaterialRequest: components["schemas"]["UpdateMaterialRequest"];
         MaterialUploadRequest: components["schemas"]["UpdateMaterialRequest"] & {
             /**
              * Format: binary
-             * @description รูป PNG หรือ JPEG หรือ WebP ขนาดไม่เกิน 5 MB
+             * @description ไฟล์รูปขนาดไม่เกิน 5 MB และความละเอียดไม่เกิน 64 ล้านพิกเซล ระบบจัดเก็บเป็น WebP
              */
             image?: string;
+        };
+        MaterialInitialReceipt: {
+            quantity: number | null;
+            fundSource: components["schemas"]["FundSource"] | null;
         };
         /**
          * @example {
@@ -2453,6 +2675,10 @@ export interface components {
             balance: number;
             /** @description ยอดที่เบิกได้ = balance − ยอดที่ถูกจองโดยใบเบิก PENDING */
             available: number;
+            fundBalances?: {
+                STATE_BUDGET: number;
+                REVENUE: number;
+            };
             /** @description จุดสั่งซื้อขั้นต่ำ ยอดคงเหลือไม่เกินค่านี้ถือว่าใกล้หมด */
             reorderPoint: number;
             /** @description true เมื่อ balance <= reorderPoint (วัสดุที่หมดแล้วเป็น true เสมอ) */
@@ -2520,16 +2746,18 @@ export interface components {
                 requestedQty: number;
             }[];
         };
-        /** @description ต้องมี roomId หรือ otherLocation อย่างใดอย่างหนึ่ง (roomId ชนะเมื่อส่งมาทั้งคู่) เมื่อระบุเวลาให้ส่ง startTime และ endTime คู่กัน โดยเวลาสิ้นสุดต้องหลังเวลาเริ่มต้นในวันเดียวกัน */
+        /** @description NORMAL และ ADVANCE ต้องระบุ roomId โดย NORMAL ต้องมีผู้จัดส่งออนไลน์ ส่วน ADVANCE ต้องระบุวันที่ตั้งแต่วันถัดไปตามเวลาไทยและเวลาเริ่มต้น–สิ้นสุดในวันเดียวกัน รูปแบบเดิมที่ไม่ส่ง schedule ใช้ date และ slot */
         DeliveryRequest: {
+            /** @enum {string} */
+            schedule?: "NORMAL" | "ADVANCE";
             roomId?: number | null;
             otherLocation?: string | null;
             /**
              * Format: date
-             * @description YYYY-MM-DD ตั้งแต่วันนี้ (เวลาไทย) ขึ้นไป
+             * @description YYYY-MM-DD ตามเวลาไทย ตั้งแต่วันถัดไปสำหรับ ADVANCE และตั้งแต่วันนี้สำหรับรูปแบบเดิม
              */
-            date: string;
-            slot: components["schemas"]["DeliverySlot"];
+            date?: string;
+            slot?: components["schemas"]["DeliverySlot"];
             /**
              * @description เวลาเริ่มต้นตามเวลาไทย
              * @example 13:15
@@ -2548,13 +2776,16 @@ export interface components {
             roomId?: number | null;
             otherLocation?: string | null;
         };
+        /** @description ใช้ fundSource ร่วมกันทั้งใบ หรือระบุ stateBudgetQty ในแต่ละรายการ ส่วนที่เหลือจ่ายจากเงินรายได้ */
         AcknowledgeRequisitionRequest: {
-            fundSource: components["schemas"]["FundSource"];
+            fundSource?: components["schemas"]["FundSource"];
             /** @description ต้องมีครบทุก materialId ในใบเบิก ไม่ขาดไม่เกิน */
             items: {
                 materialId: number;
                 /** @description 0 ≤ issuedQty ≤ requestedQty */
                 issuedQty: number;
+                /** @description จำนวนที่ตัดจากงบประมาณแผ่นดินเมื่อแบ่งแหล่งเงิน */
+                stateBudgetQty?: number;
             }[];
         };
         RequisitionSignatureSettings: {
@@ -2567,6 +2798,8 @@ export interface components {
         };
         RequisitionItem: {
             materialId: number;
+            /** @description จำนวนที่จ่ายจริงจากงบประมาณแผ่นดิน */
+            stateBudgetIssuedQty?: number;
             materialCode?: string;
             materialName: string;
             model?: string | null;
@@ -2670,13 +2903,31 @@ export interface components {
             otherLocation?: string | null;
             /** @description ข้อความแสดงผล (ชื่อห้อง / สถานที่ที่พิมพ์) */
             location: string;
-            /** Format: date */
-            date: string;
+            /**
+             * Format: date
+             * @description เป็น null สำหรับการจัดส่งตามคิวปกติ
+             */
+            date: string | null;
             slot: components["schemas"]["DeliverySlot"];
             /** @example 13:15 */
             startTime?: string | null;
             /** @example 15:45 */
             endTime?: string | null;
+            /**
+             * @description ระยะเวลาจัดส่งปกติโดยประมาณเมื่อส่งใบเบิก
+             * @example 15
+             */
+            durationMinutes?: number | null;
+            /**
+             * Format: date-time
+             * @description เวลาที่คาดว่าจะถึงเมื่อส่งใบเบิกสำหรับการจัดส่งปกติ
+             */
+            estimatedArrivalAt?: string | null;
+            /**
+             * Format: date-time
+             * @description เวลาที่คาดว่าจะถึงหลังปรับเวลาเมื่อการจัดส่งปกติล่าช้า
+             */
+            revisedArrivalAt?: string | null;
             handoverMethod: components["schemas"]["HandoverMethod"];
             note?: string | null;
             courier?: components["schemas"]["UserRef"] | null;
@@ -2697,13 +2948,26 @@ export interface components {
             status: components["schemas"]["RequisitionStatus"];
             itemCount: number;
             location: string;
-            /** Format: date */
-            date: string;
+            /**
+             * Format: date
+             * @description เป็น null สำหรับการจัดส่งตามคิวปกติ
+             */
+            date: string | null;
             slot: components["schemas"]["DeliverySlot"];
             /** @example 13:15 */
             startTime?: string | null;
             /** @example 15:45 */
             endTime?: string | null;
+            /**
+             * @description ระยะเวลาจัดส่งปกติโดยประมาณเมื่อส่งใบเบิก
+             * @example 15
+             */
+            durationMinutes?: number | null;
+            /**
+             * Format: date-time
+             * @description เวลาที่คาดว่าจะถึงสำหรับการจัดส่งปกติ
+             */
+            estimatedArrivalAt?: string | null;
             handoverMethod: components["schemas"]["HandoverMethod"];
             note?: string | null;
             courier?: components["schemas"]["UserRef"] | null;
@@ -2713,13 +2977,19 @@ export interface components {
             deliveredAt?: string | null;
             due?: components["schemas"]["DeliveryDue"] | null;
         };
+        PickupOffer: {
+            id: number;
+            number: string;
+        };
         CourierAvailability: {
             /** @description true = พร้อมรับงาน, false = ไม่พร้อมรับงาน (ค่าเริ่มต้น) */
             available: boolean;
         };
         CourierAvailabilitySummary: {
-            /** @description จำนวนผู้จัดส่งที่พร้อมรับงาน */
+            /** @description จำนวนผู้จัดส่งที่ตั้งสถานะพร้อมรับงาน */
             availableCount: number;
+            /** @description จำนวนผู้จัดส่งที่ใช้งานระบบอยู่ */
+            onlineCount: number;
             /** @description จำนวนผู้จัดส่งทั้งหมด */
             totalCount: number;
         };
@@ -2729,6 +2999,8 @@ export interface components {
             page: number;
             pageSize: number;
         };
+        /** @enum {string} */
+        OfficerDeliveryStatus: "ALL" | "WAITING" | "OUT_FOR_DELIVERY" | "DELIVERED";
         RequisitionSummary: {
             id: number;
             number: string;
@@ -2736,6 +3008,8 @@ export interface components {
             type: components["schemas"]["RequisitionType"];
             /** @description ข้อความสำหรับแสดงผล (เหมือนใน Requisition) */
             location: string;
+            /** @description สถานที่จัดส่งเมื่อค้นหาด้วย deliveryStatus */
+            deliveryLocation?: string;
             status: components["schemas"]["RequisitionStatus"];
             /** Format: date-time */
             requestedAt: string;
@@ -2936,6 +3210,7 @@ export interface components {
         CreateStockReceiptRequest: {
             materialId: number;
             quantity: number;
+            fundSource?: components["schemas"]["FundSource"];
             /**
              * Format: date-time
              * @description null = ใช้เวลาปัจจุบัน ห้ามเป็นเวลาในอนาคต
@@ -2966,6 +3241,9 @@ export interface components {
             materialName: string;
             unit: string;
             quantity: number;
+            fundSource?: components["schemas"]["FundSource"];
+            /** @description เป็นยอดรับเข้าครั้งแรกของเดือนที่นำไปแสดงรวมในยอดตั้งต้นรายเดือน */
+            isMonthlyOpening?: boolean;
             /** Format: date-time */
             receivedAt: string;
             note?: string | null;
@@ -3160,6 +3438,7 @@ export interface components {
                 issuedAt: string;
                 location: string;
                 fundSource: components["schemas"]["FundSource"] | null;
+                mixedFunds?: boolean;
                 issuedValue: number;
                 items: {
                     code: string;

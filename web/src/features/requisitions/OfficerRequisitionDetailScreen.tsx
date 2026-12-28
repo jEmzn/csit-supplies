@@ -2,15 +2,17 @@
 
 import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
-import { Check, ClipboardCheck, PackageCheck } from "lucide-react";
+import { Check, ClipboardCheck, PackageCheck, Truck } from "lucide-react";
 import { useId, useState } from "react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
 import { ApiError, errorMessage } from "@/api/client";
-import type { FundSource, Material, Requisition } from "@/api/types";
+import type { AcknowledgeRequisitionRequest, FundSource, Material, Requisition } from "@/api/types";
 import { FUND_SOURCE_HINT, FUND_SOURCE_LABEL, FUND_SOURCES } from "@/constants/status-labels";
 import { FieldError } from "@/components/ui/shadcn/field";
+import { TextField } from "@/components/patterns/FormFields";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableViewport } from "@/components/patterns/TableViewport";
 import { MaterialThumbnail } from "@/components/patterns/MaterialThumbnail";
@@ -20,36 +22,48 @@ import { Alert } from "@/components/ui/shadcn/alert";
 import { ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { ConfirmModal } from "@/components/patterns/AppDialog";
 import { cn } from "@/lib/cn";
+import { OFFICER_REQUISITIONS_PATH, officerDeliveryPath } from "@/lib/nav";
+import { filterNumericInput } from "@/lib/number-input";
 import { OfficerRequisitionLocationEditor } from "./OfficerRequisitionLocationEditor";
 import { RequisitionStatusCard } from "./RequisitionParts";
 import { OfficerRequisitionPdfAction } from "./OfficerRequisitionPdfDialog";
 import { DeliveryDetailsCard } from "@/features/deliveries/DeliveryParts";
 import { DeliveryPhotos } from "@/features/deliveries/DeliveryPhotos";
 import { DELIVERIES_TEXT, PREPARED_OR_LATER } from "@/constants/deliveries";
+import { REQUISITION_REFRESH_MS } from "./status-counts";
 
-const back = { href: "/officer/requisitions", label: REQUISITIONS_TEXT.backToOfficerList };
+function officerDetailBack(deliveryView: boolean) {
+  return {
+    href: deliveryView ? officerDeliveryPath() : OFFICER_REQUISITIONS_PATH,
+    label: deliveryView ? DELIVERIES_TEXT.backToOfficerDelivery : REQUISITIONS_TEXT.backToOfficerList,
+  };
+}
 
 interface BodyProps {
   requisition: Requisition;
   materials: Material[] | undefined;
+  deliveryView: boolean;
 }
 
 /** Inner view (keyed by requisition id). */
-export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps) {
+export function OfficerRequisitionBody({ requisition: r, materials, deliveryView }: BodyProps) {
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState<"ack" | "prepare" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [fundSource, setFundSource] = useState<FundSource | null>(null);
+  const [fundSource, setFundSource] = useState<FundSource | "MIXED" | null>(null);
+  const [split, setSplit] = useState<Record<number, string>>({});
   const [fundError, setFundError] = useState<string | null>(null);
   const fundGroup = useId();
 
   const closeAcknowledge = () => {
     setConfirm(null);
     setFundSource(null);
+    setSplit({});
     setFundError(null);
   };
 
   const matById = new Map((materials ?? []).map((m) => [m.id, m]));
+  const prepared = PREPARED_OR_LATER.includes(r.status);
 
   const refreshAfter = () => {
     void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
@@ -67,18 +81,19 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
   };
 
   const acknowledge = useMutation({
-    mutationFn: (fund: FundSource) =>
-      api.acknowledgeRequisition(r.id, {
-        fundSource: fund,
-        items: r.items.map((it) => ({ materialId: it.materialId, issuedQty: it.requestedQty })),
-      }),
+    mutationFn: (body: AcknowledgeRequisitionRequest) => api.acknowledgeRequisition(r.id, body),
     onSuccess: (updated) => {
-      setConfirm(null);
+      closeAcknowledge();
       setNotice(null);
       queryClient.setQueryData(["requisitions", "detail", r.id], updated);
       refreshAfter();
     },
     onError: (err) => {
+      if (err instanceof ApiError && err.details.some(({ field }) => field.endsWith(".stateBudgetQty"))) {
+        setFundError(err.details[0].message);
+        void queryClient.invalidateQueries({ queryKey: ["materials"] });
+        return;
+      }
       if (onConflict(err)) return;
       if (err instanceof ApiError && err.status === 400) {
         setNotice(err.details[0]?.message ?? err.message);
@@ -101,6 +116,38 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
     },
   });
 
+  function confirmIssue() {
+    if (!fundSource) {
+      setFundError(REQUISITIONS_TEXT.chooseFundSource);
+      return;
+    }
+    const items: AcknowledgeRequisitionRequest["items"] = [];
+    for (const item of r.items) {
+      const entered = split[item.materialId] ?? "";
+      if (fundSource === "MIXED" && (!/^\d+$/.test(entered) || Number(entered) > item.requestedQty)) {
+        setFundError(REQUISITIONS_TEXT.invalidFundSplit(item.materialName, item.requestedQty));
+        return;
+      }
+      const stateBudgetQty = fundSource === "MIXED" ? Number(entered)
+        : fundSource === "STATE_BUDGET" ? item.requestedQty : 0;
+      const amounts = { STATE_BUDGET: stateBudgetQty, REVENUE: item.requestedQty - stateBudgetQty };
+      const balances = matById.get(item.materialId)?.fundBalances;
+      if (balances) {
+        const short = FUND_SOURCES.find((fund) => amounts[fund] > 0 && amounts[fund] > balances[fund]);
+        if (short) {
+          setFundError(REQUISITIONS_TEXT.insufficientFundStock(item.materialName, FUND_SOURCE_LABEL[short], balances[short]));
+          return;
+        }
+      }
+      items.push({
+        materialId: item.materialId,
+        issuedQty: item.requestedQty,
+        ...(fundSource === "MIXED" && { stateBudgetQty }),
+      });
+    }
+    acknowledge.mutate(fundSource === "MIXED" ? { items } : { fundSource, items });
+  }
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       {notice && (
@@ -111,13 +158,23 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 
       <RequisitionStatusCard
         requisition={r}
+        officerView={deliveryView ? "delivery" : "preparation"}
         heading={<RequestDetailHeading
           title={REQUISITIONS_TEXT.requisitionInfo}
-          back={back}
-          actions={PREPARED_OR_LATER.includes(r.status) && <OfficerRequisitionPdfAction id={r.id} number={r.number} />}
+          back={officerDetailBack(deliveryView)}
+          actions={!deliveryView && prepared && (
+            <div className="flex flex-wrap gap-2">
+              {r.delivery && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={officerDeliveryPath(r.id)}><Truck aria-hidden />{DELIVERIES_TEXT.viewOfficerDelivery}</Link>
+                </Button>
+              )}
+              <OfficerRequisitionPdfAction id={r.id} number={r.number} />
+            </div>
+          )}
         />}
-        locationEditor={<OfficerRequisitionLocationEditor requisition={r} />}
-        officerActions={{
+        locationEditor={deliveryView ? undefined : <OfficerRequisitionLocationEditor requisition={r} />}
+        officerActions={deliveryView ? undefined : {
           acknowledge: r.status === "PENDING" && (
             <Button variant="accent" size="sm" className="max-w-full px-2 text-center leading-tight whitespace-normal" onClick={() => setConfirm("ack")} data-testid="acknowledge">
               <ClipboardCheck aria-hidden />
@@ -133,8 +190,8 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         }}
       />
 
-      {r.delivery && (
-        <DeliveryDetailsCard delivery={r.delivery}>
+      {r.delivery && (deliveryView || !prepared) && (
+        <DeliveryDetailsCard delivery={r.delivery} status={r.status}>
           <DeliveryPhotos photos={r.delivery.photos} />
         </DeliveryDetailsCard>
       )}
@@ -177,6 +234,11 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
                     </td>
                     <td className="num" data-label={REQUISITIONS_TEXT.issuedQty}>
                       <span data-testid="issued-qty">{issuedQty ?? COMMON_TEXT.unavailable}</span>
+                      {it.stateBudgetIssuedQty !== undefined && it.issuedQty !== null && (
+                        <span className="block text-xs font-normal text-muted">
+                          {FUND_SOURCE_LABEL.STATE_BUDGET} {it.stateBudgetIssuedQty} · {FUND_SOURCE_LABEL.REVENUE} {it.issuedQty - it.stateBudgetIssuedQty}
+                        </span>
+                      )}
                     </td>
                     <td data-label={COMMON_TEXT.unit}>{it.unit}</td>
                   </tr>
@@ -193,19 +255,13 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
         message={REQUISITIONS_TEXT.acknowledgeConfirmationBody(r.number)}
         confirmLabel={REQUISITIONS_TEXT.confirmAcknowledgment}
         loading={acknowledge.isPending}
-        onConfirm={() => {
-          if (!fundSource) {
-            setFundError(REQUISITIONS_TEXT.chooseFundSource);
-            return;
-          }
-          acknowledge.mutate(fundSource);
-        }}
+        onConfirm={confirmIssue}
         onCancel={closeAcknowledge}
       >
         <fieldset className="mt-3 min-w-0" aria-describedby={fundError ? `${fundGroup}-error` : undefined} data-testid="ack-fund-source">
           <legend className="mb-1.5 text-sm font-medium">{REQUISITIONS_TEXT.fundSource}</legend>
           <div className="grid gap-2">
-            {FUND_SOURCES.map((fund) => {
+            {[...FUND_SOURCES, "MIXED" as const].map((fund) => {
               const selected = fundSource === fund;
               return (
                 <label
@@ -226,8 +282,8 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
                     required
                   />
                   <span className="grid min-w-0 flex-1 gap-0.5 px-1">
-                    <span className="font-semibold text-primary">{FUND_SOURCE_LABEL[fund]}</span>
-                    <span className="text-[0.8125rem] leading-snug text-muted">{FUND_SOURCE_HINT[fund]}</span>
+                    <span className="font-semibold text-primary">{fund === "MIXED" ? REQUISITIONS_TEXT.mixedFunds : FUND_SOURCE_LABEL[fund]}</span>
+                    {fund !== "MIXED" && <span className="text-[0.8125rem] leading-snug text-muted">{FUND_SOURCE_HINT[fund]}</span>}
                   </span>
                   <Check aria-hidden className={cn("size-4 shrink-0 text-primary", !selected && "invisible")} />
                 </label>
@@ -237,14 +293,34 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
           {fundError && <FieldError id={`${fundGroup}-error`} data-testid="ack-fund-error">{fundError}</FieldError>}
         </fieldset>
         <ul className="mt-3 divide-y divide-line rounded-md border border-line text-sm" data-testid="ack-summary">
-          {r.items.map((it) => (
-            <li key={it.materialId} className="flex justify-between gap-3 px-3 py-2">
-              <span>{it.materialName}</span>
-              <span className="whitespace-nowrap font-semibold">
-                {it.requestedQty} {it.unit}
-              </span>
-            </li>
-          ))}
+          {r.items.map((it) => {
+            const balances = matById.get(it.materialId)?.fundBalances;
+            const entered = split[it.materialId] ?? "";
+            return (
+              <li key={it.materialId} className="grid gap-1 px-3 py-2">
+                <div className="flex justify-between gap-3">
+                  <span>{it.materialName}</span>
+                  <span className="whitespace-nowrap font-semibold">{it.requestedQty} {it.unit}</span>
+                </div>
+                {balances && <span className="text-xs text-muted">
+                  {FUND_SOURCE_LABEL.STATE_BUDGET} {balances.STATE_BUDGET} · {FUND_SOURCE_LABEL.REVENUE} {balances.REVENUE}
+                </span>}
+                {fundSource === "MIXED" && (
+                  <div className="grid gap-1">
+                    <TextField label={REQUISITIONS_TEXT.splitStateBudgetQuantity(it.materialName)} value={entered} inputMode="numeric"
+                      onChange={(event) => {
+                        const quantity = filterNumericInput(event.currentTarget);
+                        setSplit((current) => ({ ...current, [it.materialId]: quantity }));
+                        setFundError(null);
+                      }} />
+                    {/^\d+$/.test(entered) && Number(entered) <= it.requestedQty && (
+                      <span className="text-xs text-muted">{REQUISITIONS_TEXT.splitRevenueQuantity(it.requestedQty - Number(entered))}</span>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </ConfirmModal>
 
@@ -264,16 +340,22 @@ export function OfficerRequisitionBody({ requisition: r, materials }: BodyProps)
 /** S-07 รายละเอียดใบเบิกวัสดุ (เจ้าหน้าที่) */
 export function OfficerRequisitionDetailScreen() {
   const params = useParams<{ id: string }>();
+  const deliveryView = useSearchParams().get("tab") === "delivery";
   const id = Number(params.id);
-  const q = useQuery({ queryKey: ["requisitions", "detail", id], queryFn: () => api.requisition(id), enabled: Number.isFinite(id) });
+  const q = useQuery({
+    queryKey: ["requisitions", "detail", id],
+    queryFn: () => api.requisition(id),
+    enabled: Number.isFinite(id),
+    refetchInterval: deliveryView ? REQUISITION_REFRESH_MS : false,
+  });
   const materials = useQuery({ queryKey: ["materials", "all"], queryFn: api.allMaterials });
 
   if (q.isLoading || q.isError || !q.data) {
     return (
-      <RequestDetailFallback title={REQUISITIONS_TEXT.requisitionInfo} back={back}>
+      <RequestDetailFallback title={REQUISITIONS_TEXT.requisitionInfo} back={officerDetailBack(deliveryView)}>
         {q.isLoading ? <LoadingState /> : <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       </RequestDetailFallback>
     );
   }
-  return <OfficerRequisitionBody key={q.data.id} requisition={q.data} materials={materials.data} />;
+  return <OfficerRequisitionBody key={`${q.data.id}-${deliveryView}`} requisition={q.data} materials={materials.data} deliveryView={deliveryView} />;
 }

@@ -16,7 +16,7 @@ export type DeliverFormErrors = Partial<Record<"photos", string>>;
  */
 export function validateDeliverForm(values: DeliverFormValues, method: HandoverMethod): DeliverFormErrors {
   if (method === "HAND_OVER") return {};
-  if (!values.photo) return { photos: DELIVERIES_TEXT.photoRequired };
+  if (!values.photo?.size) return { photos: DELIVERIES_TEXT.photoRequired };
   if (values.photo.size > MAX_PHOTO_BYTES) return { photos: DELIVERIES_TEXT.photoTooLarge };
   return {};
 }

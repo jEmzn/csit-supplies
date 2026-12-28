@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { RequisitionType } from '@prisma/client';
+import type { RequisitionStatus, RequisitionType } from '@prisma/client';
 import { AppException, FieldError, InsufficientItem } from '../common/errors/app.exception';
 import { paginate, Page } from '../common/http/pagination';
 import { bangkokMonthRange } from '../common/time/bangkok';
 import type { AuthUser } from '../auth/auth.types';
 import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
+import { normalDeliveryMinutes, PICKUP_OFFER_WAIT_MINUTES } from '../config/delivery.config';
+import { onlineCouriersWhere } from '../deliveries/courier-availability.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { StockService } from '../stock/stock.service';
 import { nextRequisitionNumber, requisitionPrefix } from './requisition-number';
@@ -35,6 +37,13 @@ import type {
   ListRequisitionsQuery,
   UpdateRequisitionLocationInput,
 } from './requisition.schemas';
+
+const OFFICER_DELIVERY_STATUSES: Record<NonNullable<ListRequisitionsQuery['deliveryStatus']>, RequisitionStatus[]> = {
+  ALL: PREPARED_OR_LATER,
+  WAITING: ['PREPARED', 'ASSIGNED'],
+  OUT_FOR_DELIVERY: ['OUT_FOR_DELIVERY'],
+  DELIVERED: ['DELIVERED'],
+};
 
 @Injectable()
 export class RequisitionsService {
@@ -76,14 +85,23 @@ export class RequisitionsService {
           if (!room) details.push({ field: 'roomId', message: 'ไม่พบสถานที่ที่เลือก' });
         }
         const deliveryRoomId = input.delivery?.roomId;
-        if (input.fulfillmentMethod === 'DELIVERY' && deliveryRoomId != null) {
-          const room = await tx.room.findUnique({ where: { id: deliveryRoomId } });
-          if (!room) details.push({ field: 'delivery.roomId', message: 'ไม่พบห้องที่เลือก' });
+        const deliveryRoom = input.fulfillmentMethod === 'DELIVERY' && deliveryRoomId != null
+          ? await tx.room.findUnique({ where: { id: deliveryRoomId } })
+          : null;
+        if (input.fulfillmentMethod === 'DELIVERY' && deliveryRoomId != null && !deliveryRoom) {
+          details.push({ field: 'delivery.roomId', message: 'ไม่พบห้องที่เลือก' });
         }
         if (details.length > 0) throw AppException.validation(details);
 
         const location = resolveLocation(input);
-        const delivery = resolveDelivery(input.fulfillmentMethod, input.delivery);
+        const durationMinutes = input.delivery?.schedule === 'NORMAL' && deliveryRoom
+          ? normalDeliveryMinutes(deliveryRoom.name)
+          : null;
+        const delivery = resolveDelivery(input.fulfillmentMethod, input.delivery, durationMinutes);
+        if (delivery.fulfillmentMethod === 'DELIVERY' && input.delivery?.schedule === 'NORMAL') {
+          const courier = await tx.user.findFirst({ where: onlineCouriersWhere(), select: { id: true } });
+          if (!courier) throw AppException.invalidTransition('ขณะนี้ไม่มีผู้จัดส่งออนไลน์');
+        }
         const stock = await this.stock.getStockSummary(materialIds, tx);
         const insufficient: InsufficientItem[] = input.items
           .filter((item) => item.requestedQty > stock.get(item.materialId)!.available)
@@ -207,13 +225,14 @@ export class RequisitionsService {
    * GET /requisitions (officer) — filters AND-ed; PENDING first, then requestedAt newest first.
    * status=PREPARED also matches ASSIGNED / OUT_FOR_DELIVERY / DELIVERED.
    */
-  async listAll(query: ListRequisitionsQuery): Promise<Page<RequisitionSummaryDto>> {
+  async listAll(query: ListRequisitionsQuery): Promise<Page<RequisitionSummaryDto & { deliveryLocation?: string }>> {
     let requestedAt: { gte: Date; lt: Date } | undefined;
     if (query.month) {
       const [y, m] = query.month.split('-').map(Number);
       const range = bangkokMonthRange(y, m);
       requestedAt = { gte: range.start, lt: range.end };
     }
+    const deliveryStatuses = query.deliveryStatus && OFFICER_DELIVERY_STATUSES[query.deliveryStatus];
     const rows = await this.prisma.requisition.findMany({
       where: {
         ...(requestedAt ? { requestedAt } : {}),
@@ -223,8 +242,12 @@ export class RequisitionsService {
           : query.status
             ? { status: query.status }
             : {}),
+        ...(deliveryStatuses ? {
+          fulfillmentMethod: 'DELIVERY',
+          AND: { status: { in: deliveryStatuses } },
+        } : {}),
       },
-      include: requisitionSummaryInclude,
+      include: { ...requisitionSummaryInclude, deliveryRoom: { select: { name: true } } },
     });
 
     const contains = (haystack: string, needle?: string) =>
@@ -232,7 +255,7 @@ export class RequisitionsService {
     const filtered = rows.filter(
       (r) =>
         contains(r.requester.name, query.requester) &&
-        contains(displayLocation(r), query.location) &&
+        contains(query.deliveryStatus ? displayDeliveryLocation(r) : displayLocation(r), query.location) &&
         contains(r.number, query.number),
     );
     filtered.sort((a, b) => {
@@ -242,7 +265,13 @@ export class RequisitionsService {
       return b.requestedAt.getTime() - a.requestedAt.getTime() || b.id - a.id;
     });
     const page = paginate(filtered, query.page, query.pageSize);
-    return { ...page, items: page.items.map(toRequisitionSummaryDto) };
+    return {
+      ...page,
+      items: page.items.map((row) => ({
+        ...toRequisitionSummaryDto(row),
+        ...(query.deliveryStatus ? { deliveryLocation: displayDeliveryLocation(row) } : {}),
+      })),
+    };
   }
 
   /** GET /requisitions/{id} — officer: any; requester: own only, otherwise 404 (BR-9). */
@@ -292,6 +321,46 @@ export class RequisitionsService {
     return toRequisitionDto(r);
   }
 
+  async listPickupOffers(requesterId: number): Promise<{ id: number; number: string }[]> {
+    return this.prisma.requisition.findMany({
+      where: {
+        requesterId,
+        fulfillmentMethod: 'DELIVERY',
+        status: 'PREPARED',
+        courierId: null,
+        pickupOfferDismissedAt: null,
+        preparedAt: { lte: new Date(Date.now() - PICKUP_OFFER_WAIT_MINUTES * 60_000) },
+      },
+      select: { id: true, number: true },
+      orderBy: [{ preparedAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async dismissPickupOffer(requesterId: number, id: number): Promise<void> {
+    const r = await this.prisma.requisition.findFirst({
+      where: { id, requesterId },
+      select: { id: true },
+    });
+    if (!r) throw AppException.notFound();
+    await this.prisma.requisition.updateMany({
+      where: { id, requesterId, fulfillmentMethod: 'DELIVERY', status: 'PREPARED', courierId: null, pickupOfferDismissedAt: null },
+      data: { pickupOfferDismissedAt: new Date() },
+    });
+  }
+
+  async switchToPickup(requesterId: number, id: number): Promise<RequisitionDto> {
+    const updated = await this.prisma.requisition.updateMany({
+      where: { id, requesterId, fulfillmentMethod: 'DELIVERY', status: 'PREPARED', courierId: null },
+      data: PICKUP_DELIVERY,
+    });
+    if (updated.count === 1) return this.getById(id);
+
+    const current = await this.prisma.requisition.findFirst({ where: { id, requesterId }, include: requisitionInclude });
+    if (!current) throw AppException.notFound();
+    if (current.fulfillmentMethod === 'PICKUP' && current.status === 'PREPARED') return toRequisitionDto(current);
+    throw AppException.invalidTransition('เปลี่ยนเป็นมารับเองไม่ได้ เนื่องจากสถานะใบเบิกเปลี่ยนไปแล้ว');
+  }
+
   // ---------------------------------------------------------------- status changes
 
   /** POST /requisitions/{id}/cancel — owner only (others 404), PENDING only (BR-12). */
@@ -314,33 +383,57 @@ export class RequisitionsService {
 
   /** POST /requisitions/{id}/acknowledge — officer, PENDING only; records issuedQty (BR-11). */
   async acknowledge(user: AuthUser, id: number, input: AcknowledgeInput): Promise<RequisitionDto> {
-    const r = await this.prisma.requisition.findUnique({
-      where: { id },
-      include: { items: { include: { material: { select: { name: true } } } } },
-    });
-    if (!r) throw AppException.notFound();
-    assertTransition(r.status, 'acknowledge');
+    await this.stock.runExclusive(() => this.prisma.$transaction(async (tx) => {
+      const r = await tx.requisition.findUnique({
+        where: { id },
+        include: { items: { include: { material: { select: { name: true } } } } },
+      });
+      if (!r) throw AppException.notFound();
+      assertTransition(r.status, 'acknowledge');
 
-    const errors = validateAcknowledgeItems(
-      r.items.map((i) => ({
-        materialId: i.materialId,
-        requestedQty: i.requestedQty,
-        materialName: i.material.name,
-      })),
-      input.items,
-    );
-    if (errors.length > 0) throw AppException.validation(errors);
-
-    await this.prisma.$transaction(async (tx) => {
+      const errors = validateAcknowledgeItems(
+        r.items.map((item) => ({
+          materialId: item.materialId,
+          requestedQty: item.requestedQty,
+          materialName: item.material.name,
+        })),
+        input.items,
+      );
+      if (errors.length > 0) throw AppException.validation(errors);
+      const stock = await this.stock.getStockSummary(input.items.map((item) => item.materialId), tx);
+      const names = new Map(r.items.map((item) => [item.materialId, item.material.name]));
+      let stateBudgetUsed = 0;
+      let revenueUsed = 0;
+      const issues = input.items.map((item, index) => {
+        const stateBudgetIssuedQty = item.stateBudgetQty ?? (input.fundSource === 'STATE_BUDGET' ? item.issuedQty : 0);
+        const revenueQty = item.issuedQty - stateBudgetIssuedQty;
+        const balances = stock.get(item.materialId)!.fundBalances;
+        const path = `items[${index}].stateBudgetQty`;
+        const name = names.get(item.materialId);
+        if (revenueQty < 0) errors.push({ field: path, message: `${name} ระบุจำนวนตามแหล่งเงินเกินยอดจ่าย` });
+        else if ((stateBudgetIssuedQty > 0 && stateBudgetIssuedQty > balances.STATE_BUDGET)
+          || (revenueQty > 0 && revenueQty > balances.REVENUE)) {
+          errors.push({
+            field: path,
+            message: `${name} มียอดไม่พอในแหล่งเงินที่เลือก (งบประมาณแผ่นดิน ${balances.STATE_BUDGET} / เงินรายได้ ${balances.REVENUE})`,
+          });
+        }
+        stateBudgetUsed += stateBudgetIssuedQty;
+        revenueUsed += revenueQty;
+        return { materialId: item.materialId, issuedQty: item.issuedQty, stateBudgetIssuedQty };
+      });
+      if (errors.length) throw AppException.validation(errors);
+      const fundSource = stateBudgetUsed && revenueUsed ? null
+        : stateBudgetUsed ? 'STATE_BUDGET' : revenueUsed ? 'REVENUE' : input.fundSource ?? null;
       await transitionRequisition(tx, id, 'acknowledge', {
         acknowledgedAt: new Date(),
         acknowledgedById: user.id,
-        fundSource: input.fundSource,
+        fundSource,
       });
-      for (const item of input.items) {
+      for (const item of issues) {
         await tx.requisitionItem.update({
           where: { requisitionId_materialId: { requisitionId: id, materialId: item.materialId } },
-          data: { issuedQty: item.issuedQty },
+          data: { issuedQty: item.issuedQty, stateBudgetIssuedQty: item.stateBudgetIssuedQty },
         });
       }
       await this.notifications.notifyUser(tx, r.requesterId, {
@@ -349,7 +442,7 @@ export class RequisitionsService {
         refId: id,
         message: NotificationMessages.requisitionAcknowledged(r.number),
       });
-    });
+    }));
     return this.getById(id);
   }
 
@@ -387,7 +480,7 @@ export class RequisitionsService {
           message: NotificationMessages.newDeliveryJob(
             r.number,
             displayDeliveryLocation(r),
-            r.deliveryDate!,
+            r.deliveryDate,
           ),
         });
       }

@@ -59,11 +59,11 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
               >
                 {showRequester && <td data-label={PURCHASE_TEXT.requester}>{p.requester.name}</td>}
                 {showRequestNumber && href && (
-                  <td data-label={PURCHASE_TEXT.requestNumber}>
+                  <td data-label={PURCHASE_TEXT.requestNumber} data-history-column="reference">
                     <Link href={href} onClick={(event) => event.stopPropagation()} className="font-semibold text-primary-700 hover:underline">{code}</Link>
                   </td>
                 )}
-                <td data-label={PURCHASE_TEXT.materialName}>
+                <td data-label={PURCHASE_TEXT.materialName} data-history-column="summary">
                   {href && !showRequestNumber ? <Link href={href} onClick={(event) => event.stopPropagation()} className="hover:underline">{material}</Link> : material}
                   {materials.length > 1
                     ? <span className="block text-sm text-muted">{PURCHASE_TEXT.moreMaterials(materials.length - 1)}</span>
@@ -75,7 +75,7 @@ export function PurchaseTable({ items, detailBase, showRequester, showRequestNum
                 <td data-label={PURCHASE_TEXT.requestedOn}>{formatThaiDate(p.createdAt)}</td>
                 <td data-label={PURCHASE_TEXT.neededDate}>{formatThaiDate(p.neededDate)}</td>
                 {showLocation && <td data-label={PURCHASE_TEXT.location}>{p.location || COMMON_TEXT.unavailable}</td>}
-                <td data-label={PURCHASE_TEXT.timelineLabel}>
+                <td data-label={PURCHASE_TEXT.timelineLabel} data-history-column="status">
                   <StatusBadge kind="purchase" status={p.status} />
                   {p.status === "DONE" && p.completedAt && (
                     <span className="mt-1 block text-sm text-muted">{PURCHASE_TEXT.completedSince(formatThaiDate(p.completedAt))}</span>

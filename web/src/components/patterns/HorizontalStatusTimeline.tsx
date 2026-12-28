@@ -10,6 +10,7 @@ export interface StatusTimelineStep {
   tone: "done" | "todo" | "cancel";
   current?: boolean;
   action?: ReactNode;
+  titleAction?: ReactNode;
 }
 
 const markerTone: Record<StatusTimelineStep["tone"], string> = {
@@ -61,7 +62,10 @@ export function HorizontalStatusTimeline({ label, steps }: { label: string; step
               step.tone === "cancel" ? "bg-st-cancel-fg" : "bg-primary",
             )} />}
           </span>
-          <p className={cn("font-semibold", step.current ? "text-primary" : step.tone === "todo" ? "text-muted" : "text-ink")}>{step.title}</p>
+          <div className={step.titleAction ? "flex items-center justify-center gap-1.5" : undefined}>
+            <p className={cn("min-w-0 font-semibold", step.current ? "text-primary" : step.tone === "todo" ? "text-muted" : "text-ink")}>{step.title}</p>
+            {step.titleAction}
+          </div>
           <p className="wrap-break-word text-xs text-muted">{step.detail}</p>
           {step.action && <div className="mt-2 flex justify-center">{step.action}</div>}
         </li>

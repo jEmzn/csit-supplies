@@ -39,7 +39,7 @@ export function MaterialAutocomplete({ onSelect, required, error }: {
   return (
     <div className="relative flex flex-col gap-1">
       <label htmlFor={`${uid}-input`} className="text-sm font-semibold text-ink">
-        {COMMON_TEXT.searchMaterials}{required && <span className="ml-0.5 text-danger-600" aria-hidden>{COMMON_TEXT.requiredMark}</span>}
+        {COMMON_TEXT.searchMaterials}
       </label>
       <input
         id={`${uid}-input`}

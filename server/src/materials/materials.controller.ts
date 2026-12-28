@@ -15,6 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { FundSource } from '@prisma/client';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { CurrentUser, Public, Roles } from '../auth/auth.decorators';
@@ -33,10 +34,12 @@ import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import { MaterialsService } from './materials.service';
 
 const MaterialImageUpload = FileInterceptor('image', {
-  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 9, fieldSize: 8192 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 11, fieldSize: 8192 },
 });
 const parseMultipartInteger = (value: unknown) =>
   typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+const MIN_REORDER_POINT = 5;
+const reorderPointError = `จำนวนที่ใกล้หมดต้องเป็นจำนวนเต็มตั้งแต่ ${MIN_REORDER_POINT} ขึ้นไป`;
 
 const materialQuerySchema = z.object({
   q: queryText(),
@@ -52,7 +55,8 @@ const materialQuerySchema = z.object({
 const materialSchema = z.object({
   code: z.string().trim().min(1).max(40),
   name: z.string().trim().min(1).max(180),
-  categoryId: z.preprocess(parseMultipartInteger, positiveInt()),
+  categoryId: z.preprocess(parseMultipartInteger, positiveInt().optional()),
+  categoryName: z.string().trim().min(1).max(120).optional(),
   unit: z.string().trim().min(1).max(50),
   model: optionalText(180),
   unitPrice: z.preprocess(
@@ -79,15 +83,31 @@ const materialSchema = z.object({
     parseMultipartInteger,
     z.number().int().min(0).max(2_147_483_647).optional(),
   ),
+  receiveQuantity: z.preprocess(parseMultipartInteger, positiveInt().max(2_147_483_647).optional()),
+  receiveFundSource: z.enum(FundSource).optional(),
   reorderPoint: z.preprocess(
     parseMultipartInteger,
     z
-      .number({ error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
-      .int({ error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
-      .min(0, { error: 'จุดสั่งซื้อขั้นต่ำต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
-      .max(1_000_000, { error: 'จุดสั่งซื้อขั้นต่ำต้องไม่เกิน 1,000,000' })
+      .number({ error: reorderPointError })
+      .int({ error: reorderPointError })
+      .min(MIN_REORDER_POINT, { error: reorderPointError })
+      .max(1_000_000, { error: 'จำนวนที่ใกล้หมดต้องไม่เกิน 1,000,000' })
       .optional(),
   ),
+}).refine((value) => value.categoryId !== undefined || value.categoryName !== undefined, {
+  path: ['categoryName'],
+  error: 'กรุณาระบุหมวดหมู่วัสดุ',
+}).refine((value) => value.receiveQuantity === undefined || value.receiveFundSource !== undefined, {
+  path: ['receiveFundSource'],
+  error: 'กรุณาเลือกแหล่งเงินของยอดรับเข้า',
+}).refine((value) => value.receiveQuantity === undefined || value.openingQuantity === undefined, {
+  path: ['receiveQuantity'],
+  error: 'กรุณาระบุยอดรับเข้าเพียงครั้งเดียว',
+});
+
+const updateMaterialSchema = materialSchema.safeExtend({
+  initialReceiptQuantity: z.preprocess(parseMultipartInteger, z.number().int().min(0).max(2_147_483_647).optional()),
+  initialReceiptFundSource: z.enum(FundSource).optional(),
 });
 
 @Controller('materials')
@@ -125,12 +145,18 @@ export class MaterialsController {
   @UseInterceptors(MaterialImageUpload)
   update(
     @Param('id', ParseIdPipe) id: number,
-    @Body(new ZodValidationPipe(materialSchema)) input: z.output<typeof materialSchema>,
+    @Body(new ZodValidationPipe(updateMaterialSchema)) input: z.output<typeof updateMaterialSchema>,
     @CurrentUser() user: AuthUser,
     @Req() req: Request,
     @UploadedFile() image?: { buffer: Buffer },
   ) {
     return this.materials.update(id, input, user.id, publicBaseUrl(req), image?.buffer);
+  }
+
+  @Get(':id/initial-receipt')
+  @Roles('OFFICER')
+  initialReceipt(@Param('id', ParseIdPipe) id: number) {
+    return this.materials.initialReceipt(id);
   }
 
   @Get(':id/image')

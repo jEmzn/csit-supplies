@@ -4,7 +4,7 @@ import { COMMON_TEXT } from "@/constants/common";
 import { REQUISITIONS_TEXT } from "@/constants/requisitions";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
@@ -16,7 +16,7 @@ import { useToast } from "@/providers/ToastProvider";
 import { buildCreateRequisitionBody, cartTotalQty, OTHER_LOCATION, validateRequisitionDraft } from "@/lib/cart";
 import { requisitionTypeLabel } from "@/lib/labels";
 import { formatThaiDate } from "@/lib/date";
-import { buildFulfillment, validateFulfillment } from "@/lib/fulfillment";
+import { buildFulfillment, formatDeliveryEta, MINUTE_MS, resolveDeliveryRoom, validateFulfillment } from "@/lib/fulfillment";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { FULFILLMENT_METHOD_LABEL, HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { Button } from "@/components/ui/shadcn/button";
@@ -32,6 +32,8 @@ import styles from "./review-materials.module.css";
 
 const REVIEW_MATERIALS_KEY = ["materials", "review"] as const;
 const STOCK_REFRESH_MS = 10_000;
+const DELIVERY_AVAILABILITY_KEY = ["delivery-availability"] as const;
+const currentMinute = () => Math.floor(Date.now() / MINUTE_MS);
 
 function MissingReviewValue({ message, testId }: { message: string; testId?: string }) {
   return (
@@ -43,8 +45,8 @@ function MissingReviewValue({ message, testId }: { message: string; testId?: str
 
 function ReviewStepHeading({ step, title, id }: { step: number; title: string; id?: string }) {
   return (
-    <h2 id={id} className="mb-1.5 flex items-center gap-2 text-base font-bold text-primary-800">
-      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs text-primary-foreground">{step}</span>
+    <h2 id={id} className="mb-1.5 flex w-full items-center gap-2 rounded-card bg-primary px-2.5 py-1.5 text-base font-bold text-primary-foreground">
+      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-foreground text-xs text-primary">{step}</span>
       {title}
     </h2>
   );
@@ -57,12 +59,38 @@ export function ReviewScreen() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const draft = useDraft();
-  const { header, lines, fulfillment } = draft;
+  const { header, lines, fulfillment: fulfillmentDraft } = draft;
+  const fulfillment = { ...fulfillmentDraft, room: resolveDeliveryRoom(fulfillmentDraft.room, header) };
   const isDelivery = fulfillment.method === "DELIVERY";
+  const isAdvance = fulfillment.schedule === "ADVANCE";
+  const availability = useQuery({
+    queryKey: DELIVERY_AVAILABILITY_KEY,
+    queryFn: api.deliveryAvailability,
+    enabled: lines.length > 0,
+    refetchInterval: 10_000,
+    retry: false,
+  });
+  const normalAvailable = !availability.isError && (availability.data?.onlineCount ?? 0) > 0;
+  const deliveryUnavailable = isDelivery && !isAdvance && !normalAvailable;
   const rooms = useRequisitionRooms(lines.length > 0 && ((header.type === "ROOM_ACTIVITY" && typeof header.room === "number") || (isDelivery && typeof fulfillment.room === "number")));
   const roomName = (id: unknown) => rooms.data?.find((room) => room.id === id)?.name;
   const location = header.room === OTHER_LOCATION ? header.otherLocation.trim() : roomName(header.room);
-  const deliveryLocation = fulfillment.room === OTHER_LOCATION ? fulfillment.otherLocation.trim() : roomName(fulfillment.room);
+  const deliveryRoom = rooms.data?.find((room) => room.id === fulfillment.room);
+  const deliveryLocation = deliveryRoom?.name;
+  const [nowMinute, setNowMinute] = useState(currentMinute);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMinute(currentMinute()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  let normalEstimate: string = DELIVERIES_TEXT.deliveryTimePending;
+  if (fulfillment.room === null) normalEstimate = DELIVERIES_TEXT.chooseRoomForDeliveryTime;
+  else if (deliveryRoom?.normalDeliveryMinutes) {
+    const minutes = deliveryRoom.normalDeliveryMinutes;
+    normalEstimate = formatDeliveryEta(minutes, new Date((nowMinute + minutes) * MINUTE_MS), new Date(nowMinute * MINUTE_MS));
+  } else if (rooms.isLoading) normalEstimate = DELIVERIES_TEXT.deliveryTimeLoading;
+  else if (rooms.isError) normalEstimate = DELIVERIES_TEXT.deliveryTimeUnavailable;
   const headerFields = useRef<HTMLFieldSetElement>(null);
   const fulfillmentFields = useRef<HTMLFieldSetElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -122,13 +150,14 @@ export function ReviewScreen() {
         });
         setServerErrors(msgs.length ? msgs : [err.message]);
       } else {
+        if (isDelivery && !isAdvance) void queryClient.invalidateQueries({ queryKey: DELIVERY_AVAILABILITY_KEY });
         setServerErrors([errorMessage(err)]);
       }
     },
   });
 
   function confirmSubmit() {
-    if (!signature || itemsError || hasShortage || submit.isPending) return;
+    if (!signature || itemsError || hasShortage || deliveryUnavailable || submit.isPending) return;
     setSubmitAttempted(true);
     if (Object.keys(headerErrors).length > 0) {
       headerFields.current?.focus();
@@ -242,7 +271,7 @@ export function ReviewScreen() {
             <section className="min-w-0 py-2">
               <ReviewStepHeading step={2} title={DELIVERIES_TEXT.fulfillmentTitle} />
               <fieldset ref={fulfillmentFields} disabled={submit.isPending} tabIndex={-1} className="min-w-0">
-                <FulfillmentFields value={fulfillment} header={header} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
+                <FulfillmentFields value={fulfillmentDraft} room={fulfillment.room} normalEstimate={normalEstimate} normalAvailable={normalAvailable} errors={submitAttempted ? fulfillmentErrors : {}} onChange={draft.setFulfillment} />
               </fieldset>
             </section>
 
@@ -283,17 +312,24 @@ export function ReviewScreen() {
                         testId: "review-delivery-location",
                       },
                       {
-                        label: DELIVERIES_TEXT.deliveryDate,
-                        value: fulfillment.date
-                          ? formatThaiDate(fulfillment.date)
-                          : <MissingReviewValue message={DELIVERIES_TEXT.deliveryDateRequired} />,
-                        testId: "review-delivery-date",
+                        label: DELIVERIES_TEXT.deliverySchedule,
+                        value: isAdvance ? DELIVERIES_TEXT.advanceDelivery : DELIVERIES_TEXT.normalDelivery,
+                        testId: "review-delivery-schedule",
                       },
+                      ...(isAdvance ? [{
+                        label: DELIVERIES_TEXT.deliveryDate,
+                        value: fulfillment.date && !fulfillmentErrors.date
+                          ? formatThaiDate(fulfillment.date)
+                          : <MissingReviewValue message={fulfillmentErrors.date ?? DELIVERIES_TEXT.deliveryDateRequired} />,
+                        testId: "review-delivery-date",
+                      }] : []),
                       {
-                        label: DELIVERIES_TEXT.deliveryTime,
-                        value: deliveryTimeError
-                          ? <MissingReviewValue message={deliveryTimeError} />
-                          : DELIVERIES_TEXT.timeRange(fulfillment.startTime, fulfillment.endTime),
+                        label: isAdvance ? DELIVERIES_TEXT.deliveryTime : DELIVERIES_TEXT.deliveryEstimate,
+                        value: isAdvance
+                          ? deliveryTimeError
+                            ? <MissingReviewValue message={deliveryTimeError} />
+                            : DELIVERIES_TEXT.timeRange(fulfillment.startTime, fulfillment.endTime)
+                          : normalEstimate,
                         testId: "review-delivery-time",
                       },
                       {
@@ -318,7 +354,7 @@ export function ReviewScreen() {
               className="mt-2 w-full"
               onClick={confirmSubmit}
               loading={submit.isPending}
-              disabled={!signature || !header.type || Boolean(itemsError) || hasShortage}
+              disabled={!signature || !header.type || Boolean(itemsError) || hasShortage || deliveryUnavailable}
               data-testid="review-submit"
             >
               {REQUISITIONS_TEXT.confirmSubmit}

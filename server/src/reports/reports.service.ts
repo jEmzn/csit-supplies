@@ -18,7 +18,7 @@ export class ReportsService {
       await Promise.all([
         this.prisma.material.findMany({ select: { id: true, code: true, name: true, unit: true } }),
         this.prisma.openingStock.findMany({ where: { recordedAt: { lt: range.end } } }),
-        this.prisma.stockReceipt.findMany({ where: { receivedAt: { lt: range.end } } }),
+        this.prisma.stockReceipt.findMany({ where: { receivedAt: { lt: range.end }, openingStock: null } }),
         this.prisma.requisitionItem.findMany({
           where: {
             issuedQty: { not: null },
@@ -68,7 +68,12 @@ export class ReportsService {
           quantity: o.quantity,
           at: o.recordedAt,
         })),
-        receipts: receipts.map((r) => ({
+        receipts: receipts.filter((r) => !r.isMonthlyOpening).map((r) => ({
+          materialId: r.materialId,
+          quantity: r.quantity,
+          at: r.receivedAt,
+        })),
+        monthlyOpenings: receipts.filter((r) => r.isMonthlyOpening).map((r) => ({
           materialId: r.materialId,
           quantity: r.quantity,
           at: r.receivedAt,
@@ -120,7 +125,7 @@ export class ReportsService {
         select: { id: true, code: true, name: true, unit: true, unitPriceSatang: true },
       }),
       this.prisma.openingStock.findMany({ where: { recordedAt: { lt: range.end } } }),
-      this.prisma.stockReceipt.findMany({ where: { receivedAt: { lt: range.end } } }),
+      this.prisma.stockReceipt.findMany({ where: { receivedAt: { lt: range.end }, openingStock: null } }),
       this.prisma.requisitionItem.findMany({
         where: {
           issuedQty: { not: null },
@@ -130,6 +135,7 @@ export class ReportsService {
           requisitionId: true,
           materialId: true,
           issuedQty: true,
+          stateBudgetIssuedQty: true,
           requisition: { select: { acknowledgedAt: true, fundSource: true } },
         },
       }),
@@ -181,8 +187,9 @@ export class ReportsService {
     const spentBy = (fund: FundSourceValue | null) =>
       roundBaht(
         inYear
-          .filter((i) => i.requisition.fundSource === fund)
-          .reduce((sum, l) => sum + (l.issuedQty ?? 0) * (price.get(l.materialId) ?? 0), 0),
+          .flatMap((item) => fundPortions(item, item.requisition.fundSource)
+            .map((part) => ({ ...part, value: part.qty * (price.get(item.materialId) ?? 0) })))
+          .reduce((sum, line) => sum + (line.fundSource === fund ? line.value : 0), 0),
       );
     const funds = (['STATE_BUDGET', 'REVENUE'] as const).map((fundSource) => {
       const amount = budget.find((b) => b.fundSource === fundSource)?.amount ?? null;
@@ -227,6 +234,7 @@ export class ReportsService {
         items: {
           select: {
             issuedQty: true,
+            stateBudgetIssuedQty: true,
             material: {
               select: { unitPriceSatang: true, category: { select: { id: true, name: true } } },
             },
@@ -249,18 +257,18 @@ export class ReportsService {
     >();
     const byFund = new Map<string, BreakdownRow & { fundSource: FundSourceValue | null }>();
     for (const r of requisitions) {
-      const lines = r.items.map((i) => ({
-        qty: i.issuedQty ?? 0,
-        value: (i.issuedQty ?? 0) * priceBaht(i.material.unitPriceSatang),
-        category: i.material.category,
-      }));
+      const lines = r.items.flatMap((item) => fundPortions(item, r.fundSource).map((part) => ({
+        ...part,
+        value: part.qty * priceBaht(item.material.unitPriceSatang),
+        category: item.material.category,
+      })));
       const addAll = <T extends BreakdownRow>(
         map: Map<string | number, T>,
         key: string | number,
         init: () => T,
       ) => {
         const row = map.get(key) ?? init();
-        addLines(row, r.fundSource, lines);
+        addLines(row, lines);
         map.set(key, row);
       };
       addAll(byRequester, r.requesterId, () => ({
@@ -274,7 +282,12 @@ export class ReportsService {
         type: r.type,
         ...emptyRow(),
       }));
-      addAll(byFund, r.fundSource ?? 'NONE', () => ({ fundSource: r.fundSource, ...emptyRow() }));
+      for (const fundSource of new Set(lines.map((line) => line.fundSource))) {
+        const key = fundSource ?? 'NONE';
+        const row = byFund.get(key) ?? { fundSource, ...emptyRow() };
+        addLines(row, lines.filter((line) => line.fundSource === fundSource));
+        byFund.set(key, row);
+      }
       const categories = new Map<number, typeof lines>();
       for (const l of lines)
         categories.set(l.category.id, [...(categories.get(l.category.id) ?? []), l]);
@@ -284,7 +297,7 @@ export class ReportsService {
           categoryName: catLines[0].category.name,
           ...emptyRow(),
         };
-        addLines(row, r.fundSource, catLines);
+        addLines(row, catLines);
         byCategory.set(id, row);
       }
     }
@@ -323,6 +336,7 @@ export class ReportsService {
           orderBy: { id: 'asc' },
           select: {
             issuedQty: true,
+            stateBudgetIssuedQty: true,
             material: {
               select: { id: true, code: true, name: true, unit: true, unitPriceSatang: true },
             },
@@ -343,6 +357,8 @@ export class ReportsService {
     const byMaterial = new Map<number, MaterialRow>();
     let issuedQuantity = 0;
     let issuedValue = 0;
+    let stateBudgetValue = 0;
+    let revenueValue = 0;
     const rows = requisitions.map((r) => {
       const items = r.items
         .filter((i) => (i.issuedQty ?? 0) > 0)
@@ -364,6 +380,10 @@ export class ReportsService {
           byMaterial.set(i.material.id, m);
           issuedQuantity += qty;
           issuedValue += value;
+          for (const part of fundPortions(i, r.fundSource)) {
+            if (part.fundSource === 'STATE_BUDGET') stateBudgetValue += part.qty * unitPrice;
+            if (part.fundSource === 'REVENUE') revenueValue += part.qty * unitPrice;
+          }
           return {
             code: i.material.code,
             name: i.material.name,
@@ -379,6 +399,8 @@ export class ReportsService {
         issuedAt: toBangkokIso(r.acknowledgedAt!),
         location: r.type === 'OFFICIAL' ? 'งานราชการ' : displayLocation(r) || '-',
         fundSource: r.fundSource,
+        mixedFunds: r.items.some((item) => (item.stateBudgetIssuedQty ?? 0) > 0)
+          && r.items.some((item) => item.stateBudgetIssuedQty !== null && (item.issuedQty ?? 0) > item.stateBudgetIssuedQty),
         issuedValue: roundBaht(items.reduce((sum, i) => sum + i.issuedValue, 0)),
         items,
       };
@@ -392,14 +414,8 @@ export class ReportsService {
       requisitionCount: requisitions.length,
       issuedQuantity,
       issuedValue: roundBaht(issuedValue),
-      stateBudgetValue: roundBaht(
-        rows
-          .filter((r) => r.fundSource === 'STATE_BUDGET')
-          .reduce((sum, r) => sum + r.issuedValue, 0),
-      ),
-      revenueValue: roundBaht(
-        rows.filter((r) => r.fundSource === 'REVENUE').reduce((sum, r) => sum + r.issuedValue, 0),
-      ),
+      stateBudgetValue: roundBaht(stateBudgetValue),
+      revenueValue: roundBaht(revenueValue),
       materials: [...byMaterial.values()]
         .map((m) => ({ ...m, issuedValue: roundBaht(m.issuedValue) }))
         .sort((a, b) => b.issuedValue - a.issuedValue || b.issuedQuantity - a.issuedQuantity),
@@ -419,6 +435,17 @@ function breakdownRange(fiscalYear: number, month?: number) {
 }
 
 type FundSourceValue = 'STATE_BUDGET' | 'REVENUE';
+function fundPortions(
+  item: { issuedQty: number | null; stateBudgetIssuedQty: number | null },
+  legacyFund: FundSourceValue | null,
+): { fundSource: FundSourceValue | null; qty: number }[] {
+  const total = item.issuedQty ?? 0;
+  if (item.stateBudgetIssuedQty === null || total === 0) return [{ fundSource: legacyFund, qty: total }];
+  return ([
+    { fundSource: 'STATE_BUDGET', qty: item.stateBudgetIssuedQty },
+    { fundSource: 'REVENUE', qty: total - item.stateBudgetIssuedQty },
+  ] as const).filter((part) => part.qty > 0);
+}
 /** ยอดของ 1 แถวในรายงานแยก: มูลค่ารวม และแยกตามแหล่งเงิน (ส่วนที่เหลือ = ไม่ได้ระบุแหล่งเงิน) */
 type BreakdownRow = {
   requisitionCount: number;
@@ -436,15 +463,14 @@ const emptyRow = (): BreakdownRow => ({
 });
 function addLines(
   row: BreakdownRow,
-  fund: FundSourceValue | null,
-  lines: { qty: number; value: number }[],
+  lines: { fundSource: FundSourceValue | null; qty: number; value: number }[],
 ) {
   row.requisitionCount += 1;
   for (const l of lines) {
     row.issuedQuantity += l.qty;
     row.issuedValue += l.value;
-    if (fund === 'STATE_BUDGET') row.stateBudgetValue += l.value;
-    if (fund === 'REVENUE') row.revenueValue += l.value;
+    if (l.fundSource === 'STATE_BUDGET') row.stateBudgetValue += l.value;
+    if (l.fundSource === 'REVENUE') row.revenueValue += l.value;
   }
 }
 function sortRows<T extends BreakdownRow>(rows: Iterable<T>): T[] {

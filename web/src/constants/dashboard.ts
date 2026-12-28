@@ -1,4 +1,5 @@
 export const DASHBOARD_TEXT = {
+  mixedFunds: "ผสมสองแหล่งเงิน",
   menu: "ภาพรวม",
   title: "ภาพรวมงานพัสดุของภาควิชา",
   updatedAt: (time: string) => `ข้อมูล ณ ${time}`,

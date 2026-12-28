@@ -13,7 +13,7 @@ import {
   type RequisitionDraftHeader,
   type UpdateResult,
 } from "@/lib/cart";
-import { EMPTY_FULFILLMENT, type FulfillmentDraft } from "@/lib/fulfillment";
+import { EMPTY_FULFILLMENT, resolveDeliveryRoom, type FulfillmentDraft } from "@/lib/fulfillment";
 
 export const DRAFT_STORAGE_KEY = "csit_requisition_draft";
 
@@ -49,9 +49,21 @@ function load(): DraftState {
       const parsed = JSON.parse(raw) as DraftState;
       if (parsed?.header && Array.isArray(parsed.lines)) {
         const { type, room, otherLocation } = parsed.header;
-        // drafts saved before the delivery feature have no `fulfillment`
-        const fulfillment = { ...EMPTY_FULFILLMENT, ...parsed.fulfillment };
-        return { header: { type, room, otherLocation }, lines: parsed.lines, fulfillment };
+        const header = { type, room, otherLocation };
+        const saved = parsed.fulfillment;
+        const savedRoom = typeof saved?.room === "number" ? saved.room : null;
+        const fulfillment: FulfillmentDraft = {
+          method: saved?.method === "DELIVERY" ? "DELIVERY" : "PICKUP",
+          schedule: saved?.schedule ?? (saved?.date ? "ADVANCE" : "NORMAL"),
+          // Older drafts copied the usage room into the delivery fields.
+          room: saved?.schedule || savedRoom !== resolveDeliveryRoom(null, header) ? savedRoom : null,
+          date: saved?.date ?? "",
+          startTime: saved?.startTime ?? "",
+          endTime: saved?.endTime ?? "",
+          handoverMethod: saved?.handoverMethod ?? EMPTY_FULFILLMENT.handoverMethod,
+          note: saved?.note ?? "",
+        };
+        return { header, lines: parsed.lines, fulfillment };
       }
     }
   } catch {

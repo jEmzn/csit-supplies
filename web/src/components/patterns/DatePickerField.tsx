@@ -16,6 +16,7 @@ const monthParts = (value: string) => ({ year: Number(value.slice(0, 4)), month:
 interface PickerProps {
   id?: string;
   label: string;
+  hideLabel?: boolean;
   value: string;
   onValueChange: (value: string) => void;
   mode?: "date" | "month";
@@ -26,7 +27,7 @@ interface PickerProps {
   "data-testid"?: string;
 }
 
-export function DatePickerField({ id, label, value, onValueChange, mode = "date", min, max, required, error, "data-testid": testId }: PickerProps) {
+export function DatePickerField({ id, label, hideLabel, value, onValueChange, mode = "date", min, max, required, error, "data-testid": testId }: PickerProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   const today = todayBangkok();
@@ -91,7 +92,7 @@ export function DatePickerField({ id, label, value, onValueChange, mode = "date"
   const selected = value ? monthParts(value) : null;
 
   return (
-    <FieldShell id={fieldId} label={label} required={required} error={error}>
+    <FieldShell id={fieldId} label={label} hideLabel={hideLabel} error={error}>
       <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>
           <Button

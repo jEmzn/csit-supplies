@@ -7,6 +7,7 @@ import type { DeliverRequest } from "@/api/endpoints";
 import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { HANDOVER_METHOD_LABEL } from "@/constants/status-labels";
 import { TextAreaField } from "@/components/patterns/FormFields";
+import { UploadImagePreview } from "@/components/patterns/UploadImagePreview";
 import { Button } from "@/components/ui/shadcn/button";
 import { FieldError } from "@/components/ui/shadcn/field";
 import { useBlobImage } from "./DeliveryPhotos";
@@ -16,8 +17,7 @@ function PhotoPreview({ file, index, onRemove, disabled }: { file: File; index: 
   const { img } = useBlobImage(file);
   return (
     <li className="relative">
-      {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-      <img ref={img} alt={DELIVERIES_TEXT.photoAlt(index)} className="aspect-square w-full rounded-md border border-line object-cover" data-testid="photo-preview" />
+      <UploadImagePreview ref={img} fileName={file.name} alt={DELIVERIES_TEXT.photoAlt(index)} className="aspect-square w-full rounded-md border border-line object-cover" data-testid="photo-preview" />
       <Button type="button" size="icon" variant="outline" className="absolute end-1 top-1 size-8 bg-surface" onClick={onRemove} disabled={disabled} aria-label={DELIVERIES_TEXT.removePhoto(index)}>
         <X aria-hidden />
       </Button>
@@ -70,7 +70,6 @@ export function DeliverForm({ method, submitting, onSubmit }: {
         <div className="relative grid gap-2">
           <p className="text-sm font-medium">
             {DELIVERIES_TEXT.photos}
-            <span className="text-danger-700"> *</span>
           </p>
           <p className="text-[0.8125rem] text-muted">{DELIVERIES_TEXT.photosHint}</p>
           {values.photo && (
@@ -81,7 +80,7 @@ export function DeliverForm({ method, submitting, onSubmit }: {
           <input
             ref={fileInput}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*,.heic,.heif,.tiff,.tif,.ico,.jp2,.psd,.svgz"
             capture="environment"
             className="sr-only"
             tabIndex={-1}

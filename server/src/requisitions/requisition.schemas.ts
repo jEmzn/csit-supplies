@@ -29,17 +29,19 @@ const timeOfDay = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, {
 });
 
 /**
- * Delivery details (UC-03 delivery extension). Location: roomId OR otherLocation
- * (checked in resolveDelivery); date must be today or later in Bangkok.
+ * The current form uses a registered room and chooses normal or advance delivery.
+ * Requests that omit the schedule still accept the legacy place and slot.
  */
 export const deliveryRequestSchema = z
   .object({
+    schedule: z.enum(['NORMAL', 'ADVANCE']).optional(),
     roomId: idInt().nullable().optional(),
     otherLocation: optionalText(200),
     date: z
       .string({ error: 'กรุณาระบุวันที่ต้องการรับของ' })
-      .refine(isValidDateOnly, { error: 'วันที่ต้องการรับของต้องอยู่ในรูปแบบ YYYY-MM-DD' }),
-    slot: z.enum(['MORNING', 'AFTERNOON', 'ANY'], { error: 'กรุณาเลือกช่วงเวลา' }),
+      .refine(isValidDateOnly, { error: 'วันที่ต้องการรับของต้องอยู่ในรูปแบบ YYYY-MM-DD' })
+      .optional(),
+    slot: z.enum(['MORNING', 'AFTERNOON', 'ANY'], { error: 'กรุณาเลือกช่วงเวลา' }).optional(),
     startTime: timeOfDay.optional(),
     endTime: timeOfDay.optional(),
     handoverMethod: z.enum(['HAND_OVER', 'DROP_OFF'], {
@@ -48,13 +50,27 @@ export const deliveryRequestSchema = z
     note: optionalText(500),
   })
   .superRefine((v, ctx) => {
-    if (isValidDateOnly(v.date) && v.date < bangkokDateString(new Date())) {
-      ctx.addIssue({ code: 'custom', path: ['date'], message: 'วันที่ต้องการรับของต้องไม่เป็นวันในอดีต' });
+    if (v.schedule && v.roomId == null) {
+      ctx.addIssue({ code: 'custom', path: ['roomId'], message: 'กรุณาเลือกห้องจัดส่ง' });
     }
-    if (v.startTime === undefined && v.endTime !== undefined) {
+    if (v.schedule === 'NORMAL') return;
+    const today = bangkokDateString(new Date());
+    if (!v.date) {
+      ctx.addIssue({ code: 'custom', path: ['date'], message: 'กรุณาระบุวันที่ต้องการรับของ' });
+    } else if (isValidDateOnly(v.date)) {
+      if (v.schedule === 'ADVANCE' && v.date <= today) {
+        ctx.addIssue({ code: 'custom', path: ['date'], message: 'เบิกล่วงหน้าได้ตั้งแต่วันถัดไป' });
+      } else if (v.date < today) {
+        ctx.addIssue({ code: 'custom', path: ['date'], message: 'วันที่ต้องการรับของต้องไม่เป็นวันในอดีต' });
+      }
+    }
+    if (!v.schedule && !v.slot) {
+      ctx.addIssue({ code: 'custom', path: ['slot'], message: 'กรุณาเลือกช่วงเวลา' });
+    }
+    if (v.startTime === undefined && (v.schedule === 'ADVANCE' || v.endTime !== undefined)) {
       ctx.addIssue({ code: 'custom', path: ['startTime'], message: 'กรุณาระบุเวลาเริ่มต้น' });
     }
-    if (v.startTime !== undefined && v.endTime === undefined) {
+    if (v.endTime === undefined && (v.schedule === 'ADVANCE' || v.startTime !== undefined)) {
       ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'กรุณาระบุเวลาสิ้นสุด' });
     }
     if (v.startTime !== undefined && v.endTime !== undefined && v.endTime <= v.startTime) {
@@ -105,7 +121,7 @@ export const FUND_SOURCES = ['STATE_BUDGET', 'REVENUE'] as const;
 export const acknowledgeSchema = z.object({
   fundSource: z.enum(FUND_SOURCES, {
     error: 'กรุณาเลือกแหล่งเงิน (งบประมาณแผ่นดิน หรือเงินรายได้)',
-  }),
+  }).optional(),
   items: z
     .array(
       z.object({
@@ -114,10 +130,14 @@ export const acknowledgeSchema = z.object({
           .number({ error: 'จำนวนที่จ่ายจริงต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
           .int({ error: 'จำนวนที่จ่ายจริงต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' })
           .min(0, { error: 'จำนวนที่จ่ายจริงต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป' }),
+        stateBudgetQty: z.number().int().min(0).optional(),
       }),
       { error: 'กรุณาระบุจำนวนที่จ่ายจริง' },
     )
     .min(1, { error: 'กรุณาระบุจำนวนที่จ่ายจริงให้ครบทุกรายการ' }),
+}).refine((input) => input.fundSource !== undefined || input.items.every((item) => item.stateBudgetQty !== undefined), {
+  path: ['fundSource'],
+  error: 'กรุณาเลือกแหล่งเงินหรือระบุจำนวนจากแต่ละแหล่งเงิน',
 });
 export type AcknowledgeInput = z.output<typeof acknowledgeSchema>;
 
@@ -128,6 +148,7 @@ export const listRequisitionsSchema = z.object({
   requester: queryText(),
   location: queryText(),
   number: queryText(),
+  deliveryStatus: z.enum(['ALL', 'WAITING', 'OUT_FOR_DELIVERY', 'DELIVERED']).optional(),
   status: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z
