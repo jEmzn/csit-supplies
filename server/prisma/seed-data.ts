@@ -225,10 +225,10 @@ const REQUISITIONS: SeedRequisition[] = [
 
 /** ของขวัญตัวอย่าง (มติ P2) */
 export const SEED_REWARDS = [
-  { id: 1, name: 'สมุดโน้ต A5', description: 'ปกแข็ง 80 แผ่น', pointCost: 20, stock: 20 },
-  { id: 2, name: 'แก้วน้ำเก็บอุณหภูมิ', description: 'ขนาด 500 มล.', pointCost: 60, stock: 10 },
-  { id: 3, name: 'ร่มพับ', description: 'พับ 3 ตอน', pointCost: 80, stock: 8 },
-  { id: 4, name: 'กระเป๋าผ้า', description: 'ใส่เอกสารขนาด A4 ได้', pointCost: 40, stock: 15 },
+  { id: 1, name: 'สมุดโน้ต A5', description: 'ปกแข็ง 80 แผ่น', pointCost: 100, stock: 20 },
+  { id: 2, name: 'แก้วน้ำเก็บอุณหภูมิ', description: 'ขนาด 500 มล.', pointCost: 300, stock: 10 },
+  { id: 3, name: 'ร่มพับ', description: 'พับ 3 ตอน', pointCost: 400, stock: 8 },
+  { id: 4, name: 'กระเป๋าผ้า', description: 'ใส่เอกสารขนาด A4 ได้', pointCost: 200, stock: 15 },
 ];
 
 const TABLES = [

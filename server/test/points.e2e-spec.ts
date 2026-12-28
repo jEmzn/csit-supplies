@@ -25,6 +25,8 @@ describe('Points and rewards (e2e)', () => {
   let ctx: TestContext;
   beforeEach(async () => {
     ctx = await createTestContext();
+    // fixed test price, so changing the sample prices does not affect these tests
+    await ctx.prisma.reward.update({ where: { id: NOTEBOOK }, data: { pointCost: 20 } });
   });
   afterEach(async () => {
     jest.useRealTimers();
