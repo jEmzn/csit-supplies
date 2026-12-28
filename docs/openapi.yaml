@@ -31,6 +31,7 @@ tags:
   - name: Deliveries
   - name: Dashboard
   - name: SupplyReviews
+  - name: CourierReviews
   - name: Points
 
 paths:
@@ -1238,6 +1239,32 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /supply-reviews/requisitions/{requisitionId}:
+    get:
+      tags: [SupplyReviews]
+      summary: รีวิววัสดุของผู้เบิกเจ้าของใบ สำหรับวัสดุในใบนี้
+      description: 'Role: OFFICER — ส่งเฉพาะวัสดุที่จ่ายจริงและมีรีวิว ใบที่ยังไม่ได้รับของส่ง [] รีวิวเป็นของคนกับวัสดุ จึงอาจเขียนจากใบก่อนหน้า'
+      parameters:
+        - name: requisitionId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupplyReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /supply-reviews/materials/{materialId}:
     get:
       tags: [SupplyReviews]
@@ -1263,6 +1290,81 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /requisitions/{id}/courier-review:
+    get:
+      tags: [CourierReviews]
+      summary: รีวิวผู้จัดส่งของใบเบิกนี้
+      description: 'Role: REQUESTER (เจ้าของใบ), OFFICER — review เป็น null ถ้ายังไม่มีรีวิว ผู้จัดส่งเรียกไม่ได้ (BR-C3)'
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierReviewOfRequisition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [CourierReviews]
+      summary: ส่งหรือแก้รีวิวผู้จัดส่ง (BR-C1, BR-C2)
+      description: |
+        Role: REQUESTER (เจ้าของใบ คนอื่นตอบ 404) — ครั้งแรกสร้างรีวิว ครั้งต่อไปแก้รีวิวเดิม
+        ใบเบิกต้องเป็น DELIVERED ไม่เช่นนั้นตอบ 409
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveSupplyReviewRequest'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedCourierReview'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidStatusTransition'
+
+  /courier-reviews/received:
+    get:
+      tags: [CourierReviews]
+      summary: รีวิวที่ฉันได้รับ (ผู้จัดส่ง)
+      description: 'Role: COURIER — มีเฉพาะดาวและความเห็น ไม่มีชื่อผู้รีวิว เลขใบเบิก และวันที่ (BR-C3)'
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedCourierReviewPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 
   /notifications:
     get:
@@ -2388,7 +2490,7 @@ components:
             pointsEarned: { type: integer, description: 5 เมื่อเป็นรีวิวแรกของวัสดุนี้ การแก้ไขได้ 0 (BR-P3) }
     PointSummary:
       type: object
-      required: [balance, pickup, reviewPoints]
+      required: [balance, pickup, reviewPoints, courierReview]
       properties:
         balance: { type: integer }
         pickup:
@@ -2401,9 +2503,16 @@ components:
             earnedToday: { type: integer, description: จำนวนครั้งที่ได้แต้มมารับเองวันนี้ (เวลาไทย) }
             earnedThisMonth: { type: integer, description: จำนวนครั้งที่ได้แต้มมารับเองเดือนนี้ (เวลาไทย) }
         reviewPoints: { type: integer }
+        courierReview:
+          type: object
+          required: [points, monthlyCap, earnedThisMonth]
+          properties:
+            points: { type: integer }
+            monthlyCap: { type: integer }
+            earnedThisMonth: { type: integer, description: จำนวนครั้งที่ได้แต้มรีวิวผู้จัดส่งเดือนนี้ (เวลาไทย) }
     PointTransactionType:
       type: string
-      enum: [PICKUP, SUPPLY_REVIEW, REDEMPTION, REDEMPTION_REFUND]
+      enum: [PICKUP, SUPPLY_REVIEW, COURIER_REVIEW, REDEMPTION, REDEMPTION_REFUND]
     PointTransaction:
       type: object
       required: [id, type, amount, requisition, materialName, rewardName, createdAt]
@@ -2534,6 +2643,49 @@ components:
         materialId: { type: integer }
         averageRating: { type: number, description: ปัดทศนิยม 1 ตำแหน่ง }
         reviewCount: { type: integer }
+    CourierReview:
+      type: object
+      required: [rating, comment, createdAt, updatedAt]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CourierReviewOfRequisition:
+      type: object
+      required: [review]
+      properties:
+        review:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CourierReview'
+    SavedCourierReview:
+      allOf:
+        - $ref: '#/components/schemas/CourierReview'
+        - type: object
+          required: [isNew, pointsEarned]
+          properties:
+            isNew: { type: boolean, description: 'true = เพิ่งสร้าง, false = แก้รีวิวเดิม' }
+            pointsEarned: { type: integer, description: 5 เมื่อเป็นรีวิวใหม่และยังไม่ครบเพดานเดือน นอกนั้น 0 (BR-C4) }
+    ReceivedCourierReview:
+      type: object
+      required: [rating, comment]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+    ReceivedCourierReviewPage:
+      type: object
+      required: [averageRating, items, total, page, pageSize]
+      properties:
+        averageRating: { type: number, nullable: true, description: ปัดทศนิยม 1 ตำแหน่ง null = ยังไม่มีรีวิว }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivedCourierReview'
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
     CourierAvailability:
       type: object
       required: [available]

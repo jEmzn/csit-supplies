@@ -2058,6 +2058,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supply-reviews/requisitions/{requisitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รีวิววัสดุของผู้เบิกเจ้าของใบ สำหรับวัสดุในใบนี้
+         * @description Role: OFFICER — ส่งเฉพาะวัสดุที่จ่ายจริงและมีรีวิว ใบที่ยังไม่ได้รับของส่ง [] รีวิวเป็นของคนกับวัสดุ จึงอาจเขียนจากใบก่อนหน้า
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requisitionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplyReview"][];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/supply-reviews/materials/{materialId}": {
         parameters: {
             query?: never;
@@ -2095,6 +2139,130 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requisitions/{id}/courier-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รีวิวผู้จัดส่งของใบเบิกนี้
+         * @description Role: REQUESTER (เจ้าของใบ), OFFICER — review เป็น null ถ้ายังไม่มีรีวิว ผู้จัดส่งเรียกไม่ได้ (BR-C3)
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierReviewOfRequisition"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /**
+         * ส่งหรือแก้รีวิวผู้จัดส่ง (BR-C1, BR-C2)
+         * @description Role: REQUESTER (เจ้าของใบ คนอื่นตอบ 404) — ครั้งแรกสร้างรีวิว ครั้งต่อไปแก้รีวิวเดิม
+         *     ใบเบิกต้องเป็น DELIVERED ไม่เช่นนั้นตอบ 409
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveSupplyReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedCourierReview"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidStatusTransition"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier-reviews/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * รีวิวที่ฉันได้รับ (ผู้จัดส่ง)
+         * @description Role: COURIER — มีเฉพาะดาวและความเห็น ไม่มีชื่อผู้รีวิว เลขใบเบิก และวันที่ (BR-C3)
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    pageSize?: components["parameters"]["PageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description สำเร็จ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceivedCourierReviewPage"];
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -3412,9 +3580,15 @@ export interface components {
                 earnedThisMonth: number;
             };
             reviewPoints: number;
+            courierReview: {
+                points: number;
+                monthlyCap: number;
+                /** @description จำนวนครั้งที่ได้แต้มรีวิวผู้จัดส่งเดือนนี้ (เวลาไทย) */
+                earnedThisMonth: number;
+            };
         };
         /** @enum {string} */
-        PointTransactionType: "PICKUP" | "SUPPLY_REVIEW" | "REDEMPTION" | "REDEMPTION_REFUND";
+        PointTransactionType: "PICKUP" | "SUPPLY_REVIEW" | "COURIER_REVIEW" | "REDEMPTION" | "REDEMPTION_REFUND";
         PointTransaction: {
             id: number;
             type: components["schemas"]["PointTransactionType"];
@@ -3500,6 +3674,35 @@ export interface components {
             /** @description ปัดทศนิยม 1 ตำแหน่ง */
             averageRating: number;
             reviewCount: number;
+        };
+        CourierReview: {
+            rating: number;
+            comment: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CourierReviewOfRequisition: {
+            review: components["schemas"]["CourierReview"] | null;
+        };
+        SavedCourierReview: components["schemas"]["CourierReview"] & {
+            /** @description true = เพิ่งสร้าง, false = แก้รีวิวเดิม */
+            isNew: boolean;
+            /** @description 5 เมื่อเป็นรีวิวใหม่และยังไม่ครบเพดานเดือน นอกนั้น 0 (BR-C4) */
+            pointsEarned: number;
+        };
+        ReceivedCourierReview: {
+            rating: number;
+            comment: string | null;
+        };
+        ReceivedCourierReviewPage: {
+            /** @description ปัดทศนิยม 1 ตำแหน่ง null = ยังไม่มีรีวิว */
+            averageRating: number | null;
+            items: components["schemas"]["ReceivedCourierReview"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         CourierAvailability: {
             /** @description true = พร้อมรับงาน, false = ไม่พร้อมรับงาน (ค่าเริ่มต้น) */

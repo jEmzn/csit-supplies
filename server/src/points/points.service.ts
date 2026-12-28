@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { bangkokDateString, toBangkokIso } from '../common/time/bangkok';
+import { bangkokDateString, bangkokMonthRange, bangkokParts, toBangkokIso } from '../common/time/bangkok';
 import { NotificationMessages } from '../notifications/notification-messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Db, PrismaService, Tx } from '../prisma/prisma.service';
 import {
+  COURIER_REVIEW_MONTHLY_CAP,
+  COURIER_REVIEW_POINTS,
   PICKUP_DAILY_CAP,
   PICKUP_MONTHLY_CAP,
   PICKUP_POINTS,
@@ -26,10 +28,12 @@ export class PointsService {
 
   /** GET /points/me */
   async summary(userId: number) {
-    const today = bangkokDateString(new Date());
-    const [balance, paid] = await Promise.all([
+    const now = new Date();
+    const today = bangkokDateString(now);
+    const [balance, paid, courierReviews] = await Promise.all([
       this.balance(this.prisma, userId),
       this.paidPickupDays(this.prisma, userId, today),
+      this.paidCourierReviews(this.prisma, userId, now),
     ]);
     return {
       balance,
@@ -41,6 +45,11 @@ export class PointsService {
         earnedThisMonth: paid.length,
       },
       reviewPoints: REVIEW_POINTS,
+      courierReview: {
+        points: COURIER_REVIEW_POINTS,
+        monthlyCap: COURIER_REVIEW_MONTHLY_CAP,
+        earnedThisMonth: courierReviews,
+      },
     };
   }
 
@@ -129,6 +138,34 @@ export class PointsService {
       data: { userId, type: 'SUPPLY_REVIEW', amount: REVIEW_POINTS, supplyReviewId },
     });
     return REVIEW_POINTS;
+  }
+
+  /**
+   * BR-C4: points for the first courier review of a delivery, or 0 when this month's cap is used up.
+   * Call where the review is created: the transaction then holds SQLite's write lock.
+   */
+  async awardCourierReviewInTx(tx: Tx, userId: number, requisitionId: number): Promise<number> {
+    const now = new Date();
+    if ((await this.paidCourierReviews(tx, userId, now)) >= COURIER_REVIEW_MONTHLY_CAP) return 0;
+    await tx.pointTransaction.create({
+      data: {
+        userId,
+        type: 'COURIER_REVIEW',
+        amount: COURIER_REVIEW_POINTS,
+        requisitionId,
+        createdAt: now,
+      },
+    });
+    return COURIER_REVIEW_POINTS;
+  }
+
+  /** Paid courier reviews in the Bangkok calendar month of `at`. */
+  private paidCourierReviews(db: Db, userId: number, at: Date): Promise<number> {
+    const { year, month } = bangkokParts(at);
+    const { start, end } = bangkokMonthRange(year, month);
+    return db.pointTransaction.count({
+      where: { userId, type: 'COURIER_REVIEW', createdAt: { gte: start, lt: end } },
+    });
   }
 
   /** Days with a paid pickup in the calendar month of `day`. */

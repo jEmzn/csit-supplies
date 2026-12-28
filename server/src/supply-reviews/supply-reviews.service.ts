@@ -77,6 +77,29 @@ export class SupplyReviewsService {
     });
   }
 
+  /**
+   * GET /supply-reviews/requisitions/{requisitionId} — what this requester thinks of the materials
+   * they got here. A review belongs to the person and material, so it may come from an earlier
+   * requisition; nothing before the materials are received.
+   */
+  async listForRequisition(requisitionId: number) {
+    const r = await this.prisma.requisition.findUnique({
+      where: { id: requisitionId },
+      select: {
+        requesterId: true,
+        status: true,
+        items: { where: { issuedQty: { gt: 0 } }, select: { materialId: true } },
+      },
+    });
+    if (!r) throw AppException.notFound();
+    if (r.status !== 'RECEIVED' && r.status !== 'DELIVERED') return [];
+    const rows = await this.prisma.supplyReview.findMany({
+      where: { reviewerId: r.requesterId, materialId: { in: r.items.map((i) => i.materialId) } },
+      orderBy: { materialId: 'asc' },
+    });
+    return rows.map(toSupplyReviewDto);
+  }
+
   /** GET /supply-reviews/summary — reviewed materials only. */
   async summary() {
     const rows = await this.prisma.supplyReview.groupBy({
@@ -120,7 +143,8 @@ export class SupplyReviewsService {
 
   /**
    * Remind the requester to review what they just got (BR-R5). Call once, in the transaction that
-   * moves the requisition to RECEIVED or DELIVERED. Silent when everything was reviewed before.
+   * moves the requisition to RECEIVED or DELIVERED. A delivery also invites a courier review
+   * (BR-C5); a pickup is silent when everything was reviewed before.
    */
   async remindInTx(tx: Tx, requisitionId: number): Promise<void> {
     const r = await tx.requisition.findUniqueOrThrow({
@@ -128,6 +152,7 @@ export class SupplyReviewsService {
       select: {
         number: true,
         requesterId: true,
+        fulfillmentMethod: true,
         items: { where: { issuedQty: { gt: 0 } }, select: { materialId: true } },
       },
     });
@@ -136,12 +161,15 @@ export class SupplyReviewsService {
       where: { reviewerId: r.requesterId, materialId: { in: materialIds } },
     });
     const count = materialIds.length - reviewed;
-    if (count <= 0) return;
+    const delivered = r.fulfillmentMethod === 'DELIVERY';
+    if (count <= 0 && !delivered) return;
     await this.notifications.notifyUser(tx, r.requesterId, {
       type: 'SUPPLY_REVIEW_REMINDER',
       refType: 'REQUISITION',
       refId: requisitionId,
-      message: NotificationMessages.supplyReviewReminder(r.number, count),
+      message: delivered
+        ? NotificationMessages.deliveryReviewReminder(r.number, count)
+        : NotificationMessages.supplyReviewReminder(r.number, count),
     });
   }
 }

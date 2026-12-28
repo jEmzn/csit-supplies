@@ -5,6 +5,7 @@ export const REVIEW_COMMENT_MAX = 500;
 
 const RATING_MSG = 'กรุณาให้คะแนน 1 ถึง 5 ดาว';
 
+/** Stars and comment: the same form for materials and couriers. */
 export const saveSupplyReviewSchema = z.object({
   rating: z
     .number({ error: RATING_MSG })

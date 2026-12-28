@@ -13,8 +13,9 @@ erDiagram
     User ||--o{ Requisition : "จัดส่ง (courier)"
     User ||--o{ SupplyReview : "รีวิว (requester)"
     Material ||--o{ SupplyReview : "ถูกรีวิว"
+    Requisition ||--o| CourierReview : "รีวิวผู้จัดส่ง"
     User ||--o{ PointTransaction : "ได้/ใช้แต้ม"
-    Requisition ||--o| PointTransaction : "แต้มมารับเอง"
+    Requisition ||--o| PointTransaction : "แต้มมารับเอง หรือรีวิวผู้จัดส่ง"
     SupplyReview ||--o| PointTransaction : "แต้มรีวิว"
     User ||--o{ RewardRedemption : "แลก"
     Reward ||--o{ RewardRedemption : "ถูกแลก"
@@ -202,6 +203,18 @@ erDiagram
 
 ดาวเฉลี่ยคำนวณตอนอ่าน ไม่เก็บในตาราง
 
+### CourierReview (รีวิวผู้จัดส่ง)
+
+| Field | Type | หมายเหตุ |
+|---|---|---|
+| id | int PK | |
+| requisitionId | int FK → Requisition | unique (1 ใบเบิกมี 1 รีวิว) |
+| rating | int | 1–5 |
+| comment | string? | ไม่เกิน 500 ตัวอักษร |
+| createdAt / updatedAt | datetime | |
+
+ไม่เก็บผู้รีวิวและผู้จัดส่งซ้ำ เพราะหาได้จาก `Requisition.requesterId` และ `Requisition.courierId`
+
 ### PointTransaction (รายการเดินแต้ม)
 | Field | Type | หมายเหตุ |
 |---|---|---|
@@ -210,7 +223,7 @@ erDiagram
 | type | enum `PICKUP` \| `SUPPLY_REVIEW` \| `REDEMPTION` \| `REDEMPTION_REFUND` | |
 | amount | int | บวก = ได้หรือคืน ลบ = ใช้ |
 | pickupDay | string? `YYYY-MM-DD` (เวลาไทย) | เฉพาะ `PICKUP` · unique ร่วมกับ userId (วันละ 1 ครั้ง) |
-| requisitionId | int? FK → Requisition | unique (1 ใบให้แต้มครั้งเดียว) |
+| requisitionId | int? FK → Requisition | unique (1 ใบให้แต้มครั้งเดียว: `PICKUP` หรือ `COURIER_REVIEW`) |
 | supplyReviewId | int? FK → SupplyReview | unique (1 รีวิวให้แต้มครั้งเดียว) |
 | redemptionId | int? FK → RewardRedemption | unique ร่วมกับ type (หักและคืนได้อย่างละครั้ง) |
 | createdAt | datetime | |

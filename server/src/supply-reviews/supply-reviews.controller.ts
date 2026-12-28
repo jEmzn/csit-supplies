@@ -28,6 +28,12 @@ export class SupplyReviewsController {
     return this.reviews.summary();
   }
 
+  @Get('requisitions/:requisitionId')
+  @Roles('OFFICER')
+  listForRequisition(@Param('requisitionId', ParseIdPipe) requisitionId: number) {
+    return this.reviews.listForRequisition(requisitionId);
+  }
+
   @Get('materials/:materialId')
   @Roles('OFFICER')
   list(

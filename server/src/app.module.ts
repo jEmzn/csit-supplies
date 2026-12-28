@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
+import { CourierReviewsModule } from './courier-reviews/courier-reviews.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DeliveriesModule } from './deliveries/deliveries.module';
 import { MaterialsModule } from './materials/materials.module';
@@ -25,6 +26,7 @@ import { SupplyReviewsModule } from './supply-reviews/supply-reviews.module';
     RequisitionsModule,
     DeliveriesModule,
     SupplyReviewsModule,
+    CourierReviewsModule,
     PointsModule,
     PurchaseRequestsModule,
     StockReceiptsModule,

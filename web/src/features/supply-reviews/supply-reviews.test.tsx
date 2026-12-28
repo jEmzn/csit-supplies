@@ -191,6 +191,23 @@ describe("officer ratings", () => {
     expect(rows[1]).toHaveTextContent("ไม่มีความเห็นเพิ่มเติม");
   });
 
+  it("requisition: the requester's own stars and comment per material, only once received", async () => {
+    navState.params = { id: "7" };
+    const items = receivedReq().items.map((i, n) => (n === 1 ? { ...i, issuedQty: 0 } : i));
+    let body = pickup(byOfficer);
+    const { calls } = mockFetch({ "GET /requisitions/7": () => ({ body }), "GET /materials": materials, "GET /supply-reviews/requisitions/7": { body: [review()] } });
+    const { client } = renderWithProviders(<OfficerRequisitionDetailScreen />, { user: officer });
+    await screen.findAllByTestId("item-row");
+    expect(screen.queryByTestId("requester-review")).toBeNull();
+    expect(calls.some((c) => c.path.startsWith("/supply-reviews"))).toBe(false);
+    body = receivedReq({ items });
+    await client.invalidateQueries();
+    await waitFor(() => expect(screen.getAllByTestId("requester-review")[0]).toHaveTextContent("เขียนลื่น"));
+    const cells = screen.getAllByTestId("requester-review");
+    expect(within(cells[0]).getByRole("img", { name: "4 จาก 5 ดาว" })).toBeInTheDocument();
+    expect(cells[1]).not.toHaveTextContent("ยังไม่มีรีวิว"); // issued 0: nothing to review
+  });
+
   it("purchase request: shows the average of a catalogue material", async () => {
     navState.params = { id: "2" };
     mockFetch({ ...ratings, "GET /purchase-requests/2": { body: purchaseRequest({ materialId: 1 }) }, "GET /materials": materials });

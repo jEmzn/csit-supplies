@@ -15,6 +15,7 @@ const summary = (over: Partial<PointSummary> = {}): PointSummary => ({
   balance: 35,
   pickup: { points: 10, dailyCap: 1, monthlyCap: 4, earnedToday: 0, earnedThisMonth: 2 },
   reviewPoints: 5,
+  courierReview: { points: 5, monthlyCap: 4, earnedThisMonth: 1 },
   ...over,
 });
 const reward = (over: Partial<Reward> = {}): Reward => ({ id: 1, name: "สมุดโน้ต", description: null, pointCost: 20, stock: 3, isActive: true, ...over });

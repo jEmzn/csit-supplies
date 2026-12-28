@@ -8,6 +8,7 @@ import { DELIVERIES_TEXT } from "@/constants/deliveries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/patterns/AsyncState";
 import { CardSection, PageHeader } from "@/components/patterns/PageSections";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
+import { MyReceivedReviews } from "@/features/courier-reviews/CourierReviews";
 import { CourierAvailabilityCard } from "./CourierAvailability";
 import { DeliveryJobCard } from "./DeliveryJobCard";
 
@@ -95,6 +96,7 @@ export function CourierHistoryScreen() {
     <>
       <PageHeader title={DELIVERIES_TEXT.historyTitle} />
       <CardSection className={VIEW_CARD}>
+        <MyReceivedReviews />
         {q.isLoading ? <LoadingState /> : q.isError || !q.data ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data.items.length === 0 ? (
           <EmptyState title={DELIVERIES_TEXT.emptyHistory} testId="deliveries-empty" />
         ) : (

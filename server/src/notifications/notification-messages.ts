@@ -65,6 +65,11 @@ export const NotificationMessages = {
     `${requesterName} ยืนยันว่ารับวัสดุตามใบเบิก ${number} แล้ว กรุณากดยืนยันว่าผู้เบิกมารับแล้ว`,
   supplyReviewReminder: (number: string, count: number) =>
     `ได้รับวัสดุตามใบเบิก ${number} แล้ว รีวิววัสดุที่ยังไม่เคยรีวิวได้ ${count} รายการ`,
+  /** A delivery: the courier can always be reviewed, `count` materials may be left too. */
+  deliveryReviewReminder: (number: string, count: number) =>
+    `จัดส่งวัสดุตามใบเบิก ${number} แล้ว รีวิวผู้จัดส่งได้${
+      count > 0 ? ` และรีวิววัสดุที่ยังไม่เคยรีวิวได้ ${count} รายการ` : ''
+    }`,
   pickupPoints: (number: string, result: PickupPointsResult, points: number) =>
     result === 'AWARDED'
       ? `ได้รับ ${points} แต้มจากการมารับวัสดุตามใบเบิก ${number}`

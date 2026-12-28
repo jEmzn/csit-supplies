@@ -33,4 +33,19 @@ export const SUPPLY_REVIEW_TEXT = {
   openList: (name: string, average: string, count: number) => `ดูรีวิว ${name} เฉลี่ย ${average} ดาว จาก ${count} รีวิว`,
   listTitle: (name: string) => `รีวิว ${name}`,
   noComment: "ไม่มีความเห็นเพิ่มเติม",
+  none: "ยังไม่มีรีวิว",
+} as const;
+
+/** รีวิวผู้จัดส่ง (texts shared with material reviews stay in SUPPLY_REVIEW_TEXT) */
+export const COURIER_REVIEW_TEXT = {
+  title: "รีวิวผู้จัดส่ง",
+  edit: "แก้ไขรีวิวผู้จัดส่ง",
+  rating: "ความพึงพอใจต่อการจัดส่ง",
+  visibility: "เจ้าหน้าที่พัสดุจะเห็นชื่อและรีวิวของคุณ ผู้จัดส่งเห็นเฉพาะดาวและความเห็น ไม่เห็นชื่อคุณ",
+  saved: "บันทึกรีวิวผู้จัดส่งแล้ว",
+  savedWithPoints: (points: number) => `บันทึกรีวิวผู้จัดส่งแล้ว ได้รับ ${points} แต้ม`,
+  savedAtCap: "บันทึกรีวิวผู้จัดส่งแล้ว ครั้งนี้ไม่ได้แต้มเพิ่ม เพราะเดือนนี้ได้แต้มรีวิวผู้จัดส่งครบแล้ว",
+  thisDelivery: "รีวิวการจัดส่งครั้งนี้",
+  myRating: "ดาวเฉลี่ยของฉัน",
+  myList: "รีวิวที่ฉันได้รับ",
 } as const;

@@ -103,6 +103,7 @@ enum PickupPointsResult {
 enum PointTransactionType {
   PICKUP
   SUPPLY_REVIEW
+  COURIER_REVIEW
   REDEMPTION
   REDEMPTION_REFUND
 }
@@ -270,6 +271,7 @@ model Requisition {
   documentSignatures RequisitionDocumentSignatures?
   requesterSignature RequisitionRequesterSignature?
   pointTransaction   PointTransaction?
+  courierReview      CourierReview?
 
   @@index([requesterId])
   @@index([status])
@@ -293,6 +295,18 @@ model SupplyReview {
 
   @@unique([reviewerId, materialId])
   @@index([materialId])
+}
+
+/// รีวิวผู้จัดส่ง: ความเห็นของผู้เบิกต่อการจัดส่ง 1 ครั้ง (1 ใบเบิกต่อ 1 รีวิว แก้ได้ ลบไม่ได้)
+/// Reviewer = requisition.requester, courier = requisition.courier (fixed once DELIVERED).
+model CourierReview {
+  id            Int         @id @default(autoincrement())
+  requisitionId Int         @unique
+  requisition   Requisition @relation(fields: [requisitionId], references: [id])
+  rating        Int // 1-5
+  comment       String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
 
 /// Delivery evidence photo (exactly 1 for a DROP_OFF requisition), stored like MaterialImage.
@@ -425,6 +439,7 @@ model PointTransaction {
   amount         Int // > 0 earned or refunded, < 0 spent
   /// PICKUP only: Bangkok calendar date "YYYY-MM-DD". Unique per user = at most one paid pickup a day.
   pickupDay      String?
+  /// PICKUP and COURIER_REVIEW. One row per requisition: it is either picked up or delivered.
   requisitionId  Int?                 @unique
   requisition    Requisition?         @relation(fields: [requisitionId], references: [id])
   supplyReviewId Int?                 @unique

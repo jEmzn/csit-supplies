@@ -5,6 +5,7 @@ import type {
   CreateMaterialRequest,
   CreatePurchaseRequestRequest,
   CreateRequisitionRequest,
+  CourierReviewOfRequisition,
   CreateRewardRequest,
   Budget,
   CreateStockReceiptRequest,
@@ -22,6 +23,7 @@ import type {
   PurchaseRequest,
   PurchaseRequestPage,
   PurchaseRequestStatus,
+  ReceivedCourierReviewPage,
   Redemption,
   RedemptionPage,
   RedemptionStatus,
@@ -33,6 +35,7 @@ import type {
   RequesterBreakdown,
   Reward,
   Room,
+  SavedCourierReview,
   SavedSupplyReview,
   SaveSupplyReviewRequest,
   StockReceipt,
@@ -194,8 +197,18 @@ export const api = {
   saveSupplyReview: (materialId: number, body: SaveSupplyReviewRequest) =>
     apiFetch<SavedSupplyReview>(`/supply-reviews/materials/${materialId}/mine`, { method: "PUT", body }),
   supplyReviewSummary: () => apiFetch<SupplyReviewSummary[]>("/supply-reviews/summary"),
+  requisitionSupplyReviews: (requisitionId: number) =>
+    apiFetch<SupplyReview[]>(`/supply-reviews/requisitions/${requisitionId}`),
   supplyReviews: (materialId: number, page = 1, pageSize = 10) =>
     apiFetch<OfficerSupplyReviewPage>(`/supply-reviews/materials/${materialId}`, { query: { page, pageSize } }),
+
+  /* courier reviews (รีวิวผู้จัดส่ง) */
+  courierReview: (requisitionId: number) =>
+    apiFetch<CourierReviewOfRequisition>(`/requisitions/${requisitionId}/courier-review`),
+  saveCourierReview: (requisitionId: number, body: SaveSupplyReviewRequest) =>
+    apiFetch<SavedCourierReview>(`/requisitions/${requisitionId}/courier-review`, { method: "PUT", body }),
+  receivedCourierReviews: (page = 1, pageSize = 10) =>
+    apiFetch<ReceivedCourierReviewPage>("/courier-reviews/received", { query: { page, pageSize } }),
 
   /* points and rewards (แต้มสะสม) */
   myPoints: () => apiFetch<PointSummary>("/points/me"),
