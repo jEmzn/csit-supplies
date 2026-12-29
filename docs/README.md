@@ -41,6 +41,7 @@
 | [03-api-contract.md](03-api-contract.md) | คำอธิบาย API ทุกตัว พร้อมตัวอย่าง request/response | FE, BE |
 | [openapi.yaml](openapi.yaml) | **ต้นฉบับของ API contract** (ใช้สร้าง type และ mock server) | FE, BE |
 | [04-data-model.md](04-data-model.md) | ตารางฐานข้อมูล, ER diagram, ข้อมูล seed | BE (หลัก), FE |
+| [normalization/explanation.md](normalization/explanation.md) | ที่มาของฐานข้อมูล 1NF → 2NF → 3NF พร้อม ER Diagram ของแต่ละขั้นและของระบบจริง (`.drawio`, `.pdf`) | ผู้ที่ต้องอธิบายการออกแบบฐานข้อมูล |
 | [05-work-split-and-integration.md](05-work-split-and-integration.md) | checklist การรวมระบบ, สคริปต์ demo, ประเด็นค้าง และการแบ่งงานรอบแรก (บันทึกเดิม) | ทุกคน |
 | [feat-delivery/p3/process.md](feat-delivery/p3/process.md) และ [GLOSSARY.md](feat-delivery/p3/GLOSSARY.md) | กระบวนการจัดส่งวัสดุ กติกา BR-D1–D9 และคำศัพท์ | คนที่ทำงานจัดส่ง |
 | [feat-delivery/diagrams/](feat-delivery/diagrams/) | use case diagram และ flowchart กับ swimlane ของ UC-03, 06, 10, 11, 12, 13 (**ฉบับล่าสุด**) แยก 1 ไฟล์ต่อ 1 UC | ทุกคน |
